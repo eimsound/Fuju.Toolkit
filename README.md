@@ -2,13 +2,15 @@
 
 Extension components for [Fuju](https://github.com/eimsound/Fuju), the C# UI framework. Each component is a package of
 its own, built on Fuju's public API from the packages published on nuget.org, so an application takes only the
-components it uses. The components planned are:
+components it uses. The components, written and planned, are:
 
 - **`Fuju.Editor`**: a code editor.
 - **`Fuju.RichText`**: a rich text editor.
 - **`Fuju.Charts`**: a chart library.
-- **`Fuju.Markdown`**: renders Markdown in the GitHub Flavored Markdown dialect (tables, task lists, strikethrough,
-  autolinks, fenced code), its text selectable and copyable across the whole document.
+- **`Fuju.Markdown`**: renders GitHub Flavored Markdown (tables, task lists, strikethrough, autolinks, fenced code) in
+  Fluent's style, parsed incrementally so that text streamed in (an AI's answer) is shown as it arrives, with a reveal
+  effect and pacing of the application's choosing; its text is selectable across the whole document and copied as
+  text, HTML and Markdown.
 - **`Fuju.Rating`**: a row of stars to read or set a rating.
 - **`Fuju.FlipView`**: one item of a collection at a time, flipped through with buttons, the keyboard or a swipe.
 - **`Fuju.PullToRefresh`**: pulling a scrolled list past its start to refresh it.
@@ -17,7 +19,7 @@ components it uses. The components planned are:
 - **`Fuju.Maps`**: an interactive map.
 - **`Fuju.Camera`**: a live camera preview.
 
-**Status:** no component has been added yet. They are added here as they are written.
+**Status:** `Fuju.Markdown` has been added; the others are added here as they are written.
 
 ## Building and testing
 
