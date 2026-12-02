@@ -1,5 +1,9 @@
 <Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Fuju.Dots/Fuju.Dots.csproj" />
+  </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Fuju.Dots.Tests/Fuju.Dots.Tests.csproj" />
     <Project Path="tests/Gallery.Tests/Gallery.Tests.csproj" />
   </Folder>
   <Folder Name="/samples/">

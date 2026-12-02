@@ -10,5 +10,6 @@ public static class Pages
     /// <summary>Every component's page, in alphabetical order.</summary>
     public static readonly Page[] All =
     [
+        new("Fuju.Dots", DotsPage.Content),
     ];
 }
