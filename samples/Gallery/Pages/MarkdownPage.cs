@@ -80,7 +80,7 @@ public static partial class MarkdownPage
 
         [State] public partial string Source { get; set; } = Sample;
         [State] public partial bool Streaming { get; set; }
-        [State] public partial string Status { get; set; } = "Click a link, or a task's check box.";
+        [State] public partial string Status { get; set; } = "Links open in the browser; a task's check box changes the source.";
         [State] public partial int EffectChoice { get; set; } = 1;
         [State] public partial int UnitChoice { get; set; }
         [State] public partial int PacingChoice { get; set; } = 2;
@@ -130,7 +130,6 @@ public static partial class MarkdownPage
                     2 => MarkdownPacing.Smooth(200),
                     _ => MarkdownPacing.Immediate,
                 })
-                .OnLinkClick(url => Status = $"Link clicked: {url}")
                 .OnTaskToggle(ToggleTask);
 
             TextEffectUnit unit = UnitChoice == 1 ? TextEffectUnit.Word : TextEffectUnit.Cluster;

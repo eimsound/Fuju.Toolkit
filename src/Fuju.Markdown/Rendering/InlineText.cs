@@ -202,7 +202,7 @@ internal sealed class InlineText(TextNode node, RenderContext context)
         else if (Has(run.Style, RunStyle.Link) && run.Url is { } url)
         {
             MarkdownView view = context.View;
-            span = Hyperlink(run.Text, () => view.LinkClicked?.Invoke(url));
+            span = Hyperlink(run.Text, () => OpenLink(view, url));
         }
         else
         {
@@ -218,6 +218,15 @@ internal sealed class InlineText(TextNode node, RenderContext context)
         if (Has(run.Style, RunStyle.Strikethrough))
             span.Strikethrough(true);
         return span;
+    }
+
+    /// <summary>Follows a link: the application's handler, or else the system's program for its address.</summary>
+    private static void OpenLink(MarkdownView view, string url)
+    {
+        if (view.LinkClicked is { } clicked)
+            clicked(url);
+        else
+            _ = UriLauncher.Open(url);
     }
 
     private static bool Has(RunStyle style, RunStyle flag) => (style & flag) != 0;

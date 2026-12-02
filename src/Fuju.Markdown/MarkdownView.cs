@@ -39,7 +39,11 @@ public sealed class MarkdownView : Component
 
     internal string CopyText { get; private set; } = "Copy";
 
-    /// <summary>What a click (or <c>Enter</c>) on a link does, given its destination. Without it, links do nothing.</summary>
+    /// <summary>
+    /// What a click (or <c>Enter</c>) on a link does, given its destination, in place of opening it. Without it, a link
+    /// opens in the system's program for its address (<see cref="UriLauncher.Open(string)"/>: http, https and mailto
+    /// only; other addresses and relative ones open nothing).
+    /// </summary>
     /// <param name="onClick">Called with the link's destination as written, escapes and entities resolved.</param>
     public MarkdownView OnLinkClick(Action<string> onClick)
     {

@@ -75,7 +75,7 @@ Each method returns the view, and is called before the view is shown:
 
 | Method | What it does |
 |---|---|
-| `OnLinkClick(Action<string>)` | Called with a link's destination when the user clicks it or presses `Enter` on it. Without it, links do nothing: the view opens nothing by itself. |
+| `OnLinkClick(Action<string>)` | Called with a link's destination when the user clicks it or presses `Enter` on it, in place of opening it. Without it, a link opens in the system's program for its address (`UriLauncher.Open`: http, https and mailto only). |
 | `OnTaskToggle(Action<ListItem, bool>)` | Lets the user check and uncheck task list items (`- [ ]`). It is called with the item and its new state; the view does not change the text, so change it yourself. `ListItem.TaskMarkerStart` is the index of the item's `[` in the text. Without it, the check boxes are shown but cannot be changed. |
 | `Images(Func<string, string, Node?>)` | Makes the node for an image, given its address and description, for example `Image(ImageSource.FromUri(new Uri(url))).Width(320)`. Returning `null` shows the description. Without it, every image is shown as its description. |
 | `Render<TBlock>(Func<TBlock, Node?>)` | Shows blocks of one kind (`CodeBlock`, `Table`, `Paragraph`...) with a node of your own, such as a code block with syntax highlighting; returning `null` shows the block as the view would. |

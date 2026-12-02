@@ -275,6 +275,16 @@ public sealed class MarkdownViewTests
     }
 
     [TestMethod]
+    public void WithoutAHandlerALinkOpensInTheSystemsProgram()
+    {
+        using var ui = UITest.Mount(() => MarkdownUI.Markdown("See [the docs](https://example.test/docs) and [this](javascript:alert(1))."));
+
+        ui.Click(ui.FindAccessible(SemanticRole.Link, "the docs").Node!);
+        ui.Click(ui.FindAccessible(SemanticRole.Link, "this").Node!);
+        CollectionAssert.AreEqual(new[] { new Uri("https://example.test/docs") }, ui.Platform.OpenedUris);
+    }
+
+    [TestMethod]
     public void ALinkStillArrivingIsNoLinkUntilItsDestinationEnds()
     {
         var text = new Signal<string>("See [the docs](https://exam");
