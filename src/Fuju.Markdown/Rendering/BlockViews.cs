@@ -165,11 +165,17 @@ internal sealed class ListItemView(RenderContext context, MarkdownBlock block, S
             if (isTask)
             {
                 MarkdownView view = Context.View;
+                // In the marker's column, and no taller than a line of body text (the box's side), so that it sits
+                // on the item's first line as a marker does and a task list is as tight as any other.
                 _check ??= CheckBox(() => _checked.Value, value =>
                 {
                     if (view.TaskToggled is { } toggled)
                         toggled(item, value);
-                }).Enabled(view.TaskToggled is not null);
+                })
+                    .MinHeight(CheckBoxStyles.BoxSize)
+                    .Width(MarkdownStyles.MarkerWidth)
+                    .Justify(Justify.End)
+                    .Enabled(view.TaskToggled is not null);
                 _row!.Detach(_marker!);
                 _row.ReplaceChildren([_check, _content!]);
             }
@@ -193,12 +199,12 @@ internal sealed class QuoteView(RenderContext context, MarkdownBlock block, Scop
     {
         ColumnLayout content = Column().Gap(MarkdownStyles.BlockGap);
         _children = new BlockChildren(content, Context, Scope);
-        Node bar = Stack()
-            .Width(MarkdownStyles.QuoteBarWidth)
-            .AlignSelf(Align.Stretch)
-            .Background(MarkdownStyles.QuoteBar)
-            .CornerRadius(MarkdownStyles.QuoteBarWidth / 2);
-        return Row(bar, content.Grow()).Gap(MarkdownStyles.CardPadding).Foreground(MarkdownStyles.SecondaryText);
+        // The bar is the content's start border: a node beside the content would not stretch to its height, which a
+        // row does not know before measuring its children.
+        return content
+            .Border(new Insets(MarkdownStyles.QuoteBarWidth, 0, 0, 0), MarkdownStyles.QuoteBar)
+            .Padding(start: MarkdownStyles.QuoteBarWidth + MarkdownStyles.CardPadding, top: 0, end: 0, bottom: 0)
+            .Foreground(MarkdownStyles.SecondaryText);
     }
 
     protected override void Update() => _children!.Sync(((BlockQuote)Block).Children);
