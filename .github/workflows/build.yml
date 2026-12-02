@@ -1,0 +1,67 @@
+# Builds the solution on each system against Fuju's packages on nuget.org, runs every test project, and on Linux x64
+# packs the components. The tests mount components with Fuju.Testing, which needs nothing from the system, so the jobs
+# install nothing and take the hosted images as they are. Each job's steps are what a contributor runs on that system.
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A pull request's newer push cancels its older run; on main a run always finishes, and of the pushes made meanwhile
+# only the newest waits for it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: 1
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
+
+jobs:
+  build:
+    name: ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Linux x64
+            runner: ubuntu-24.04
+          - system: Linux arm64
+            runner: ubuntu-24.04-arm
+          - system: Windows x64
+            runner: windows-2025
+          - system: macOS arm64
+            runner: xcode-27
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # The packages restored, keyed by everything that names a package or a version.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('global.json', '**/Directory.Build.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Restore
+        run: dotnet restore Fuju.Toolkit.slnx
+
+      - name: Build
+        run: dotnet build Fuju.Toolkit.slnx --no-restore
+
+      - name: Test
+        run: dotnet test --solution Fuju.Toolkit.slnx --no-build
+
+      - name: Pack
+        if: matrix.system == 'Linux x64' && hashFiles('src/*/*.csproj') != ''
+        run: dotnet pack Fuju.Toolkit.slnx -c Debug --no-build
