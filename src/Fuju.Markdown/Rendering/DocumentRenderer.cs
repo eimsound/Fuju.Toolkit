@@ -20,7 +20,10 @@ internal sealed class DocumentRenderer : IAnimator
     private int _released;
     private double _releasedExactly;
     private TimeSpan _lastTick;
+    private bool _ticked;
     private bool _pacing;
+    private readonly Queue<Arrival> _arrivals = new();
+    private int _stamped;
 
     public DocumentRenderer(MarkdownView view)
     {
@@ -61,6 +64,12 @@ internal sealed class DocumentRenderer : IAnimator
             _releasedExactly = common;
         }
 
+        if (_stamped > common)
+        {
+            _stamped = common;
+            _arrivals.Clear();
+        }
+
         MarkdownPacing pacing = _view.CurrentPacing;
         bool paced = _shown && !pacing.IsImmediate && (streaming || wasStreaming || _pacing);
         if (!paced || _root?.WindowHost is null)
@@ -72,7 +81,9 @@ internal sealed class DocumentRenderer : IAnimator
         if (!_pacing)
         {
             _pacing = true;
-            _lastTick = default;
+            _ticked = false;
+            _stamped = _released;
+            _arrivals.Clear();
             _root.WindowHost.Clock.Add(this);
         }
 
@@ -89,20 +100,40 @@ internal sealed class DocumentRenderer : IAnimator
 
     bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
     {
-        if (_lastTick == default)
-        {
-            _lastTick = now;
-            return true;
-        }
-
-        double seconds = (now - _lastTick).TotalSeconds;
+        TimeSpan last = _ticked ? _lastTick : now;
+        double seconds = (now - last).TotalSeconds;
+        _ticked = true;
         _lastTick = now;
         MarkdownPacing pacing = _view.CurrentPacing;
         int length = _arrived.Length;
-        double backlog = length - _releasedExactly;
-        double lag = pacing.MaximumLag.TotalSeconds;
-        double rate = lag > 0 ? Math.Max(pacing.CharactersPerSecond, backlog / lag) : double.PositiveInfinity;
-        _releasedExactly = reduceMotion || pacing.IsImmediate ? length : Math.Min(length, _releasedExactly + rate * seconds);
+        if (length > _stamped)
+        {
+            _arrivals.Enqueue(new Arrival(now, length)); // Arrived by this frame.
+            _stamped = length;
+        }
+
+        if (reduceMotion || pacing.IsImmediate)
+        {
+            _releasedExactly = length;
+        }
+        else
+        {
+            // At the pace, or faster where a stretch of text would otherwise be out later than the lag after it arrived:
+            // fast enough, from the last frame, to have it out by then.
+            double target = _releasedExactly + pacing.CharactersPerSecond * seconds;
+            foreach (Arrival arrival in _arrivals)
+            {
+                double behind = Math.Min(arrival.Length, length) - _releasedExactly;
+                double left = (arrival.Time + pacing.MaximumLag - last).TotalSeconds;
+                if (behind > 0)
+                    target = Math.Max(target, _releasedExactly + (left <= seconds ? behind : behind * seconds / left));
+            }
+
+            _releasedExactly = Math.Min(length, target);
+        }
+
+        while (_arrivals.Count > 0 && _arrivals.Peek().Length <= _releasedExactly)
+            _arrivals.Dequeue();
 
         int released = (int)_releasedExactly;
         if (released < length && released > 0 && char.IsHighSurrogate(_arrived[released - 1]))
@@ -113,10 +144,13 @@ internal sealed class DocumentRenderer : IAnimator
             Show();
         }
 
-        if (_released < length || _streaming)
+        if (_released < length)
             return true;
+
+        // Caught up: no frames while waiting for more text, which starts pacing again.
         _pacing = false;
-        Show(); // Complete now, if streaming ended while text was still being let out.
+        if (!_streaming)
+            Show(); // Complete now, if streaming ended while text was still being let out.
         return false;
     }
 
@@ -154,6 +188,14 @@ internal sealed class DocumentRenderer : IAnimator
         int end = Math.Clamp(blocks[last].SourceEnd, start, text.Length);
         content.Set("text/markdown", text[start..end].TrimEnd('\n'));
         return false;
+    }
+
+    /// <summary>The length the text had reached by a frame: what must be out by that frame's time plus the lag.</summary>
+    private readonly struct Arrival(TimeSpan time, int length)
+    {
+        public TimeSpan Time { get; } = time;
+
+        public int Length { get; } = length;
     }
 
     /// <summary>The index of the top-level block whose view holds <paramref name="node"/>, or -1.</summary>
