@@ -1,0 +1,28 @@
+<Project>
+
+  <!-- What every project of the repository shares. src/ and tests/ add their own on top (their Directory.Build.props). -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+
+    <!-- All build output goes under ./artifacts so project directories stay clean. -->
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath Condition="'$(ArtifactsPath)' == ''">$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
+
+    <!-- Nothing is packable unless it is a component (src/Directory.Build.props). -->
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!--
+    The version of Fuju's packages the repository builds against: the version of Fuju.Sdk in global.json, which the
+    gallery's project SDK needs there, read from it so that it is written in one place.
+  -->
+  <PropertyGroup>
+    <FujuVersion>$([System.Text.RegularExpressions.Regex]::Replace($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)global.json')), '(?s).*"Fuju\.Sdk"\s*:\s*"([^"]+)".*', '$1'))</FujuVersion>
+  </PropertyGroup>
+
+</Project>

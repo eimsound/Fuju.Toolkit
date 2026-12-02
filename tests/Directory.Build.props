@@ -1,0 +1,20 @@
+<Project>
+
+  <!--
+    A test project: tests/<Name>.Tests/<Name>.Tests.csproj with Sdk="MSTest.Sdk", which references Fuju.Testing and,
+    where src/<Name> exists, the component it tests.
+  -->
+
+  <Import Project="../Directory.Build.props" />
+
+  <PropertyGroup>
+    <_FujuTestedComponent>$(MSBuildProjectName.Substring(0, $([MSBuild]::Subtract($(MSBuildProjectName.Length), 6))))</_FujuTestedComponent>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Fuju.Testing" Version="$(FujuVersion)" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../src/$(_FujuTestedComponent)/$(_FujuTestedComponent).csproj"
+                      Condition="Exists('$(MSBuildThisFileDirectory)../src/$(_FujuTestedComponent)/$(_FujuTestedComponent).csproj')" />
+  </ItemGroup>
+
+</Project>

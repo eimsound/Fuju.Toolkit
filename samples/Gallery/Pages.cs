@@ -1,0 +1,14 @@
+using Fuju;
+
+namespace Gallery;
+
+/// <summary>A page of the gallery: one component, named as its package is, in the states worth seeing.</summary>
+public sealed record Page(string Name, Func<Node> Content);
+
+public static class Pages
+{
+    /// <summary>Every component's page, in alphabetical order.</summary>
+    public static readonly Page[] All =
+    [
+    ];
+}

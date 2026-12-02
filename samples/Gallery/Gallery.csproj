@@ -1,0 +1,19 @@
+<Project Sdk="Fuju.Sdk">
+
+  <!--
+    The gallery: an application with a page for each component, to see it and work with it while writing it. Fuju.Sdk
+    (its version is in global.json) references Fuju, Fuju.Fluent and the platform package of the system the build
+    targets. Run it with dotnet run in this directory. tests/Gallery.Tests opens every page.
+  -->
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>Gallery</RootNamespace>
+    <FujuAppName>Gallery</FujuAppName>
+  </PropertyGroup>
+
+  <!-- The components, one reference each, in the order of their pages. -->
+  <ItemGroup>
+  </ItemGroup>
+
+</Project>

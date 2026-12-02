@@ -1,0 +1,16 @@
+<Project>
+
+  <!--
+    Fuju's native library for the system the tests run on, which a test executable links as an application does (an
+    application gets it from Fuju.Sdk, the same way).
+  -->
+  <PropertyGroup>
+    <_FujuNativeRid>$(RuntimeIdentifier)</_FujuNativeRid>
+    <_FujuNativeRid Condition="'$(_FujuNativeRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</_FujuNativeRid>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Fuju.Native.$(_FujuNativeRid)" Version="$(FujuVersion)" />
+  </ItemGroup>
+
+</Project>

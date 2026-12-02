@@ -1,0 +1,59 @@
+<Project>
+
+  <!--
+    A component: src/Fuju.<X>/Fuju.<X>.csproj, one package named after its project, which references Fuju. Its project
+    file gives VersionPrefix, Description and PackageTags, and references what else it needs (Fuju.Fluent, another
+    component); everything else is here.
+  -->
+
+  <Import Project="../Directory.Build.props" />
+
+  <PropertyGroup>
+    <RootNamespace>$(MSBuildProjectName)</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+    <!-- Trim and Native AOT safe: the analyzers' warnings are errors. -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+
+    <!-- Fuju's checks for its own assemblies (Native AOT constructs, public API names, design values), from the Fuju package's analyzers. -->
+    <FujuFrameworkAssembly>true</FujuFrameworkAssembly>
+  </PropertyGroup>
+
+  <!--
+    The package. dotnet pack writes it and its symbols to artifacts/package/release/. The version is the project's
+    VersionPrefix with a suffix: "dev" by default, -p:VersionSuffix=preview.1 for a preview, none with
+    -p:FujuRelease=true for a release.
+  -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <VersionSuffix Condition="'$(VersionSuffix)' == '' and '$(FujuRelease)' != 'true'">dev</VersionSuffix>
+
+    <Authors>Fuju contributors</Authors>
+    <Copyright>Copyright 2026 Tryanks</Copyright>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/eimsound/Fuju.Toolkit</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/eimsound/Fuju.Toolkit</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+
+    <!-- Symbols in a .snupkg beside the package; source link from the SDK, with deterministic paths in CI. -->
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <DebugType>portable</DebugType>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Fuju" Version="$(FujuVersion)" />
+  </ItemGroup>
+
+  <!-- In the package: the repository's licence and NOTICE, and the component's own README.md, at the root. -->
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../LICENSE;$(MSBuildThisFileDirectory)../NOTICE" Pack="true" PackagePath="" Visible="false" />
+    <None Include="README.md" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+</Project>
