@@ -107,7 +107,7 @@ internal sealed class TableBuilder : BlockBuilder
             bool escaped = false;
             while (i < end && text[i] != '|')
             {
-                if (text[i] == '\\' && i + 1 < end && BlockText.IsAsciiPunctuation(text[i + 1]))
+                if (text[i] == '\\' && i + 1 < end && Escapes.IsAsciiPunctuation(text[i + 1]))
                 {
                     escaped |= text[i + 1] == '|';
                     i++;

@@ -471,7 +471,7 @@ internal sealed class BlockParser
             return false;
 
         CloseUnmatchedBlocks();
-        AddChild(new CodeBuilder(start, LineEnd, (char)c, length, NextNonspace - Offset, BlockText.Unescape(info.Trim()).Replace('\0', '�')));
+        AddChild(new CodeBuilder(start, LineEnd, (char)c, length, NextNonspace - Offset, Escapes.Unescape(info.Trim()).Replace('\0', '�')));
         return true;
     }
 
