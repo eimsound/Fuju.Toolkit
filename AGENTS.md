@@ -1,10 +1,10 @@
 # Working on Fuju.Toolkit
 
-Fuju.Toolkit holds extension components for Fuju (an editor, charts, others), each a package of its own, built on
-Fuju's public API from the packages published on nuget.org. Fuju itself, its rules in full and its documentation are in
-[eimsound/Fuju](https://github.com/eimsound/Fuju); its `AGENTS.md` governs where this file says nothing. These are the
-owner's rules for anyone, agent or person, who changes this repository. Where a rule answers a question, act on it
-instead of asking.
+Fuju.Toolkit holds extension components for Fuju (a code editor, a rich text editor, charts, others), each a package
+of its own, built on Fuju's public API from the packages published on nuget.org. Fuju itself, its rules in full and
+its documentation are in [eimsound/Fuju](https://github.com/eimsound/Fuju); its `AGENTS.md` governs where this file
+says nothing. These are the owner's rules for anyone, agent or person, who changes this repository. Where a rule
+answers a question, act on it instead of asking.
 
 - **A component uses Fuju's public API only.** What a component needs from Fuju and cannot get through it is a change
   to Fuju, made in its repository, not worked around here.
