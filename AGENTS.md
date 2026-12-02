@@ -13,6 +13,110 @@ answers a question, act on it instead of asking.
 - **A component follows Fuju's rules for controls**: Native AOT and trim safe, no reflection, drawn with the design's
   tokens and presenters, its own values sourced, mirrored layout, steady frames that allocate nothing.
 
+## The repository
+
+- `src/Fuju.<X>/`: a component, one package. `src/Directory.Build.props` holds what every component shares: the
+  package's metadata, licence, symbols and source link, the trim and Native AOT analyzers, warnings as errors, the
+  reference to `Fuju`.
+- `tests/Fuju.<X>.Tests/`: its tests, with Fuju.Testing (`tests/Directory.Build.props` references it and the
+  component).
+- `samples/Gallery/`: an application with a page for each component, to see and drive a component while writing it;
+  `tests/Gallery.Tests` opens every page.
+- `Fuju.Toolkit.slnx`: every project. CI (`.github/workflows/build.yml`) builds it and runs its tests on Linux x64,
+  Linux arm64, Windows x64 and macOS arm64 on every push to `main` and every pull request.
+- The version of Fuju's packages everything builds against is the version of `Fuju.Sdk` in `global.json`.
+
+## Adding a component
+
+For a component `Fuju.<X>` (here `Fuju.Charts`, namespace `Fuju.Charts`):
+
+1. **The project**: `src/Fuju.Charts/Fuju.Charts.csproj`, with the version it will first be released at, what it is,
+   and what it references beyond `Fuju`:
+
+   ```xml
+   <Project Sdk="Microsoft.NET.Sdk">
+
+     <PropertyGroup>
+       <VersionPrefix>0.1.0</VersionPrefix>
+       <Description>Charts for Fuju: ...</Description>
+       <PackageTags>ui;gui;native-aot;fuju;charts</PackageTags>
+     </PropertyGroup>
+
+     <ItemGroup>
+       <PackageReference Include="Fuju.Fluent" Version="$(FujuVersion)" />
+     </ItemGroup>
+
+   </Project>
+   ```
+
+2. **Its README**: `src/Fuju.Charts/README.md`, the package's page on nuget.org: what it is, how to reference it, an
+   example. Links in it are absolute (nuget.org does not resolve relative ones). The package cannot be made without it.
+3. **The code** in `src/Fuju.Charts/`, under namespace `Fuju.Charts`, following the rules above and Fuju's
+   `docs/skills/fuju-ui/`. Public members have documentation comments (a missing one is an error).
+4. **The tests**: `tests/Fuju.Charts.Tests/Fuju.Charts.Tests.csproj` is one line, `<Project Sdk="MSTest.Sdk" />`;
+   the tests mount the component with `UITest.Mount(() => new Chart(...))` (see [Testing](#testing)).
+5. **The gallery page**: `samples/Gallery/Pages/ChartsPage.cs`, a `static Node Content()` showing the component in the
+   states worth seeing; a `ProjectReference` to `../../src/Fuju.Charts/Fuju.Charts.csproj` in
+   `samples/Gallery/Gallery.csproj`; and `new("Fuju.Charts", ChartsPage.Content),` in `Pages.All`
+   (`samples/Gallery/Pages.cs`), alphabetically.
+6. **The solution**:
+
+   ```sh
+   dotnet sln Fuju.Toolkit.slnx add --solution-folder src src/Fuju.Charts/Fuju.Charts.csproj
+   dotnet sln Fuju.Toolkit.slnx add --solution-folder tests tests/Fuju.Charts.Tests/Fuju.Charts.Tests.csproj
+   ```
+
+7. **The README's list**: in `README.md`, the component's line describes what it does now, and the status line names
+   it.
+8. **Check and commit**: `dotnet build Fuju.Toolkit.slnx`, `dotnet test --project tests/Fuju.Charts.Tests`,
+   `dotnet test --project tests/Gallery.Tests`, `dotnet pack src/Fuju.Charts`; commit, push, and see the run of
+   "Build and test" pass on the four systems.
+
+## Releasing a component
+
+A component is released on its own, at its own version, from a commit on `main` whose CI passed. The version is the
+project's `VersionPrefix` with a suffix: `0.1.0-preview.1`, `0.1.0-preview.2`, then `0.1.0`. A version on nuget.org
+cannot be replaced: each release uses a new one.
+
+1. **The version**: `VersionPrefix` in `src/Fuju.<X>/Fuju.<X>.csproj` is the version without its suffix. After a
+   release without a suffix, raise it (`0.1.0` to `0.2.0`) in a commit before the next.
+2. **Check without publishing**: Actions > Release > Run workflow on `main`, `component` the package name, `suffix`
+   the suffix (`preview.1`), or `release` ticked and `suffix` empty for a release, `publish` not ticked. Or:
+
+   ```sh
+   gh workflow run release.yml -R eimsound/Fuju.Toolkit -f component=Fuju.Charts -f suffix=preview.1
+   ```
+
+   The run checks that the component exists, that nuget.org does not have the version yet and that `NUGET_USER` is
+   set, packs it, and checks the package: its name and version, the commit, the licence and `NOTICE`, the README,
+   each dependency already on nuget.org, symbols with source link to the commit and no build machine's paths. The
+   summary lists the files; the run's `packages` artifact holds them.
+3. **Publish**: the same with `publish` ticked (`-f publish=true`). The package is on nuget.org once nuget.org has
+   validated and indexed it, usually within a quarter of an hour.
+
+A component that references another component depends on that one's package at the version being packed, which must
+be on nuget.org first: the check fails otherwise.
+
+## Testing
+
+- **Components are tested with Fuju.Testing**: it mounts a component without opening a window, acts as a user would,
+  moves time, and captures what is drawn with a software renderer that draws the same on every machine.
+- **A test must reach its verdict on CI.** A test that depends on a real desktop (a GPU, a compositor, the frame rate,
+  the fonts installed, the keyboard layout, a window manager, a visible desktop session, timing) is not written: it is
+  not made to pass with `Inconclusive`, and nothing is installed in CI for it. What it would have checked is driven by
+  hand in the gallery, as development activity.
+
+## Building and testing
+
+```sh
+dotnet build Fuju.Toolkit.slnx                      # everything
+dotnet build src/Fuju.Charts                         # one component
+dotnet test --project tests/Fuju.Charts.Tests        # one component's tests
+dotnet test --solution Fuju.Toolkit.slnx             # all tests
+dotnet run --project samples/Gallery                 # the gallery
+dotnet pack src/Fuju.Charts                          # the package, in artifacts/package/release/
+```
+
 ## What belongs in the repository
 
 The repository holds what the product needs to be **built, shipped, and verified on every change by public CI**.

@@ -19,4 +19,19 @@ components it uses. The components planned are:
 
 **Status:** no component has been added yet. They are added here as they are written.
 
+## Building and testing
+
+With the .NET SDK of `global.json`, on macOS, Windows or Linux:
+
+```sh
+dotnet build Fuju.Toolkit.slnx                       # every component, its tests and the gallery
+dotnet test --solution Fuju.Toolkit.slnx             # all tests
+dotnet test --project tests/Fuju.Charts.Tests        # one component's tests
+dotnet run --project samples/Gallery                 # the gallery: a page for each component
+dotnet pack src/Fuju.Charts                          # one package, in artifacts/package/release/
+```
+
+The repository builds against Fuju's packages on nuget.org, at the version of `Fuju.Sdk` in `global.json`. Adding a
+component and releasing one are described in [AGENTS.md](AGENTS.md).
+
 Licensed under the [Apache License 2.0](LICENSE).
