@@ -11,6 +11,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="Fuju.Animation" />
+    <Using Include="Fuju.Styling" />
+    <Using Include="Fuju.Theming" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Fuju.Markdown.Tests" />
   </ItemGroup>
 
