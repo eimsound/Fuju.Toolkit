@@ -36,8 +36,10 @@ jobs:
   pack:
     name: Pack and check
     runs-on: ubuntu-24.04
-    outputs:
-      version: ${{ steps.version.outputs.version }}
+    # bash with pipefail, so that a failing check inside a pipeline fails the step.
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
