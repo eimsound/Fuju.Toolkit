@@ -45,6 +45,53 @@ internal sealed partial class HtmlRenderer
         }
     }
 
+    /// <summary>
+    /// Writes raw HTML (an HTML block or inline HTML). With <see cref="MarkdownExtensions.TagFilter"/>, the <c>&lt;</c>
+    /// of each of GitHub Flavored Markdown's disallowed tags is escaped as <c>&amp;lt;</c>, as cmark-gfm's tagfilter does.
+    /// </summary>
+    private void WriteRawHtml(ReadOnlySpan<char> html)
+    {
+        if (!_context.Has(MarkdownExtensions.TagFilter))
+        {
+            _out.Append(html);
+            return;
+        }
+
+        int written = 0;
+        for (int i = 0; i < html.Length; i++)
+        {
+            if (html[i] == '<' && IsDisallowedTag(html[(i + 1)..]))
+            {
+                _out.Append(html[written..i]).Append("&lt;");
+                written = i + 1;
+            }
+        }
+
+        _out.Append(html[written..]);
+    }
+
+    private static readonly string[] s_disallowedTags =
+        ["title", "textarea", "style", "xmp", "iframe", "noembed", "noframes", "script", "plaintext"];
+
+    /// <summary>Whether text after a <c>&lt;</c> is a disallowed tag: an optional <c>/</c>, the name, then whitespace, <c>&gt;</c> or <c>/&gt;</c>.</summary>
+    private static bool IsDisallowedTag(ReadOnlySpan<char> rest)
+    {
+        if (rest.Length > 0 && rest[0] == '/')
+            rest = rest[1..];
+        foreach (string tag in s_disallowedTags)
+        {
+            if (rest.Length < tag.Length || !rest[..tag.Length].Equals(tag, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (rest.Length == tag.Length)
+                return false;
+            char next = rest[tag.Length];
+            return next is ' ' or '\t' or '\n' or '\r' or '\f' or '>' ||
+                (next == '/' && rest.Length > tag.Length + 1 && rest[tag.Length + 1] == '>');
+        }
+
+        return false;
+    }
+
     /// <summary>Writes a newline unless the output is empty or already ends with one, as cmark's <c>cr()</c>.</summary>
     private void Cr()
     {
