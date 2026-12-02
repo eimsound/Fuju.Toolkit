@@ -1,0 +1,168 @@
+# Packs one component, checks the package, and publishes it to nuget.org. Started by hand (Actions > Release > Run
+# workflow) on the commit to release, with the component's package name. The version is the component's VersionPrefix
+# (src/<component>/<component>.csproj) with the suffix given ("preview.1"), none with "release", or "dev" with neither.
+# Nothing is published unless "publish" is ticked: the run stops after the package is made and checked, and it is kept
+# as the run's "packages" artifact. Publishing uses nuget.org's trusted publishing: the job exchanges GitHub's OIDC
+# token for a short-lived key of the nuget.org account named by the repository variable NUGET_USER, whose trusted
+# publishing policy names this repository and release.yml.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      component:
+        description: The component's package name, such as Fuju.Editor
+        type: string
+        required: true
+      suffix:
+        description: Version suffix for a preview, such as preview.1 (empty for a release or a dev build)
+        type: string
+        default: ''
+      release:
+        description: A release, without a suffix (FujuRelease=true)
+        type: boolean
+        default: false
+      publish:
+        description: Publish to nuget.org (otherwise only pack and check)
+        type: boolean
+        default: false
+
+env:
+  DOTNET_NOLOGO: 1
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
+
+jobs:
+  pack:
+    name: Pack and check
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Work out the version
+        id: version
+        env:
+          COMPONENT: ${{ inputs.component }}
+          SUFFIX: ${{ inputs.suffix }}
+          RELEASE: ${{ inputs.release }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          echo "$COMPONENT" | grep -qE '^Fuju\.[A-Za-z0-9]+(\.[A-Za-z0-9]+)*$' && [ -f "src/$COMPONENT/$COMPONENT.csproj" ] \
+            || { echo "::error::$COMPONENT is not a component: there is no src/$COMPONENT/$COMPONENT.csproj"; exit 1; }
+          prefix=$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' "src/$COMPONENT/$COMPONENT.csproj")
+          [ -n "$prefix" ] || { echo "::error::src/$COMPONENT/$COMPONENT.csproj has no VersionPrefix"; exit 1; }
+          if [ -n "$SUFFIX" ] && [ "$RELEASE" = true ]; then echo "::error::Give a suffix or release, not both"; exit 1; fi
+          if [ -n "$SUFFIX" ]; then properties="-p:VersionSuffix=$SUFFIX" version=$prefix-$SUFFIX
+          elif [ "$RELEASE" = true ]; then properties="-p:FujuRelease=true" version=$prefix
+          else properties="" version=$prefix-dev
+          fi
+          if [ "$PUBLISH" = true ] && [ "$version" = "$prefix-dev" ]; then echo "::error::A dev build is not published: give a suffix or release"; exit 1; fi
+          echo "properties=$properties" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "$COMPONENT $version" >> "$GITHUB_STEP_SUMMARY"
+
+      # What the publish job needs that can be checked without publishing: the account it logs in as is named, and
+      # nuget.org does not have this version already (a push of it would be skipped, and nothing published).
+      - name: Check the nuget.org account and the version
+        env:
+          NUGET_USER: ${{ vars.NUGET_USER }}
+          COMPONENT: ${{ inputs.component }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          [ -n "$NUGET_USER" ] || { echo "::error::The repository variable NUGET_USER (the nuget.org profile name) is not set"; exit 1; }
+          echo "nuget.org account: $NUGET_USER"
+          id=$(echo "$COMPONENT" | tr '[:upper:]' '[:lower:]')
+          versions=$(curl -sf "https://api.nuget.org/v3-flatcontainer/$id/index.json" || true)
+          if echo "$versions" | grep -qi "\"$VERSION\""; then echo "::error::nuget.org already has $COMPONENT $VERSION"; exit 1; fi
+          echo "nuget.org has no $COMPONENT $VERSION"
+
+      - name: Pack
+        env:
+          COMPONENT: ${{ inputs.component }}
+        run: dotnet pack "src/$COMPONENT" -c Release ${{ steps.version.outputs.properties }}
+
+      # The one package and its symbols, at the version worked out above, packed from this commit, with the licence and
+      # NOTICE of this commit and the component's README; each dependency on nuget.org already; the symbols with source
+      # link to this commit and no build machine's paths.
+      - name: Check the package
+        env:
+          COMPONENT: ${{ inputs.component }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cd artifacts/package/release
+          ls -l
+          printf '%s\n' "$COMPONENT.$VERSION.nupkg" "$COMPONENT.$VERSION.snupkg" > ../expected.txt
+          ls | sort > ../actual.txt
+          diff ../expected.txt ../actual.txt || { echo "::error::The files differ from the expected set (< expected, > made)"; exit 1; }
+          package=$COMPONENT.$VERSION.nupkg
+          nuspec=$(unzip -p "$package" '*.nuspec')
+          echo "$nuspec"
+          echo "$nuspec" | grep -q "<id>$COMPONENT</id>" || { echo "::error::$package: not package $COMPONENT"; exit 1; }
+          echo "$nuspec" | grep -q "<version>$VERSION</version>" || { echo "::error::$package: not version $VERSION"; exit 1; }
+          echo "$nuspec" | grep -q '<repository type="git" url="https://github.com/eimsound/Fuju.Toolkit"' || { echo "::error::$package: not from eimsound/Fuju.Toolkit"; exit 1; }
+          echo "$nuspec" | grep -q "commit=\"$GITHUB_SHA\"" || { echo "::error::$package: not from commit $GITHUB_SHA"; exit 1; }
+          echo "$nuspec" | grep -q '<license type="expression">Apache-2.0</license>' || { echo "::error::$package: not Apache-2.0"; exit 1; }
+          echo "$nuspec" | grep -q '<readme>README.md</readme>' || { echo "::error::$package: no readme"; exit 1; }
+          for file in LICENSE NOTICE; do
+            unzip -p "$package" "$file" | cmp -s - "$GITHUB_WORKSPACE/$file" || { echo "::error::$package: $file differs from the commit's"; exit 1; }
+          done
+          unzip -p "$package" README.md | cmp -s - "$GITHUB_WORKSPACE/src/$COMPONENT/README.md" || { echo "::error::$package: README.md differs from src/$COMPONENT/README.md"; exit 1; }
+          echo "$nuspec" | grep -o '<dependency id="[^"]*" version="[^"]*"' | sed 's/<dependency id="\([^"]*\)" version="\([^"]*\)"/\1 \2/' |
+            while read -r id version; do
+              version=${version#[}; version=${version%%,*}; version=${version%]}; version=${version%)}
+              lower=$(echo "$id" | tr '[:upper:]' '[:lower:]')
+              curl -sf "https://api.nuget.org/v3-flatcontainer/$lower/index.json" | grep -qi "\"$version\"" \
+                || { echo "::error::$package: depends on $id $version, which nuget.org does not have"; exit 1; }
+              echo "Dependency $id $version is on nuget.org"
+            done
+          mkdir ../pdb
+          unzip -q "$COMPONENT.$VERSION.snupkg" '*.pdb' -d ../pdb
+          for pdb in $(find ../pdb -name '*.pdb'); do
+            grep -aq "raw.githubusercontent.com/eimsound/Fuju.Toolkit/$GITHUB_SHA/\*" "$pdb" || { echo "::error::$pdb has no source link to the commit"; exit 1; }
+            ! grep -aqE '/home/runner/|/Users/runner/|[A-Z]:\\a\\' "$pdb" || { echo "::error::$pdb holds a build machine's path"; exit 1; }
+          done
+          rm -r ../pdb ../expected.txt ../actual.txt
+          { echo "| Package | Bytes |"; echo "|---|---:|"; for f in *; do echo "| $f | $(stat -c %s "$f") |"; done; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: artifacts/package/release/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish to nuget.org
+    needs: pack
+    if: inputs.publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: packages
+
+      - name: Check the nuget.org account is named
+        env:
+          NUGET_USER: ${{ vars.NUGET_USER }}
+        run: '[ -n "$NUGET_USER" ] || { echo "::error::The repository variable NUGET_USER (the nuget.org profile name) is not set"; exit 1; }'
+
+      - name: Log in to nuget.org
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      # The image's .NET SDK pushes; dotnet nuget push sends the package's .snupkg beside it to the symbol server.
+      - name: Push
+        env:
+          NUGET_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "packages/*.nupkg" --api-key "$NUGET_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
