@@ -8,6 +8,8 @@ answers a question, act on it instead of asking.
 
 - **A component uses Fuju's public API only.** What a component needs from Fuju and cannot get through it is a change
   to Fuju, made in its repository, not worked around here.
+- **A component is named `Fuju.<what it is>`**, in one word where one will do (`Fuju.Editor`, `Fuju.RichText`,
+  `Fuju.Charts`), without "Control", "Kit" or "Extension".
 - **A component follows Fuju's rules for controls**: Native AOT and trim safe, no reflection, drawn with the design's
   tokens and presenters, its own values sourced, mirrored layout, steady frames that allocate nothing.
 
