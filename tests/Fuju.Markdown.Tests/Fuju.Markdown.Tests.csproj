@@ -1,0 +1,8 @@
+<Project Sdk="MSTest.Sdk">
+
+  <!-- The examples of the CommonMark spec (0.31.2) and of GitHub Flavored Markdown's extensions, CC BY-SA 4.0. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Spec/*.json" LogicalName="Spec.%(Filename).json" />
+  </ItemGroup>
+
+</Project>

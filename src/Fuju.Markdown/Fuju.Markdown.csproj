@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <Description>Markdown for Fuju: renders GitHub Flavored Markdown in Fluent's style, parsed incrementally so that text streamed in (an AI's answer) is shown as it arrives, with revealing effects of the application's choosing.</Description>
+    <PackageTags>ui;gui;native-aot;fuju;markdown;commonmark;gfm</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Fuju.Fluent" Version="$(FujuVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fuju.Markdown.Tests" />
+  </ItemGroup>
+
+</Project>

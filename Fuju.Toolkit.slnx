@@ -1,5 +1,9 @@
 <Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Fuju.Markdown/Fuju.Markdown.csproj" />
+  </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Fuju.Markdown.Tests/Fuju.Markdown.Tests.csproj" />
     <Project Path="tests/Gallery.Tests/Gallery.Tests.csproj" />
   </Folder>
   <Folder Name="/samples/">
