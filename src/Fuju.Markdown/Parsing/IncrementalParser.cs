@@ -8,9 +8,10 @@ namespace Fuju.Markdown;
 /// <para>
 /// <b>What is parsed again.</b> CommonMark's block structure at the start of a top-level block depends on nothing
 /// before it: every earlier block is closed, so the text from there parses as if the document began there. A change
-/// at index <c>p</c> is parsed again from the start of the top-level block it falls in (or follows). If it falls in that
-/// block's first line, from the block before: a changed first line can join the block before it (a heading marker
-/// removed leaves a line that continues the paragraph above). Every block before the restart is kept as it is, object
+/// at index <c>p</c> is parsed again from the start of the block before the top-level block it falls in (or follows),
+/// since a change inside a block can join its first lines to the block before (a heading marker removed, a table's
+/// delimiter row broken). Text added at the end is parsed again from the last block alone, unless it extends that
+/// block's first line. Every block before the restart is kept as it is, object
 /// and all; link reference definitions from the restart on are dropped and found again, and when the definitions
 /// change, the kept blocks' inlines are parsed again, since a link in them may now resolve differently.
 /// </para>
@@ -76,9 +77,19 @@ internal sealed class IncrementalParser
         else if (!complete)
             changed = Math.Min(changed, VisibleEnd); // A line held back is parsed again with what follows it.
 
-        int first = RestartBlock(old, changed);
-        int restart = first < _blocks.Count ? _blocks[first].SourceStart : 0;
+        int first = RestartBlock(old, text, changed, appended: common == old.Length);
+
+        // A table's header line was the last line of the paragraph above it (an indented one is no code there), so the
+        // text does not parse from the table's start as it did: from the block before it.
+        while (first > 0 && _blocks[first] is Table)
+            first--;
+        int restart = first < _blocks.Count ? LineStart(old, _blocks[first].SourceStart) : 0; // A block may start after its indentation.
         restart = Math.Min(restart, LineStart(text, Math.Min(changed, text.Length)));
+
+        // Definitions after the kept blocks belong to a paragraph that may go on into the change: from the first of them.
+        int definition = _context.References.FirstStartFrom(first > 0 ? _blocks[first - 1].SourceEnd : 0);
+        if (definition < restart)
+            restart = LineStart(old, definition);
 
         _text = text;
         _complete = complete;
@@ -131,7 +142,7 @@ internal sealed class IncrementalParser
     /// <summary>
     /// The index of the first top-level block to parse again for a change at <paramref name="changed"/> of the old text.
     /// </summary>
-    private int RestartBlock(string old, int changed)
+    private int RestartBlock(string old, string text, int changed, bool appended)
     {
         // The last block starting at or before the change.
         int k = -1;
@@ -147,11 +158,16 @@ internal sealed class IncrementalParser
         if (k < 0)
             return 0;
 
-        // A change in the block's first line can join it to the block before.
-        int firstLineEnd = old.IndexOf('\n', _blocks[k].SourceStart);
-        if (firstLineEnd < 0 || changed <= firstLineEnd)
+        // A change inside a block can join its first lines to the block before: a heading marker removed, or a table's
+        // delimiter row broken so that its header line continues the paragraph above. Text added at the end changes the
+        // block's first line only when it extends that line.
+        if (!appended)
             return Math.Max(0, k - 1);
-        return k;
+        int firstLineEnd = old.IndexOf('\n', _blocks[k].SourceStart);
+        if (firstLineEnd < 0)
+            firstLineEnd = old.Length;
+        bool firstLineKept = changed > firstLineEnd || (changed == firstLineEnd && firstLineEnd < text.Length && text[firstLineEnd] == '\n');
+        return firstLineKept ? k : Math.Max(0, k - 1);
     }
 
     /// <summary>

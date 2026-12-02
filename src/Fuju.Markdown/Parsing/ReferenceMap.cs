@@ -41,6 +41,19 @@ internal sealed class ReferenceMap
         return _references.TryGetValue(LinkSyntax.NormalizeLabel(label), out reference);
     }
 
+    /// <summary>The start of the first definition at or after <paramref name="sourceStart"/>, or <see cref="int.MaxValue"/> when there is none.</summary>
+    public int FirstStartFrom(int sourceStart)
+    {
+        int first = int.MaxValue;
+        foreach (LinkReference reference in _references.Values)
+        {
+            if (reference.SourceStart >= sourceStart && reference.SourceStart < first)
+                first = reference.SourceStart;
+        }
+
+        return first;
+    }
+
     /// <summary>Removes the definitions that start at or after <paramref name="sourceStart"/>: those of text that is parsed again.</summary>
     public void RemoveFrom(int sourceStart)
     {
