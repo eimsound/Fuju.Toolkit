@@ -18,4 +18,10 @@ public abstract class MarkdownNode
 
     /// <summary>The index in the document's text after the node's last character.</summary>
     public int SourceEnd { get; internal set; }
+
+    /// <summary>
+    /// Rises each time an incremental parse gives the node new content while keeping the object (see
+    /// <see cref="IncrementalParser"/>); what shows the node compares it to know when to show it again.
+    /// </summary>
+    internal int Version { get; set; }
 }
