@@ -278,5 +278,15 @@ public sealed class InlineParserTests
         }
     }
 
+    [TestMethod]
+    public void DeeplyNestedEmphasisRenders()
+    {
+        const int n = 30_000;
+        string html = HtmlRenderer.Render(Repeat("*a **a ", n) + "b" + Repeat(" a** a*", n), MarkdownExtensions.None);
+
+        Assert.StartsWith("<p><em>a <strong>a <em>a ", html);
+        Assert.EndsWith(" a</em> a</strong> a</em></p>\n", html);
+    }
+
     private static string Repeat(string s, int count) => new StringBuilder(s.Length * count).Insert(0, s, count).ToString();
 }

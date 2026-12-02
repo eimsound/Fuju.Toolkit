@@ -4,80 +4,110 @@ namespace Fuju.Markdown;
 
 internal sealed partial class HtmlRenderer
 {
+    // Inlines are walked with a stack of their own rather than by recursion: emphasis can nest as deep as text is long.
+    private readonly Stack<(IReadOnlyList<MarkdownInline> Inlines, int Next, string Close)> _inlineStack = new();
+
     private partial void RenderInlines(IReadOnlyList<MarkdownInline> inlines)
     {
-        foreach (MarkdownInline inline in inlines)
-            RenderInline(inline);
-    }
-
-    private void RenderInline(MarkdownInline inline)
-    {
-        switch (inline)
+        int bottom = _inlineStack.Count;
+        IReadOnlyList<MarkdownInline> list = inlines;
+        int next = 0;
+        string close = "";
+        while (true)
         {
-            case TextInline text:
-                WriteEscaped(text.Text);
-                break;
-            case LineBreakInline lineBreak:
-                _out.Append(lineBreak.IsHard ? "<br />\n" : "\n");
-                break;
-            case CodeInline code:
-                _out.Append("<code>");
-                WriteEscaped(code.Code);
-                _out.Append("</code>");
-                break;
-            case HtmlInline html:
-                WriteRawHtml(html.Html);
-                break;
-            case EmphasisInline emphasis:
-                _out.Append("<em>");
-                RenderInlines(emphasis.Children);
-                _out.Append("</em>");
-                break;
-            case StrongInline strong:
-                _out.Append("<strong>");
-                RenderInlines(strong.Children);
-                _out.Append("</strong>");
-                break;
-            case StrikethroughInline strikethrough:
-                _out.Append("<del>");
-                RenderInlines(strikethrough.Children);
-                _out.Append("</del>");
-                break;
-            case LinkInline link:
-                _out.Append("<a href=\"");
-                WriteHref(link.Url);
-                if (link.Title.Length > 0)
-                {
-                    _out.Append("\" title=\"");
-                    WriteEscaped(link.Title);
-                }
+            if (next == list.Count)
+            {
+                _out.Append(close);
+                if (_inlineStack.Count == bottom)
+                    return;
+                (list, next, close) = _inlineStack.Pop();
+                continue;
+            }
 
-                _out.Append("\">");
-                RenderInlines(link.Children);
-                _out.Append("</a>");
-                break;
-            case ImageInline image:
-                _out.Append("<img src=\"");
-                WriteHref(image.Url);
-                _out.Append("\" alt=\"");
-                RenderPlain(image.Children);
-                if (image.Title.Length > 0)
-                {
-                    _out.Append("\" title=\"");
-                    WriteEscaped(image.Title);
-                }
+            MarkdownInline inline = list[next++];
+            string? childrenClose = null;
+            switch (inline)
+            {
+                case TextInline text:
+                    WriteEscaped(text.Text);
+                    break;
+                case LineBreakInline lineBreak:
+                    _out.Append(lineBreak.IsHard ? "<br />\n" : "\n");
+                    break;
+                case CodeInline code:
+                    _out.Append("<code>");
+                    WriteEscaped(code.Code);
+                    _out.Append("</code>");
+                    break;
+                case HtmlInline html:
+                    WriteRawHtml(html.Html);
+                    break;
+                case EmphasisInline:
+                    _out.Append("<em>");
+                    childrenClose = "</em>";
+                    break;
+                case StrongInline:
+                    _out.Append("<strong>");
+                    childrenClose = "</strong>";
+                    break;
+                case StrikethroughInline:
+                    _out.Append("<del>");
+                    childrenClose = "</del>";
+                    break;
+                case LinkInline link:
+                    _out.Append("<a href=\"");
+                    WriteHref(link.Url);
+                    if (link.Title.Length > 0)
+                    {
+                        _out.Append("\" title=\"");
+                        WriteEscaped(link.Title);
+                    }
 
-                _out.Append("\" />");
-                break;
+                    _out.Append("\">");
+                    childrenClose = "</a>";
+                    break;
+                case ImageInline image:
+                    _out.Append("<img src=\"");
+                    WriteHref(image.Url);
+                    _out.Append("\" alt=\"");
+                    RenderPlain(image.Children);
+                    if (image.Title.Length > 0)
+                    {
+                        _out.Append("\" title=\"");
+                        WriteEscaped(image.Title);
+                    }
+
+                    _out.Append("\" />");
+                    break;
+            }
+
+            if (childrenClose is not null)
+            {
+                _inlineStack.Push((list, next, close));
+                list = ((ContainerInline)inline).Children;
+                next = 0;
+                close = childrenClose;
+            }
         }
     }
 
     /// <summary>Renders inlines as plain text, as an image's description is in its <c>alt</c>: their text only, line breaks as spaces.</summary>
     private void RenderPlain(IReadOnlyList<MarkdownInline> inlines)
     {
-        foreach (MarkdownInline inline in inlines)
+        var stack = new Stack<(IReadOnlyList<MarkdownInline> Inlines, int Next)>();
+        IReadOnlyList<MarkdownInline> list = inlines;
+        int next = 0;
+        while (true)
         {
-            switch (inline)
+            if (next == list.Count)
+            {
+                if (stack.Count == 0)
+                    return;
+                (list, next) = stack.Pop();
+                continue;
+            }
+
+            switch (list[next++])
             {
                 case TextInline text:
                     WriteEscaped(text.Text);
@@ -92,7 +122,9 @@ internal sealed partial class HtmlRenderer
                     _out.Append(' ');
                     break;
                 case ContainerInline container:
-                    RenderPlain(container.Children);
+                    stack.Push((list, next));
+                    list = container.Children;
+                    next = 0;
                     break;
             }
         }
