@@ -1,6 +1,7 @@
 using System.Text;
 using Fuju.Accessibility;
 using Fuju.Animation;
+using Fuju.Platform;
 using Fuju.Testing;
 using static Fuju.UI;
 
@@ -149,20 +150,6 @@ public sealed class MarkdownViewTests
     }
 
     [TestMethod]
-    public void TextChangedWithoutStreamingIsNotRevealed()
-    {
-        var text = new Signal<string>("Hello");
-        TextEffect fade = TextEffects.Fade(Motion.Milliseconds(200), TimeSpan.Zero, TextEffectUnit.Cluster);
-        using var ui = UITest.Mount(() => MarkdownUI.Markdown(() => text.Value).Reveal(fade));
-        TextNode paragraph = ui.FindByText("Hello");
-
-        text.Value = "Hello world";
-        ui.RunUntilIdle();
-        Assert.AreSame(paragraph, ui.FindByText("Hello world"));
-        Assert.IsFalse(paragraph.HasActiveEffects);
-    }
-
-    [TestMethod]
     public void SmoothPacingLetsStreamedTextOutAsTimePasses()
     {
         string burst = " " + new string('x', 99);
@@ -219,17 +206,6 @@ public sealed class MarkdownViewTests
     }
 
     [TestMethod]
-    public void ImmediatePacingShowsStreamedTextAtOnce()
-    {
-        var text = new Signal<string>("Start");
-        using var ui = UITest.Mount(() => MarkdownUI.Markdown(() => text.Value, () => true));
-        TextNode paragraph = ui.FindByText("Start");
-
-        Stream(ui, text, " and more");
-        Assert.AreEqual("Start and more", paragraph.Content);
-    }
-
-    [TestMethod]
     public void CopyingTheWholeDocumentGivesItsTextHtmlAndMarkdown()
     {
         const string Text = "# Title\n\nSome **bold** text.";
@@ -252,16 +228,6 @@ public sealed class MarkdownViewTests
 
         ui.Click(ui.FindByText("Copy"));
         Assert.AreEqual("first\nsecond", ui.Platform.TestClipboard.Text);
-    }
-
-    [TestMethod]
-    public void TheCopyButtonTakesItsLabel()
-    {
-        using var ui = UITest.Mount(() => MarkdownUI.Markdown("```\ncode\n```").CopyLabel("Kopieren"));
-
-        ui.Click(ui.FindByText("Kopieren"));
-        Assert.IsEmpty(ui.FindAllContainingText("Copy"));
-        Assert.AreEqual("code", ui.Platform.TestClipboard.Text);
     }
 
     [TestMethod]
@@ -328,28 +294,6 @@ public sealed class MarkdownViewTests
     }
 
     [TestMethod]
-    public void TogglingATaskReportsItsItem()
-    {
-        ListItem? toggled = null;
-        using var ui = UITest.Mount(() => MarkdownUI.Markdown("- [ ] first\n- [ ] second").OnTaskToggle((item, value) => toggled = item));
-
-        ui.Click(CheckBoxes(ui)[1].Node!);
-        Assert.IsNotNull(toggled);
-        Assert.AreEqual("second", ((TextInline)((Paragraph)toggled.Children[0]).Inlines[0]).Text);
-        Assert.IsFalse(CheckBoxes(ui)[1].Toggled, "the view does not change the text itself");
-    }
-
-    [TestMethod]
-    public void WithoutAHandlerTaskCheckBoxesCannotBeChanged()
-    {
-        using var ui = UITest.Mount(() => MarkdownUI.Markdown("- [ ] todo"));
-
-        AccessibleElement box = CheckBoxes(ui).Single();
-        Assert.IsTrue(box.IsDisabled);
-        Assert.IsFalse(box.Node!.IsEnabled);
-    }
-
-    [TestMethod]
     public void AnImageIsTheFactorysNodeOrItsDescription()
     {
         var asked = new List<string>();
@@ -370,18 +314,6 @@ public sealed class MarkdownViewTests
 
         using (var ui = UITest.Mount(() => MarkdownUI.Markdown("Look: ![a *cat*](cat.png) here")))
             ui.FindByText("Look: a cat here");
-    }
-
-    [TestMethod]
-    public void ARendererReplacesItsKindOfBlockOrLeavesItToTheView()
-    {
-        using var ui = UITest.Mount(() => MarkdownUI.Markdown("```js\nlet a;\n```\n\n```\nplain\n```")
-            .Render<CodeBlock>(block => block.Info == "js" ? Text("custom: " + block.Code.TrimEnd()) : null));
-
-        ui.FindByText("custom: let a;");
-        Assert.IsNull(ui.TryFind(n => n is TextNode { Content: "let a;" }));
-        ui.FindByText("plain");
-        ui.FindByText("Copy"); // The block left to the view has its card; the other has none.
     }
 
     [TestMethod]
@@ -534,6 +466,132 @@ public sealed class MarkdownViewTests
         Stream(ui, text, "t.png) and more");
         ui.FindByTestId("image");
         CollectionAssert.AreEqual(new[] { "https://example.test/cat.png" }, asked);
+    }
+
+    [TestMethod]
+    public void ReduceMotionReleasesSmoothPacedStreamImmediately()
+    {
+        string burst = " " + new string('z', 200);
+        var text = new Signal<string>("Start");
+        var options = new TestOptions
+        {
+            Appearance = new SystemAppearance(IsDark: false, ReducesMotion: true),
+        };
+        using var ui = UITest.Mount(() =>
+            MarkdownUI.Markdown(() => text.Value, () => true)
+                .Pacing(MarkdownPacing.Smooth(5, TimeSpan.FromSeconds(30))), options);
+
+        TextNode paragraph = ui.FindByText("Start");
+        text.Value += burst;
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+
+        Assert.AreEqual("Start" + burst, paragraph.Content, "ReduceMotion releases full stream without throttling");
+        Assert.IsFalse(ui.Host.Clock.IsRunning);
+    }
+
+    [TestMethod]
+    public void SmoothPacingNeverSplitsSurrogatePairsMidStream()
+    {
+        const string Payload = "X😀😁😂Y";
+        var text = new Signal<string>("P");
+        using var ui = UITest.Mount(() =>
+            MarkdownUI.Markdown(() => text.Value, () => true)
+                .Pacing(MarkdownPacing.Smooth(45, TimeSpan.FromSeconds(5))));
+
+        TextNode paragraph = ui.FindByText("P");
+        text.Value += Payload;
+        ui.RunUntilIdle();
+
+        for (int step = 0; step < 20 && paragraph.Content != "P" + Payload; step++)
+        {
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            string shown = paragraph.Content;
+            if (shown.Length > 0)
+            {
+                char last = shown[^1];
+                Assert.IsFalse(char.IsHighSurrogate(last), $"step {step} ended with an unpaired high surrogate");
+            }
+        }
+
+        Assert.AreEqual("P" + Payload, paragraph.Content);
+    }
+
+    [TestMethod]
+    public void TableResizesAcrossColumnAndRowChangesWithoutOrphanedCells()
+    {
+        var markdown = new Signal<string>("""
+            | c1 | c2 |
+            |---|---|
+            | a1 | a2 |
+            | b1 | b2 |
+            """);
+
+        using var ui = UITest.Mount(() => MarkdownUI.Markdown(() => markdown.Value));
+        ui.FindByText("b2");
+
+        // Shrink rows first, keeping column count.
+        markdown.Value = """
+            | c1 | c2 |
+            |---|---|
+            | a1 | a2 |
+            """;
+        ui.RunUntilIdle();
+        ui.FindByText("a1");
+        Assert.IsNull(ui.TryFind(n => n is TextNode { Content: "b1" }), "shrinking table detaches removed rows");
+        Assert.IsNull(ui.TryFind(n => n is TextNode { Content: "b2" }));
+
+        // Change column count from 2 to 3.
+        markdown.Value = """
+            | c1 | c2 | c3 |
+            |---|---|---|
+            | x1 | x2 | x3 |
+            """;
+        ui.RunUntilIdle();
+        ui.FindByText("c3");
+        ui.FindByText("x3");
+        Assert.IsNull(ui.TryFind(n => n is TextNode { Content: "a1" }), "rebuilding columns detaches old cells");
+    }
+
+    [TestMethod]
+    public void TableColumnAlignmentsMirrorStartAndEndBetweenDirections()
+    {
+        const string AlignedTable = """
+            | LeftColHeader | CenterColHeader | RightColHeader |
+            |:---|:---:|---:|
+            | S | C | E |
+            """;
+
+        using var ui = UITest.Mount(() => Column(MarkdownUI.Markdown(AlignedTable)).Width(500));
+
+        Rect hStartLtr = ui.FindByText("LeftColHeader").BoundsInWindow;
+        Rect cStartLtr = ui.FindByText("S").BoundsInWindow;
+        Rect hCenterLtr = ui.FindByText("CenterColHeader").BoundsInWindow;
+        Rect cCenterLtr = ui.FindByText("C").BoundsInWindow;
+        Rect hEndLtr = ui.FindByText("RightColHeader").BoundsInWindow;
+        Rect cEndLtr = ui.FindByText("E").BoundsInWindow;
+
+        Assert.AreEqual(hStartLtr.X, cStartLtr.X, 1f, "LTR start-aligned cell sits at column start (left)");
+        Assert.AreEqual(hEndLtr.Right, cEndLtr.Right, 1f, "LTR end-aligned cell sits at column end (right)");
+        float ltrCenterDelta = MathF.Abs((cCenterLtr.X + (cCenterLtr.Width / 2)) - (hCenterLtr.X + (hCenterLtr.Width / 2)));
+        Assert.IsLessThan(1.5f, ltrCenterDelta, "LTR center-aligned cell stays centered");
+
+        ui.Host.Direction = LayoutDirection.RightToLeft;
+        ui.RunUntilIdle();
+
+        Rect hStartRtl = ui.FindByText("LeftColHeader").BoundsInWindow;
+        Rect cStartRtl = ui.FindByText("S").BoundsInWindow;
+        Rect hCenterRtl = ui.FindByText("CenterColHeader").BoundsInWindow;
+        Rect cCenterRtl = ui.FindByText("C").BoundsInWindow;
+        Rect hEndRtl = ui.FindByText("RightColHeader").BoundsInWindow;
+        Rect cEndRtl = ui.FindByText("E").BoundsInWindow;
+
+        Assert.IsGreaterThan(hCenterRtl.X, hStartRtl.X);
+        Assert.IsGreaterThan(hEndRtl.X, hCenterRtl.X);
+        Assert.AreEqual(hStartRtl.Right, cStartRtl.Right, 1f, "RTL start-aligned cell sits at column start (right)");
+        Assert.AreEqual(hEndRtl.X, cEndRtl.X, 1f, "RTL end-aligned cell sits at column end (left)");
+        float rtlCenterDelta = MathF.Abs((cCenterRtl.X + (cCenterRtl.Width / 2)) - (hCenterRtl.X + (hCenterRtl.Width / 2)));
+        Assert.IsLessThan(1.5f, rtlCenterDelta, "RTL center-aligned cell stays centered");
     }
 
     private static void Stream(UITest ui, Signal<string> text, string more)

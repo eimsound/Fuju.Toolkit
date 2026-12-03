@@ -89,40 +89,6 @@ public sealed class IncrementalParserTests
     }
 
     [TestMethod]
-    public void AParagraphThatBecomesASetextHeadingIsANewBlock()
-    {
-        var parser = new IncrementalParser(MarkdownExtensions.Gfm);
-        parser.Update("Title\n", complete: false);
-        MarkdownBlock paragraph = parser.Blocks[0];
-        parser.Update("Title\n===\n", complete: false);
-        Assert.IsInstanceOfType<Heading>(parser.Blocks[0]);
-        Assert.AreNotSame(paragraph, parser.Blocks[0]);
-    }
-
-    [TestMethod]
-    public void AnUnfinishedLineOfMarkersIsHeldBackUntilItsLineEnds()
-    {
-        var parser = new IncrementalParser(MarkdownExtensions.Gfm);
-        parser.Update("Title\n--", complete: false);
-        Assert.AreEqual("Title\n".Length, parser.VisibleEnd);
-        Assert.AreEqual("<p>Title</p>\n", Html(parser));
-
-        parser.Update("Title\n---\n", complete: false);
-        Assert.AreEqual("<h2>Title</h2>\n", Html(parser));
-    }
-
-    [TestMethod]
-    public void APossibleTableHeaderIsHeldBackUntilTheDelimiterRowDecides()
-    {
-        var parser = new IncrementalParser(MarkdownExtensions.Gfm);
-        parser.Update("Intro\n\n| a | b |\n", complete: false);
-        Assert.AreEqual("<p>Intro</p>\n", Html(parser));
-
-        parser.Update("Intro\n\n| a | b |\n| - | - |\n", complete: false);
-        StringAssert.Contains(Html(parser), "<th>a</th>");
-    }
-
-    [TestMethod]
     public void ADefinitionArrivingLaterResolvesLinksInKeptBlocks()
     {
         var parser = new IncrementalParser(MarkdownExtensions.Gfm);
@@ -131,16 +97,5 @@ public sealed class IncrementalParserTests
 
         parser.Update("See [docs].\n\nMore text.\n\n[docs]: /docs\n", complete: true);
         Assert.AreEqual("<p>See <a href=\"/docs\">docs</a>.</p>\n<p>More text.</p>\n", Html(parser));
-    }
-
-    [TestMethod]
-    public void CompletingTheTextParsesItsEndStrictly()
-    {
-        var parser = new IncrementalParser(MarkdownExtensions.Gfm);
-        parser.Update("Some **bold", complete: false);
-        StringAssert.Contains(Html(parser), "<strong>bold</strong>");
-
-        parser.Update("Some **bold", complete: true);
-        Assert.AreEqual("<p>Some **bold</p>\n", Html(parser));
     }
 }

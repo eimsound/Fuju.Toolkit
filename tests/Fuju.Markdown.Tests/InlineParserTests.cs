@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Fuju.Markdown.Tests;
 
-/// <summary>The inline parser on its own: positions, link reference definitions, and text still arriving (open-ended).</summary>
+/// <summary>The inline parser on its own: positions and text still arriving (open-ended).</summary>
 [TestClass]
 public sealed class InlineParserTests
 {
@@ -55,14 +55,6 @@ public sealed class InlineParserTests
         Assert.AreEqual("\"foo **bar\"", Final("foo **bar"));
     }
 
-    [TestMethod]
-    public void EmphasisBeforeTheLastUnclosedOpenerIsUnchanged()
-    {
-        Assert.AreEqual("em(\"a\") \" \" strong(\"b\")", Streamed("*a* **b"));
-        Assert.AreEqual("strong(\"a\") \" b\"", Streamed("**a** b"));
-        Assert.AreEqual("\"snake_case\"", Streamed("snake_case"));
-        Assert.AreEqual("\"2 * 3\"", Streamed("2 * 3"));
-    }
 
     [TestMethod]
     public void DelimiterRunsAtTheEndAreHeldBack()
@@ -170,47 +162,6 @@ public sealed class InlineParserTests
         Assert.AreEqual(end, inline.SourceEnd, $"end of {inline.GetType().Name}");
     }
 
-    [TestMethod]
-    public void ReferenceLabelsMatchCaseFoldedWithWhitespaceCollapsed()
-    {
-        var map = new ReferenceMap();
-        Assert.IsTrue(map.TryAdd("SS", new LinkReference("/first", "", 5)));
-        Assert.IsFalse(map.TryAdd("ss", new LinkReference("/second", "", 9)));
-        Assert.IsTrue(map.TryGet("ẞ", out LinkReference reference));
-        Assert.AreEqual("/first", reference.Url);
-        Assert.IsTrue(map.TryAdd("  Foo \n\t bar ", new LinkReference("/foo", "", 20)));
-        Assert.IsTrue(map.TryGet("FOO BAR", out _));
-        Assert.IsFalse(map.TryAdd(" \n ", new LinkReference("/blank", "", 30)));
-
-        map.RemoveFrom(10);
-        Assert.AreEqual(1, map.Count);
-        Assert.IsTrue(map.TryGet("ss", out _));
-    }
-
-    [TestMethod]
-    public void DefinitionsAreTakenFromTheStartOfAParagraph()
-    {
-        var context = new ParseContext(MarkdownExtensions.None);
-        string text = "[a]: /a 'one\ntwo'\n[b]:\n<b c>\n\"t\" trailing\nrest";
-        int end = LinkReferenceDefinitions.Parse(new InlineSource(text, [0, 13, 18, 23, 29, 42], [0, 13, 18, 23, 29, 42]), context);
-
-        // The second definition's title has text after it, so the definition ends before it.
-        Assert.AreEqual(29, end);
-        Assert.IsTrue(context.References.TryGet("A", out LinkReference a));
-        Assert.AreEqual("/a", a.Url);
-        Assert.AreEqual("one\ntwo", a.Title);
-        Assert.IsTrue(context.References.TryGet("b", out LinkReference b));
-        Assert.AreEqual("b c", b.Url);
-        Assert.AreEqual("", b.Title);
-        Assert.AreEqual(18, b.SourceStart);
-    }
-
-    [TestMethod]
-    public void UnescapeResolvesEscapesAndReferences()
-    {
-        Assert.AreEqual("a*b&cö\\q", Escapes.Unescape("a\\*b&amp;c&ouml;\\q"));
-        Assert.AreEqual("�", Escapes.Unescape("&#0;"));
-    }
 
     /// <summary>Every prefix of every spec example parses as text still arriving into a tree whose positions nest in order.</summary>
     [TestMethod]

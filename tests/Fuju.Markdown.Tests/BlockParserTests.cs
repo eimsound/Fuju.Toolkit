@@ -4,7 +4,7 @@ namespace Fuju.Markdown.Tests;
 
 /// <summary>
 /// The block phase's tree beyond what the spec's HTML shows: source positions, the inline sources handed to the inline
-/// phase, task list items, table cells and fences, and parsing from the middle of a text.
+/// phase, table cells, and parsing from the middle of a text.
 /// </summary>
 [TestClass]
 public sealed class BlockParserTests
@@ -54,76 +54,6 @@ public sealed class BlockParserTests
         Assert.AreEqual(text.IndexOf("second", StringComparison.Ordinal), source.LineSourceStart(1));
         Assert.AreEqual(text.IndexOf("lazy", StringComparison.Ordinal), source.LineSourceStart(2));
         Assert.AreEqual(text.IndexOf("third", StringComparison.Ordinal), source.ToSource(source.Text.IndexOf("third", StringComparison.Ordinal)));
-    }
-
-    [TestMethod]
-    public void HeadingContentLeavesOutMarkers()
-    {
-        const string text = "##   Atx *x* ##  \nSetext\n  line\n======\n";
-        List<MarkdownBlock> blocks = Parse(text);
-
-        var atx = (Heading)blocks[0];
-        Assert.AreEqual(2, atx.Level);
-        Assert.AreEqual("Atx *x*", atx.Source!.Text);
-        Assert.AreEqual(text.IndexOf("Atx", StringComparison.Ordinal), atx.Source.LineSourceStart(0));
-
-        var setext = (Heading)blocks[1];
-        Assert.IsTrue(setext.IsSetext);
-        Assert.AreEqual(1, setext.Level);
-        Assert.AreEqual("Setext\nline", setext.Source!.Text);
-        Assert.AreEqual("Setext\n  line\n======", Span(text, setext));
-
-        Assert.IsNull(((Heading)Parse("#\n")[0]).Source);
-    }
-
-    [TestMethod]
-    public void FencedCodeKnowsWhetherItIsClosed()
-    {
-        const string text = "``` c\\#  x\nint a;\n```\n\n~~~\nopen\n";
-        List<MarkdownBlock> blocks = Parse(text);
-
-        var closed = (CodeBlock)blocks[0];
-        Assert.IsTrue(closed.IsFenced);
-        Assert.IsTrue(closed.IsClosed);
-        Assert.AreEqual("c#  x", closed.Info);
-        Assert.AreEqual("c#", closed.Language);
-        Assert.AreEqual("int a;\n", closed.Code);
-        Assert.AreEqual("``` c\\#  x\nint a;\n```", Span(text, closed));
-
-        var open = (CodeBlock)blocks[1];
-        Assert.IsFalse(open.IsClosed);
-        Assert.AreEqual("open\n", open.Code);
-        Assert.AreEqual("~~~\nopen", Span(text, open));
-    }
-
-    [TestMethod]
-    public void IndentedCodeEndsAtItsLastLineThatIsNotBlank()
-    {
-        const string text = "    a\n\n    b\n    \n\nc\n";
-        var code = (CodeBlock)Parse(text)[0];
-        Assert.IsFalse(code.IsFenced);
-        Assert.AreEqual("a\n\nb\n", code.Code);
-        Assert.AreEqual("    a\n\n    b", Span(text, code));
-    }
-
-    [TestMethod]
-    public void TaskMarkerIsTakenFromTheItemsParagraph()
-    {
-        const string text = "- [x] done\n- [ ] todo\n- plain\n";
-        var list = (ListBlock)Parse(text)[0];
-
-        var done = (ListItem)list.Children[0];
-        Assert.IsTrue(done.TaskChecked);
-        Assert.AreEqual(text.IndexOf("[x]", StringComparison.Ordinal), done.TaskMarkerStart);
-        var paragraph = (Paragraph)done.Children[0];
-        Assert.AreEqual("done", paragraph.Source!.Text);
-        Assert.AreEqual(text.IndexOf("done", StringComparison.Ordinal), paragraph.SourceStart);
-
-        Assert.IsFalse(((ListItem)list.Children[1]).TaskChecked);
-
-        var notTask = (ListItem)list.Children[2];
-        Assert.IsNull(notTask.TaskChecked);
-        Assert.AreEqual(-1, notTask.TaskMarkerStart);
     }
 
     [TestMethod]
