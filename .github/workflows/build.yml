@@ -60,7 +60,17 @@ jobs:
         run: dotnet build Fuju.Toolkit.slnx --no-restore
 
       - name: Test
-        run: dotnet test --solution Fuju.Toolkit.slnx --no-build
+        shell: bash
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/test.log"
+          clean="$RUNNER_TEMP/test-clean.log"
+          dotnet test --solution Fuju.Toolkit.slnx --no-build 2>&1 | tee "$log"
+          tr -d '\r' < "$log" | sed "s/$(printf '\033')\[[0-9;]*m//g" > "$clean"
+          if grep -Eq '^[[:space:]]*skipped:[[:space:]]*[1-9]|\[\+[0-9]+/x[0-9]+/\?[1-9]' "$clean" || ! grep -Eq '^[[:space:]]*skipped:[[:space:]]*0$' "$clean"; then
+            echo "::error::Skipped tests are forbidden on CI"
+            exit 1
+          fi
 
       - name: Pack
         if: matrix.system == 'Linux x64' && hashFiles('src/*/*.csproj') != ''
