@@ -7,6 +7,8 @@ components it uses. The components, written and planned, are:
 - **`Fuju.Editor`**: a code editor.
 - **`Fuju.RichText`**: a rich text editor.
 - **`Fuju.Charts`**: a chart library.
+- **`Fuju.Glass`**: optical glass surfaces (`Frosted`, `Acrylic`, `Liquid`, `Clear`, `Prismatic`) and SDF smooth-min
+  liquid-merging containers built on Fuju's layer effect shaders (`WGSL`, `MSL`, `HLSL`).
 - **`Fuju.Markdown`**: renders GitHub Flavored Markdown (tables, task lists, strikethrough, autolinks, fenced code) in
   Fluent's style, parsed incrementally so that text streamed in (an AI's answer) is shown as it arrives, with a reveal
   effect and pacing of the application's choosing; its text is selectable across the whole document and copied as
@@ -19,7 +21,7 @@ components it uses. The components, written and planned, are:
 - **`Fuju.Maps`**: an interactive map.
 - **`Fuju.Camera`**: a live camera preview.
 
-**Status:** `Fuju.Markdown` has been added; the others are added here as they are written.
+**Status:** `Fuju.Glass` and `Fuju.Markdown` have been added; the others are added here as they are written.
 
 ## Building and testing
 
