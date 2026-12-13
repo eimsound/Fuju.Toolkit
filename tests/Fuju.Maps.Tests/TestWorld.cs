@@ -23,7 +23,8 @@ internal static class TestWorld
     public static byte[] Tile(params (string Name, int Rank, int X, int Y)[] places)
     {
         // A square: move to (0, 0), three lines, close (the geometry commands of the MVT spec).
-        uint[] square = [Proto.Command(1, 1), 0, 0, Proto.Command(2, 3), Proto.ZigZag(4096), 0, 0, Proto.ZigZag(4096), Proto.ZigZag(-4096), 0, Proto.Command(7, 1)];
+        // It runs 128 units past the tile on every side, as the data of real tiles does (their buffer), so that neighbours overlap.
+        uint[] square = [Proto.Command(1, 1), Proto.ZigZag(-128), Proto.ZigZag(-128), Proto.Command(2, 3), Proto.ZigZag(4352), 0, 0, Proto.ZigZag(4352), Proto.ZigZag(-4352), 0, Proto.Command(7, 1)];
         byte[] land = Proto.Layer("land", 3, square);
         if (places.Length == 0)
             return Proto.Tile(land);
