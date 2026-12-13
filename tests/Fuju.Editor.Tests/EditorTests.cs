@@ -112,6 +112,25 @@ public sealed class EditorTests
     }
 
     [TestMethod]
+    public void ClosingTheFindBarGivesFocusBackWithoutScrollingThePage()
+    {
+        // The editor in a page, scrolled so that its top (and the bar there) is above the view.
+        CodeEditorNode editor = CodeEditor(new CodeDocument("alpha\nbeta\ngamma")).AccessibleName("Code").Height(150);
+        ScrollViewNode page = UI.ScrollView(UI.Column(UI.Column().Height(200), editor, UI.Column().Height(400)));
+        using var ui = UITest.Mount(() => page, new Size(400, 300));
+        ui.Focus(editor);
+        ui.PressShortcut(Key.FromCodePoint('f'));
+        Assert.IsFalse(editor.IsFocused, "the find field has focus");
+        page.ScrollTo(0, 250);
+        ui.RunUntilIdle();
+
+        ui.Press(Key.Escape);
+        ui.RunUntilIdle();
+        Assert.IsTrue(editor.IsFocused);
+        Assert.AreEqual(250f, page.ScrollOffset.Y, "the page stays where the user left it");
+    }
+
+    [TestMethod]
     public void WindowsKeysMoveSelectAndEdit()
     {
         // Windows' text box keys, which Linux shares: from the convention's table.

@@ -39,11 +39,11 @@ public sealed partial class CodeEditorNode : ITextInputTarget
     {
         // The find bar's keys, from the text as from the bar.
         if (e.Matches(s_find))
-            return Run(() => OpenFind(false));
+            return Run(() => ShowFindBar(FindBarMode.Find, FocusOrigin.Keyboard));
         if (e.Matches(s_replace) || e.Matches(s_replaceMac))
-            return Run(() => OpenFind(true));
+            return Run(() => ShowFindBar(FindBarMode.Replace, FocusOrigin.Keyboard));
         if (e.Matches(s_goToLine))
-            return Run(OpenGoToLine);
+            return Run(() => ShowFindBar(FindBarMode.GoToLine, FocusOrigin.Keyboard));
         if (e.Matches(s_findNext) || e.Matches(s_findNextMac))
             return FindNext(forward: true);
         if (e.Matches(s_findPrevious) || e.Matches(s_findPreviousMac))

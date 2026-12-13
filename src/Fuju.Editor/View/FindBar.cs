@@ -97,7 +97,7 @@ internal sealed class FindBar
 
     public FindBarMode Mode => (FindBarMode)_mode.Peek();
 
-    public void Open(FindBarMode mode)
+    public void Open(FindBarMode mode, FocusOrigin origin)
     {
         _mode.Value = (int)mode;
         _readOnly.Value = _editor.IsReadOnly;
@@ -108,7 +108,7 @@ internal sealed class FindBar
         if (mode == FindBarMode.GoToLine)
         {
             _line.Value = "";
-            _lineField.Focus();
+            _lineField.Focus(origin);
             return;
         }
 
@@ -124,7 +124,7 @@ internal sealed class FindBar
 
         _editor.Find.Query = _query.Peek();
         UpdateStatus();
-        _queryField.Focus();
+        _queryField.Focus(origin);
         _queryField.SelectAll();
     }
 

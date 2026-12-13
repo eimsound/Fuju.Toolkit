@@ -208,10 +208,10 @@ public sealed partial class CodeEditorNode : Layout
     }
 
     /// <summary>Opens the find bar (with <paramref name="replace"/>, its replace row), seeded with the selected text.</summary>
-    public void OpenFind(bool replace = false) => ShowFindBar(replace ? FindBarMode.Replace : FindBarMode.Find);
+    public void OpenFind(bool replace = false) => ShowFindBar(replace ? FindBarMode.Replace : FindBarMode.Find, FocusOrigin.Program);
 
     /// <summary>Opens the bar that moves the caret to a line by its number.</summary>
-    public void OpenGoToLine() => ShowFindBar(FindBarMode.GoToLine);
+    public void OpenGoToLine() => ShowFindBar(FindBarMode.GoToLine, FocusOrigin.Program);
 
     internal bool IsFindBarOpen => _findBar is { } bar && bar.Root.IsVisible && bar.Mode != FindBarMode.GoToLine;
 
@@ -227,7 +227,8 @@ public sealed partial class CodeEditorNode : Layout
         InvalidateLayout();
     }
 
-    private void ShowFindBar(FindBarMode mode)
+    /// <summary>Opens the bar in a mode, its field focused as a shortcut (the keyboard) or the program gives focus.</summary>
+    private void ShowFindBar(FindBarMode mode, FocusOrigin origin)
     {
         if (_findBar is null)
         {
@@ -235,7 +236,7 @@ public sealed partial class CodeEditorNode : Layout
             AddChild(_findBar.Root);
         }
 
-        _findBar.Open(mode);
+        _findBar.Open(mode, origin);
         _surface.InvalidateChunks();
     }
 
@@ -244,13 +245,13 @@ public sealed partial class CodeEditorNode : Layout
     {
         if (_findBar is not { } bar || !bar.Root.IsVisible)
             return;
+
+        // Focus was in the bar: back to the text before the bar goes, without scrolling, so that the page and the user's
+        // place stay where they are.
+        if (WindowHost?.FocusedNode is { } focused && !ReferenceEquals(focused, this) && bar.Root.IsAncestorOrSelf(focused))
+            Focus(FocusOrigin.Program, preventScroll: true);
         bar.Root.IsVisible = false;
         _surface.InvalidateChunks();
-
-        // Focus was in the bar: back to the text. Focus() brings the editor into view, which leaves a page alone while
-        // the bar (at the editor's top) shows; the core has no public focus that never scrolls.
-        if (WindowHost?.FocusedNode is { } focused && !ReferenceEquals(focused, this) && bar.Root.IsAncestorOrSelf(focused))
-            Focus();
     }
 
     internal EditorModel Model => _model;
