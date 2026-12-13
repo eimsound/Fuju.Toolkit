@@ -36,11 +36,8 @@ public sealed class LabelTests
         transform.Resize(512, 512);
         transform.Jump(new MapCamera(new LngLat(0, 0), 2.5));
         MapRenderer renderer = new(transform) { DecodesInBackground = false, Shaper = new FixedShaper() };
-        renderer.SetStyle(TestWorld.Style(), static async (_, token) =>
-        {
-            await Task.Delay(Timeout.Infinite, token); // Tiles arrive when the test says.
-            return null;
-        });
+        // Every tile first loads empty, at once; the test's content then replaces it, as a tile that arrives later does.
+        renderer.SetStyle(TestWorld.Style(), static (_, _) => ValueTask.FromResult<ReadOnlyMemory<byte>?>(null));
         TileStore store = renderer.Stores[0];
         renderer.Update();
         foreach (int i in order)

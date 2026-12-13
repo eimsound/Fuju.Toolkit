@@ -307,6 +307,17 @@ internal sealed class TileStore
         data.Cancel = null;
         data.State = TileState.Loaded;
         data.Decoded = bytes.IsEmpty ? VectorTile.Empty : VectorTile.Decode(bytes);
+
+        // What was built from an earlier content of the tile is stale: build it again from this one at the next frame.
+        _scratchBuilt.Clear();
+        foreach (OverscaledTileId key in _built.Keys)
+        {
+            if (key.Canonical == tile)
+                _scratchBuilt.Add(key);
+        }
+
+        foreach (OverscaledTileId key in _scratchBuilt)
+            _built.Remove(key);
         Changed?.Invoke();
     }
 

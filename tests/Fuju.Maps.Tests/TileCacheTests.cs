@@ -122,4 +122,21 @@ public sealed class TileCacheTests
         Assert.AreEqual("no tile", store.LastError?.Message);
         Assert.AreEqual(0, store.LoadingCount);
     }
+
+    [TestMethod]
+    public void ATileThatCompletesAfterItWasBuiltIsBuiltAgainFromTheNewContent()
+    {
+        TileStore store = Store((_, _) => ValueTask.FromResult<ReadOnlyMemory<byte>?>(null), out _);
+        TileId tile = new(3, 1, 1);
+        List<RenderTile> output = [];
+        store.Update(Cover(tile), output);
+        store.Update(Cover(tile), output); // The loader's empty tile has arrived; it is built.
+        Assert.AreEqual(1, output.Count);
+        BuiltTile first = output[0].Tile;
+        byte[] content = TestWorld.Tile(("Rome", 1, 100, 100));
+        store.Complete(tile, content);
+        store.Update(Cover(tile), output);
+        Assert.AreNotSame(first, output[0].Tile, "The tile is built again.");
+        Assert.AreEqual(2, output[0].Tile.Tile.Layers.Length, "with the layers of the new content.");
+    }
 }
