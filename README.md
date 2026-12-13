@@ -21,11 +21,14 @@ components it uses. The components, written and planned, are:
 - **`Fuju.FlipView`**: one item of a collection at a time, flipped through with buttons, the keyboard or a swipe.
 - **`Fuju.PullToRefresh`**: pulling a scrolled list past its start to refresh it.
 - **`Fuju.Swipe`**: commands revealed by swiping an item sideways.
-- **`Fuju.Lottie`**: plays Lottie animations.
+- **`Fuju.Lottie`**: reads Lottie (Bodymovin) animations and plays them on the window's clock, with loops, segments,
+  markers, speed, scrubbing and reduced motion, working out every frame (layers, masks, mattes, shapes and all their
+  modifiers); it does not draw them yet, waiting on transforms, blend modes, masks and dashed strokes in Fuju's
+  renderer.
 - **`Fuju.Maps`**: an interactive map.
 - **`Fuju.Camera`**: a live camera preview.
 
-**Status:** `Fuju.Editor`, `Fuju.Glass`, `Fuju.Markdown` and `Fuju.Rating` have been added; the others are added here as they are written.
+**Status:** `Fuju.Editor`, `Fuju.Glass`, `Fuju.Markdown` and `Fuju.Rating` have been added, and `Fuju.Lottie` plays but does not draw yet; the others are added here as they are written.
 
 ## Building and testing
 

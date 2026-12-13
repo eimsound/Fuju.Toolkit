@@ -209,7 +209,7 @@ public sealed class ParserTests
                        {"ty":"rc","p":{"a":0,"k":[0,0],"x":"wiggle(1,2)"},"s":{"a":0,"k":[4,4]}}]},
             {"ty":13,"ind":2,"ip":0,"op":60,"st":0,"ks":{}},
             {"ty":9,"ind":3,"ip":0,"op":60,"st":0,"ks":{}},
-            {"ty":5,"ind":4,"ip":0,"op":60,"st":0,"ks":{},"t":{"d":{"k":[{"s":{"t":"x","f":"F","s":10},"t":0}]},"a":[{"s":{}}],"p":{"m":1}}}
+            {"ty":5,"ind":4,"ip":0,"op":60,"st":0,"ks":{},"t":{"d":{"k":[{"s":{"t":"x","f":"F","s":10,"sz":[50,20]},"t":0}]},"a":[{"s":{}}],"p":{"m":1}}}
             """);
         LottieComposition composition = LottieComposition.Parse(json);
         IReadOnlyList<string> unsupported = composition.UnsupportedFeatures;
@@ -217,7 +217,8 @@ public sealed class ParserTests
         foreach (string feature in new[]
                  {
                      "3D layers", "Layer effects", "Layer styles", "Motion blur", "Shapes of type 'xx'", "Conic gradients",
-                     "Camera layers", "Video layers", "Text animators", "Text on a path", "Expressions (their static values play)",
+                     "Camera layers", "Video layers", "Text animators", "Text on a path", "Text box wrapping",
+                     "Expressions (their static values play)",
                  })
         {
             CollectionAssert.Contains(unsupported.ToList(), feature);

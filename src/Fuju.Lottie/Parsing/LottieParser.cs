@@ -862,7 +862,13 @@ internal sealed class LottieParser
             else if (r.ValueTextEquals("fc"u8)) { JsonValues.Value(ref r); fill = ColorOf(JsonValues.Floats(ref r)); }
             else if (r.ValueTextEquals("sc"u8)) { JsonValues.Value(ref r); stroke = ColorOf(JsonValues.Floats(ref r)); }
             else if (r.ValueTextEquals("ps"u8)) { JsonValues.Value(ref r); boxPosition = VectorOf(JsonValues.Floats(ref r)); }
-            else if (r.ValueTextEquals("sz"u8)) { JsonValues.Value(ref r); boxSize = VectorOf(JsonValues.Floats(ref r)); }
+            else if (r.ValueTextEquals("sz"u8))
+            {
+                JsonValues.Value(ref r);
+                boxSize = VectorOf(JsonValues.Floats(ref r));
+                if (boxSize is not null)
+                    Unsupported("Text box wrapping");
+            }
             else { JsonValues.Value(ref r); JsonValues.Skip(ref r); }
         }
 
