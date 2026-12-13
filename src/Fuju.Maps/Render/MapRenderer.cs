@@ -323,6 +323,8 @@ internal sealed class MapRenderer
         PaintFrame<Color> colorFrame = layer.TextColor.Prepare(zoom, _evaluation);
         PaintFrame<float> opacityFrame = layer.TextOpacity.Prepare(zoom, _evaluation);
         PaintFrame<float> sizeFrame = layer.TextSize.Prepare(zoom, _evaluation);
+        PaintFrame<Color> haloColorFrame = layer.TextHaloColor.Prepare(zoom, _evaluation);
+        PaintFrame<float> haloWidthFrame = layer.TextHaloWidth.Prepare(zoom, _evaluation);
         foreach (LabelState state in _placement.Labels)
         {
             if (state.Bucket.Layer != layer || state.Opacity <= 0)
@@ -347,6 +349,12 @@ internal sealed class MapRenderer
                 saved = context.PushTransform(map);
             }
 
+            // MapLibre's text-halo-width is the part outside the glyph, so the stroke centred on the outline is twice it, drawn
+            // under the fill (Fuju docs/guide/text.md, "Strokes and text as a shape"). The blur is not drawn.
+            Color haloColor = layer.TextHaloColor.Resolve(instance.HaloColor, haloColorFrame);
+            float haloWidth = layer.TextHaloWidth.Resolve(instance.HaloWidth, haloWidthFrame);
+            if (haloColor.A > 0 && haloWidth > 0 && _shaper is not null && label.Halo(_shaper) is { } halo)
+                halo.Stroke(context, anchor, 1, haloColor.WithAlpha(haloColor.A * alpha), 2 * haloWidth / scale, StrokeJoin.Round, StrokeCap.Round, 2);
             foreach (LabelLine line in label.Lines)
                 context.DrawGlyphs(line.Glyphs, new Point(anchor.X + line.X, anchor.Y + line.Baseline), label.Size, color);
             if (transformed)

@@ -11,6 +11,9 @@ internal interface ISymbolShaper
 
     /// <summary>The ascent and descent of the fonts at a size, positive.</summary>
     (float Ascent, float Descent) Metrics(string[] fonts, float size);
+
+    /// <summary>Appends a glyph's outline to <paramref name="path"/> at <paramref name="at"/>; false when the glyph has none (a halo is then not drawn).</summary>
+    bool AppendOutline(in ShapedGlyph glyph, float size, PathBuilder path, Point at) => false;
 }
 
 /// <summary>A line of a shaped label: its glyphs, and where its start and baseline are relative to the label's anchor.</summary>
@@ -44,6 +47,31 @@ internal sealed class ShapedLabel(LabelLine[] lines, float size, float left, flo
     public float Bottom { get; } = bottom;
 
     public float Width => Right - Left;
+
+    private RetainedPath? _halo;
+    private bool _haloBuilt;
+
+    /// <summary>
+    /// The outlines of the label's glyphs, built once on first use, relative to the anchor at the size it was shaped at:
+    /// what a halo strokes (<c>text-halo-width</c>). Null when the text system gives no outlines.
+    /// </summary>
+    public RetainedPath? Halo(ISymbolShaper shaper)
+    {
+        if (_haloBuilt)
+            return _halo;
+        _haloBuilt = true;
+        PathBuilder path = new();
+        bool all = true;
+        foreach (LabelLine line in Lines)
+        {
+            foreach (ShapedGlyph glyph in line.Glyphs)
+                all &= shaper.AppendOutline(glyph, Size, path, new Point(line.X + glyph.X, line.Baseline + glyph.Y));
+        }
+
+        if (all)
+            _halo = new RetainedPath(path);
+        return _halo;
+    }
 }
 
 /// <summary>
@@ -197,6 +225,9 @@ internal sealed class TextSystemShaper(ITextSystem system) : ISymbolShaper
         FontMetrics metrics = system.GetFontMetrics(Resolve(fonts), size);
         return (metrics.Ascent, metrics.Descent);
     }
+
+    public bool AppendOutline(in ShapedGlyph glyph, float size, PathBuilder path, Point at) =>
+        system.AppendGlyphOutline(glyph.Font, glyph.Glyph, size, path, System.Numerics.Matrix3x2.CreateTranslation(at.X, at.Y));
 
     private FontId Resolve(string[] fonts)
     {

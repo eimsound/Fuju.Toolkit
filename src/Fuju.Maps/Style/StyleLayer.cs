@@ -493,8 +493,7 @@ internal sealed class SymbolStyleLayer(JsonValue json, int index) : StyleLayer(S
         TextHaloBlur = paint.Number("text-halo-blur", 0);
         TextTranslate = paint.Read("text-translate", new NumberArrayType(2), [0, 0], true);
         paint.Skip("text-translate-anchor");
-        paint.NotDrawn("text-halo-width", "Fuju gives no glyph outlines to draw a halo with.");
-        paint.NotDrawn("text-halo-blur", "Fuju gives no glyph outlines to draw a halo with.");
+        paint.NotDrawn("text-halo-blur", "Fuju draws a halo sharp.");
         paint.NotDrawn("text-translate", "not yet in this map.");
     }
 }

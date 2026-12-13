@@ -92,14 +92,14 @@ internal static class SyntheticTiles
             { "id": "road-names", "type": "symbol", "source": "world", "source-layer": "roads",
               "filter": ["==", ["get", "class"], "primary"],
               "layout": { "symbol-placement": "line", "text-field": ["get", "name"], "text-size": 11 },
-              "paint": { "text-color": "#5a4632" } },
+              "paint": { "text-color": "#5a4632", "text-halo-color": "#efe9dc", "text-halo-width": 1.5 } },
             { "id": "places-dots", "type": "circle", "source": "world", "source-layer": "places",
               "paint": { "circle-radius": ["step", ["get", "rank"], 4, 2, 3, 3, 2], "circle-color": "#3a3a3a",
                          "circle-stroke-width": 1, "circle-stroke-color": "#ffffff" } },
             { "id": "places", "type": "symbol", "source": "world", "source-layer": "places",
               "layout": { "text-field": "{name}", "text-size": ["step", ["get", "rank"], 15, 2, 13, 3, 11],
                           "text-anchor": "top", "text-offset": [0, 0.5], "symbol-sort-key": ["get", "rank"] },
-              "paint": { "text-color": "#202020" } }
+              "paint": { "text-color": "#202020", "text-halo-color": "#ffffff", "text-halo-width": 1.5 } }
           ]
         }
         """;
