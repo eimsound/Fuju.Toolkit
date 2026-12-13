@@ -23,7 +23,7 @@ components it uses. The components, written and planned, are:
 - **`Fuju.Swipe`**: commands revealed by swiping an item sideways.
 - **`Fuju.Lottie`**: reads Lottie (Bodymovin) animations and plays them on the window's clock, with loops, segments,
   markers, speed, scrubbing and reduced motion, working out every frame (layers, masks, mattes, shapes and all their
-  modifiers); it does not draw them yet, waiting on transforms, blend modes, masks and dashed strokes in Fuju's
+  modifiers); it does not draw them yet, waiting on blend modes, track mattes, masks and dashed strokes in Fuju's
   renderer.
 - **`Fuju.Maps`**: an interactive map.
 - **`Fuju.Camera`**: a live camera preview.

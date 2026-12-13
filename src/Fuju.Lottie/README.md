@@ -6,9 +6,10 @@ clock, with loops, segments, markers, speed, scrubbing and reduced motion. Part 
 
 **Status: it does not draw yet.** The player reads the animation, plays its timing, measures, describes itself to
 screen readers and works out every frame (each layer, mask, matte and shape with its modifiers) into a display list,
-but nothing is drawn: drawing a Lottie frame needs things Fuju's renderer does not offer yet (any 2D affine transform
-on paths, clips and images, blend modes, masks and track mattes, dashed strokes), and the package waits for them
-rather than drawing a part of the frame.
+but nothing is drawn: drawing a Lottie frame needs what Fuju's renderer does not offer yet (blend modes, track mattes
+and masks combined by their modes, dashed strokes, radial gradients with a focal point, and, in the published
+0.1.0-preview.16, transforms that turn, skew or scale unevenly), and the package waits for them rather than drawing
+part of a frame.
 
 ```sh
 dotnet add package Fuju.Lottie --prerelease
@@ -100,7 +101,7 @@ Where the format leaves room, these choices were made:
 - **Merge paths** other than *merge* combine the shapes as polygons flattened within a quarter of a device pixel, as
   the format allows ("visually indistinguishable"), so the merged outline is made of straight segments.
 - **Offset path**'s miter limit is a ratio of the offset, as a stroke's is in After Effects, and its round joins are
-  circular arcs (lottie-web's bulge).
+  circular arcs about the corner they go round (lottie-web's are wider than the arc).
 - **Paints and merges**: merge paths takes the shapes before it out of the paints before it, as After Effects and
   lottie-android do; a modifier changes each shape in the shape's own coordinates, as lottie-web does.
 

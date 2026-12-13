@@ -409,8 +409,8 @@ internal sealed class OffsetPath
         if (join == Model.LineJoin.Round)
         {
             // A circular arc from the end of one piece to the start of the next, about the point where their normals meet
-            // (the corner they were offset from). lottie-web draws the normals parallel and the arc a half circle's
-            // tangents long, which bulges; After Effects' round join is a true arc.
+            // (the corner they were offset from). Our choice: lottie-web takes both normals along the first piece's, so
+            // they rarely meet, and its arc's tangents are then half the gap's circle long, which bulges past the arc.
             Vector2 d0 = Direction(seg1, 1), d1 = Direction(seg2, 0);
             Vector2 n0 = new(-d0.Y, d0.X), n1 = new(-d1.Y, d1.X);
             float cross = (n0.X * n1.Y) - (n0.Y * n1.X);
