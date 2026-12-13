@@ -14,11 +14,6 @@ namespace Fuju.Camera.Windows;
 internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOwner
 {
     private const int Pool = 5;
-    private const uint FormatBgra = 87; // DXGI_FORMAT_B8G8R8A8_UNORM
-    private const uint ReaderFlagError = 0x1; // MF_SOURCE_READERF_ERROR
-    private const uint ReaderFlagEndOfStream = 0x2; // MF_SOURCE_READERF_ENDOFSTREAM
-    private const uint EventDeviceRemoved = 800; // MEVideoCaptureDeviceRemoved
-    private const uint EventDevicePreempted = 801; // MEVideoCaptureDevicePreempted
 
     private readonly object _gate = new();
     private readonly string _link;
@@ -143,16 +138,17 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
         _reader = reader;
         if ((hr = SelectNativeType()) < 0 || (hr = SelectOutputType()) < 0 || (hr = CreateTextures()) < 0)
             return hr;
-        return Com.ReaderReadSampleAsync(_reader, MediaFoundationBackend.FirstVideoStream);
+        return Com.ReaderReadSampleAsync(_reader, WinConstants.SourceReaderFirstVideoStream);
     }
 
     private int CreateDevice()
     {
-        int* levels = stackalloc int[] { 0xb100, 0xb000 }; // D3D_FEATURE_LEVEL_11_1, 11_0
+        int* levels = stackalloc int[] { WinConstants.D3DFeatureLevel11_1, WinConstants.D3DFeatureLevel11_0 };
         nint device = 0, context = 0;
         int level = 0;
-        const uint Flags = 0x800 | 0x20; // D3D11_CREATE_DEVICE_VIDEO_SUPPORT | BGRA_SUPPORT
-        int hr = Native.D3D11CreateDevice(_adapter, _adapter != 0 ? 0 : 1 /* UNKNOWN with an adapter, else HARDWARE */, 0, Flags, levels, 2, 7, &device, &level, &context);
+        const uint Flags = WinConstants.D3D11CreateDeviceVideoSupport | WinConstants.D3D11CreateDeviceBgraSupport;
+        int hr = Native.D3D11CreateDevice(_adapter, _adapter != 0 ? WinConstants.D3DDriverTypeUnknown : WinConstants.D3DDriverTypeHardware, 0, Flags,
+            levels, 2, WinConstants.D3D11SdkVersion, &device, &level, &context);
         if (hr < 0)
             return hr;
         _device = device;
@@ -177,7 +173,7 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
         try
         {
             nint chosen = 0;
-            for (uint i = 0; Com.ReaderGetNativeMediaType(_reader, MediaFoundationBackend.FirstVideoStream, i, out nint type) >= 0; i++)
+            for (uint i = 0; Com.ReaderGetNativeMediaType(_reader, WinConstants.SourceReaderFirstVideoStream, i, out nint type) >= 0; i++)
             {
                 if (chosen == 0 && MediaFoundationBackend.Describe(type, out CameraFormat format) &&
                     format.Width == _format.Width && format.Height == _format.Height &&
@@ -192,10 +188,10 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
             }
 
             if (chosen == 0)
-                return unchecked((int)0xc00d36b4); // MF_E_INVALIDMEDIATYPE
+                return WinConstants.MfEInvalidMediaType;
             if (Com.GetUInt64(chosen, Guids.FrameRate, out ulong current) < 0 || Math.Abs(MediaFoundationBackend.Rate(current) - _frameRate) > 0.01)
                 Com.SetUInt64(chosen, Guids.FrameRate, ((ulong)Math.Round(_frameRate * 1000) << 32) | 1000);
-            hr = Com.ReaderSetNativeMediaType(readerEx, MediaFoundationBackend.FirstVideoStream, chosen);
+            hr = Com.ReaderSetNativeMediaType(readerEx, WinConstants.SourceReaderFirstVideoStream, chosen);
             Com.Release(chosen);
             return hr;
         }
@@ -217,7 +213,7 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
             Com.SetGuid(type, Guids.MajorType, Guids.MediaTypeVideo);
             Com.SetGuid(type, Guids.Subtype, Guids.Video(subtype));
             Com.SetUInt64(type, Guids.FrameSize, ((ulong)(uint)_format.Width << 32) | (uint)_format.Height);
-            hr = Com.ReaderSetCurrentMediaType(_reader, MediaFoundationBackend.FirstVideoStream, type);
+            hr = Com.ReaderSetCurrentMediaType(_reader, WinConstants.SourceReaderFirstVideoStream, type);
             Com.Release(type);
             if (hr >= 0)
                 break;
@@ -225,14 +221,14 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
 
         if (hr < 0)
             return hr;
-        if ((hr = Com.ReaderGetCurrentMediaType(_reader, MediaFoundationBackend.FirstVideoStream, out nint current)) < 0)
+        if ((hr = Com.ReaderGetCurrentMediaType(_reader, WinConstants.SourceReaderFirstVideoStream, out nint current)) < 0)
             return hr;
         Com.GetUInt64(current, Guids.FrameSize, out ulong size);
         _width = (int)(size >> 32);
         _height = (int)(uint)size;
         _stride = Com.GetUInt32(current, Guids.DefaultStride, out uint stride) >= 0 ? (int)stride : _width * 4;
         Com.Release(current);
-        return _width > 0 && _height > 0 ? 0 : unchecked((int)0xc00d36b4);
+        return _width > 0 && _height > 0 ? 0 : WinConstants.MfEInvalidMediaType;
     }
 
     private int CreateTextures()
@@ -243,11 +239,11 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
             Height = (uint)_height,
             MipLevels = 1,
             ArraySize = 1,
-            Format = FormatBgra,
+            Format = WinConstants.DxgiFormatB8G8R8A8Unorm,
             SampleCount = 1,
-            Usage = 0, // D3D11_USAGE_DEFAULT
-            BindFlags = 0x8 | 0x20, // SHADER_RESOURCE | RENDER_TARGET
-            MiscFlags = 0x2, // D3D11_RESOURCE_MISC_SHARED
+            Usage = WinConstants.D3D11UsageDefault,
+            BindFlags = WinConstants.D3D11BindShaderResource | WinConstants.D3D11BindRenderTarget,
+            MiscFlags = WinConstants.D3D11ResourceMiscShared,
         };
         for (int i = 0; i < Pool; i++)
         {
@@ -274,13 +270,13 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
             return;
         }
 
-        if ((flags & ReaderFlagError) != 0)
+        if ((flags & WinConstants.SourceReaderFlagError) != 0)
         {
             Fail(CameraFailure.Other);
             return;
         }
 
-        if ((flags & ReaderFlagEndOfStream) != 0)
+        if ((flags & WinConstants.SourceReaderFlagEndOfStream) != 0)
         {
             Fail(CameraFailure.Disconnected);
             return;
@@ -292,7 +288,7 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
                 return;
             if (sample != 0)
                 Deliver(sample);
-            int hr = Com.ReaderReadSampleAsync(_reader, MediaFoundationBackend.FirstVideoStream);
+            int hr = Com.ReaderReadSampleAsync(_reader, WinConstants.SourceReaderFirstVideoStream);
             if (hr < 0)
                 Fail(Classify(hr));
         }
@@ -303,9 +299,9 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
         if (mediaEvent == 0)
             return;
         Com.EventGetType(mediaEvent, out uint type);
-        if (type == EventDeviceRemoved)
+        if (type == WinConstants.EventVideoCaptureDeviceRemoved)
             Fail(CameraFailure.Disconnected);
-        else if (type == EventDevicePreempted)
+        else if (type == WinConstants.EventVideoCaptureDevicePreempted)
             Fail(CameraFailure.InUse);
         else if (Com.EventGetStatus(mediaEvent, out int status) >= 0 && status < 0)
             Fail(Classify(status));
@@ -453,10 +449,10 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
                     Height = (uint)_height,
                     MipLevels = 1,
                     ArraySize = 1,
-                    Format = FormatBgra,
+                    Format = WinConstants.DxgiFormatB8G8R8A8Unorm,
                     SampleCount = 1,
-                    Usage = 3, // D3D11_USAGE_STAGING
-                    CpuAccessFlags = 0x20000, // D3D11_CPU_ACCESS_READ
+                    Usage = WinConstants.D3D11UsageStaging,
+                    CpuAccessFlags = WinConstants.D3D11CpuAccessRead,
                 };
                 if (Com.DeviceCreateTexture2D(_device, desc, out _staging) < 0)
                     return false;
@@ -523,14 +519,12 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
     }
 
     /// <summary>What a Media Foundation error means for the preview.</summary>
-    private static CameraFailure Classify(int hr) => unchecked((uint)hr) switch
+    private static CameraFailure Classify(int hr) => hr switch
     {
-        0x80070005 => CameraFailure.Denied, // E_ACCESSDENIED: the privacy settings refuse the camera.
-        0xc00d3ea2 => CameraFailure.Disconnected, // MF_E_VIDEO_RECORDING_DEVICE_INVALIDATED
-        0x8007048f or 0x80070490 => CameraFailure.Disconnected, // ERROR_DEVICE_NOT_CONNECTED, ERROR_NOT_FOUND
-        0xc00d3ea3 => CameraFailure.InUse, // MF_E_VIDEO_RECORDING_DEVICE_PREEMPTED
-        0xc00d3704 => CameraFailure.InUse, // MF_E_HW_MFT_FAILED_START_STREAMING: another application streams from it.
-        0x80070020 => CameraFailure.InUse, // ERROR_SHARING_VIOLATION
+        WinConstants.EAccessDenied => CameraFailure.Denied, // The privacy settings refuse the camera.
+        WinConstants.MfEVideoRecordingDeviceInvalidated or WinConstants.ErrorDeviceNotConnected or WinConstants.ErrorNotFound => CameraFailure.Disconnected,
+        WinConstants.MfEVideoRecordingDevicePreempted or WinConstants.ErrorSharingViolation => CameraFailure.InUse,
+        WinConstants.MfEHwMftFailedStartStreaming => CameraFailure.InUse, // Another application streams from the camera.
         _ => CameraFailure.Other,
     };
 
@@ -560,13 +554,14 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
         {
             if (s_vtable == null)
             {
-                void** vtable = (void**)NativeMemory.Alloc((nuint)(6 * sizeof(void*)));
-                vtable[0] = (delegate* unmanaged<Instance*, Guid*, nint*, int>)&QueryInterface;
-                vtable[1] = (delegate* unmanaged<Instance*, uint>)&AddRef;
-                vtable[2] = (delegate* unmanaged<Instance*, uint>)&Release;
-                vtable[3] = (delegate* unmanaged<Instance*, int, uint, uint, long, nint, int>)&OnReadSample;
-                vtable[4] = (delegate* unmanaged<Instance*, uint, int>)&OnFlush;
-                vtable[5] = (delegate* unmanaged<Instance*, uint, nint, int>)&OnEvent;
+                void** vtable = (void**)NativeMemory.Alloc((nuint)(Slots.CallbackCount * sizeof(void*))); // mfreadwrite.h: IMFSourceReaderCallbackVtbl
+                vtable[Slots.QueryInterface] = (delegate* unmanaged<Instance*, Guid*, nint*, int>)&QueryInterface;
+                vtable[Slots.AddRef] = (delegate* unmanaged<Instance*, uint>)&AddRef;
+                vtable[Slots.Release] = (delegate* unmanaged<Instance*, uint>)&Release;
+                // mfreadwrite.h: OnReadSample(HRESULT, DWORD, DWORD, LONGLONG, IMFSample*), OnFlush(DWORD), OnEvent(DWORD, IMFMediaEvent*)
+                vtable[Slots.CallbackOnReadSample] = (delegate* unmanaged<Instance*, int, uint, uint, long, nint, int>)&OnReadSample;
+                vtable[Slots.CallbackOnFlush] = (delegate* unmanaged<Instance*, uint, int>)&OnFlush;
+                vtable[Slots.CallbackOnEvent] = (delegate* unmanaged<Instance*, uint, nint, int>)&OnEvent;
                 s_vtable = vtable;
             }
 
@@ -591,7 +586,7 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
             }
 
             *result = 0;
-            return Com.NoInterface;
+            return WinConstants.ENoInterface;
         }
 
         [UnmanagedCallersOnly]

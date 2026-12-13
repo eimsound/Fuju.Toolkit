@@ -12,12 +12,6 @@ namespace Fuju.Camera.Windows;
 [SupportedOSPlatform("windows")]
 internal sealed unsafe class MediaFoundationBackend : ICameraBackend
 {
-    /// <summary><c>MF_SOURCE_READER_FIRST_VIDEO_STREAM</c>.</summary>
-    public const uint FirstVideoStream = 0xfffffffc;
-
-    private const uint MfVersion = 0x00020070;
-    private const uint MfStartupLite = 1;
-
     private readonly Dictionary<string, CameraFormat[]> _formats = [];
     private readonly List<nint> _notifications = [];
 
@@ -28,7 +22,7 @@ internal sealed unsafe class MediaFoundationBackend : ICameraBackend
     /// <summary>The backend, or <see langword="null"/> off Windows or where Media Foundation is missing (Windows N without its media pack).</summary>
     public static ICameraBackend? Create()
     {
-        if (!OperatingSystem.IsWindows() || !Native.Load() || Native.MFStartup(MfVersion, MfStartupLite) < 0)
+        if (!OperatingSystem.IsWindows() || !Native.Load() || Native.MFStartup(WinConstants.MfVersion, WinConstants.MfStartupLite) < 0)
             return null;
         return new MediaFoundationBackend();
     }
@@ -44,7 +38,7 @@ internal sealed unsafe class MediaFoundationBackend : ICameraBackend
         {
             CmNotifyFilter filter = default;
             filter.Size = (uint)sizeof(CmNotifyFilter);
-            filter.FilterType = 0; // CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE
+            filter.FilterType = WinConstants.CmNotifyFilterTypeDeviceInterface;
             filter.ClassGuid = category;
             nint registration = 0;
             if (Native.CM_Register_Notification(&filter, context, &OnDeviceChange, &registration) == 0)
@@ -57,7 +51,7 @@ internal sealed unsafe class MediaFoundationBackend : ICameraBackend
     {
         try
         {
-            if (action is 0 or 1 && GCHandle.FromIntPtr(context).Target is Action changed) // Interface arrival or removal.
+            if (action is WinConstants.CmNotifyActionDeviceInterfaceArrival or WinConstants.CmNotifyActionDeviceInterfaceRemoval && GCHandle.FromIntPtr(context).Target is Action changed) // Interface arrival or removal.
                 changed();
         }
         catch (Exception)
@@ -174,7 +168,7 @@ internal sealed unsafe class MediaFoundationBackend : ICameraBackend
             if (Native.MFCreateSourceReaderFromMediaSource(source, 0, &reader) < 0)
                 return [];
             var formats = new List<CameraFormat>();
-            for (uint i = 0; Com.ReaderGetNativeMediaType(reader, FirstVideoStream, i, out nint type) >= 0; i++)
+            for (uint i = 0; Com.ReaderGetNativeMediaType(reader, WinConstants.SourceReaderFirstVideoStream, i, out nint type) >= 0; i++)
             {
                 if (Describe(type, out CameraFormat format))
                     formats.Add(format);
@@ -200,7 +194,7 @@ internal sealed unsafe class MediaFoundationBackend : ICameraBackend
         const int Capacity = 512;
         byte* buffer = stackalloc byte[Capacity];
         uint type = 0, size = Capacity;
-        var instanceKey = new DevPropKey { FormatId = Guids.InstanceIdKey, PropertyId = 256 };
+        var instanceKey = new DevPropKey { FormatId = Guids.InstanceIdKey, PropertyId = WinConstants.DevPKeyDeviceInstanceIdPid };
         fixed (char* interfaceName = link)
         {
             if (Native.CM_Get_Device_Interface_PropertyW(interfaceName, &instanceKey, &type, buffer, &size, 0) != 0)
@@ -210,14 +204,14 @@ internal sealed unsafe class MediaFoundationBackend : ICameraBackend
         uint node = 0;
         if (Native.CM_Locate_DevNodeW(&node, (char*)buffer, 0) != 0)
             return CameraPosition.Unknown;
-        var locationKey = new DevPropKey { FormatId = Guids.PhysicalLocationKey, PropertyId = 9 };
+        var locationKey = new DevPropKey { FormatId = Guids.PhysicalLocationKey, PropertyId = WinConstants.DevPKeyDevicePhysicalDeviceLocationPid };
         size = Capacity;
-        if (Native.CM_Get_DevNode_PropertyW(node, &locationKey, &type, buffer, &size, 0) != 0 || size < 9)
+        if (Native.CM_Get_DevNode_PropertyW(node, &locationKey, &type, buffer, &size, 0) != 0 || size <= WinConstants.PldPanelByte)
             return CameraPosition.External;
-        return ((buffer[8] >> 3) & 7) switch // _PLD bits 67 to 69: the panel.
+        return ((buffer[WinConstants.PldPanelByte] >> WinConstants.PldPanelShift) & 7) switch // The _PLD panel.
         {
-            4 => CameraPosition.Front,
-            5 => CameraPosition.Back,
+            WinConstants.PldPanelFront => CameraPosition.Front,
+            WinConstants.PldPanelBack => CameraPosition.Back,
             _ => CameraPosition.Unknown,
         };
     }
