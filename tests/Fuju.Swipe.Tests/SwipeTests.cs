@@ -441,6 +441,39 @@ public sealed class SwipeTests
     }
 
     [TestMethod]
+    public void ATrackpadPanLetGoAtSpeedFlicksOpenAndOneLetGoAtRestDoesNot()
+    {
+        Log log = new();
+        using UITest ui = Mount(s => s.StartItems(SwipeItems.Reveal(log.Item("Reply"), log.Item("Pin"))));
+        Point at = UITest.CenterOf(SwipeOf(ui));
+        ui.Window.Move(at);
+
+        // 30 pixels over a few frames is faster than the flick speed (ScrollEventArgs.Velocity) yet short of the threshold: it opens.
+        Pan(ui, at, 0);
+        ui.RunAnimations();
+        Assert.IsTrue(SwipeOf(ui).IsOpen, "Let go at speed.");
+
+        SwipeOf(ui).Close();
+        ui.RunAnimations();
+        Pan(ui, at, 300); // The fingers rested before lifting: the velocity is zero, and 30 pixels is short of the threshold.
+        ui.RunAnimations();
+        Assert.IsFalse(SwipeOf(ui).IsOpen, "Let go at rest.");
+    }
+
+    private static void Pan(UITest ui, Point at, int restMilliseconds)
+    {
+        ui.Window.Scroll(new ScrollEvent(at, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Began });
+        for (int i = 0; i < 3; i++)
+        {
+            ui.Window.Wait(TimeSpan.FromMilliseconds(10));
+            ui.Window.Scroll(new ScrollEvent(at, -10, 0) { IsPrecise = true, Phase = ScrollPhase.Changed });
+        }
+
+        ui.Window.Wait(TimeSpan.FromMilliseconds(restMilliseconds));
+        ui.Window.Scroll(new ScrollEvent(at, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Ended });
+    }
+
+    [TestMethod]
     public void ASwipeAddedAgainStartsClosed()
     {
         Log log = new();

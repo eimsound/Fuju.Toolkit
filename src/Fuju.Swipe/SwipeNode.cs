@@ -602,7 +602,8 @@ public sealed class SwipeNode : Layout, IAnimator
             default:
                 if (_gesture == Gesture.Scroll)
                 {
-                    EndGesture(0); // A pan's events carry no speed: it rests where it was let go.
+                    // The speed the fingers lifted at (ScrollEventArgs.Velocity, in delta units): the content follows them, so reversed.
+                    EndGesture(-SpeedAlong(e.Velocity));
                     e.Handled = true;
                 }
 
