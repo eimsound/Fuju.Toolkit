@@ -388,6 +388,18 @@ internal sealed class OffsetPath
     }
 
     /// <summary>Joins the end of one piece to the start of the next; returns the point the output reached.</summary>
+    /// <summary>The unit tangent of a piece at an end, from its nearest distinct control point.</summary>
+    private static Vector2 Direction(in Cubic s, float t)
+    {
+        Vector2 d = s.Derivative(t);
+        if (d.LengthSquared() < 1e-12f)
+            d = t < 0.5f ? s.P2 - s.P0 : s.P3 - s.P1;
+        if (d.LengthSquared() < 1e-12f)
+            d = s.P3 - s.P0;
+        float length = d.Length();
+        return length > 0 ? d / length : Vector2.UnitX;
+    }
+
     private static Vector2 Join(PathBuffer path, in Cubic seg1, in Cubic seg2, Model.LineJoin join, float miterLimit)
     {
         Vector2 p0 = seg1.P3;
@@ -396,13 +408,30 @@ internal sealed class OffsetPath
             return p0;
         if (join == Model.LineJoin.Round)
         {
-            float angleOut = -TangentAngle(seg1, 1);
-            float angleIn = -TangentAngle(seg2, 0) + MathF.PI;
-            float radius = LineIntersection(p0, PolarOffset(p0, angleOut + (MathF.PI / 2), 100), p1, PolarOffset(p1, angleOut + (MathF.PI / 2), 100), out Vector2 center)
-                ? Vector2.Distance(center, p0)
-                : Vector2.Distance(p0, p1) / 2;
-            path.Last.Out = PolarOffset(p0, angleOut, 2 * radius * ShapeGeometry.RoundCorner);
-            path.Add(p1, PolarOffset(p1, angleIn, 2 * radius * ShapeGeometry.RoundCorner), p1);
+            // A circular arc from the end of one piece to the start of the next, about the point where their normals meet
+            // (the corner they were offset from). lottie-web draws the normals parallel and the arc a half circle's
+            // tangents long, which bulges; After Effects' round join is a true arc.
+            Vector2 d0 = Direction(seg1, 1), d1 = Direction(seg2, 0);
+            Vector2 n0 = new(-d0.Y, d0.X), n1 = new(-d1.Y, d1.X);
+            float cross = (n0.X * n1.Y) - (n0.Y * n1.X);
+            float k;
+            if (MathF.Abs(cross) > 1e-4f)
+            {
+                Vector2 delta = p1 - p0;
+                float along = ((delta.X * n1.Y) - (delta.Y * n1.X)) / cross;
+                Vector2 center = p0 + (n0 * along);
+                Vector2 a = p0 - center, b = p1 - center;
+                float radius = a.Length();
+                float sweep = MathF.Abs(MathF.Atan2((a.X * b.Y) - (a.Y * b.X), Vector2.Dot(a, b)));
+                k = radius * 4 / 3 * MathF.Tan(sweep / 4);
+            }
+            else
+            {
+                k = Vector2.Distance(p0, p1) * ShapeGeometry.RoundCorner; // Parallel: half a circle across the gap.
+            }
+
+            path.Last.Out = p0 + (d0 * k);
+            path.Add(p1, p1 - (d1 * k), p1);
             return p1;
         }
 

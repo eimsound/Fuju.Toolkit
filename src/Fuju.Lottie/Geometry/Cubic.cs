@@ -16,14 +16,20 @@ internal readonly struct Cubic
     /// <summary>Whether its control points lie on its ends: a straight line, as Lottie writes one.</summary>
     public bool IsLine => P1 == P0 && P2 == P3;
 
+    /// <summary>The point at <paramref name="t"/>; on a straight line, <paramref name="t"/> is the fraction of its length, as lottie-web linearises lines.</summary>
     public Vector2 Point(float t)
     {
+        if (IsLine)
+            return Vector2.Lerp(P0, P3, t);
         float u = 1 - t;
         return (u * u * u * P0) + (3 * u * u * t * P1) + (3 * u * t * t * P2) + (t * t * t * P3);
     }
 
+    /// <summary>The derivative at <paramref name="t"/>; constant on a straight line.</summary>
     public Vector2 Derivative(float t)
     {
+        if (IsLine)
+            return P3 - P0;
         float u = 1 - t;
         return (3 * u * u * (P1 - P0)) + (6 * u * t * (P2 - P1)) + (3 * t * t * (P3 - P2));
     }
@@ -31,6 +37,15 @@ internal readonly struct Cubic
     /// <summary>Splits at <paramref name="t"/> (de Casteljau).</summary>
     public void Split(float t, out Cubic left, out Cubic right)
     {
+        if (IsLine)
+        {
+            // A straight line stays one, its control points on its ends, split at the fraction t of its length.
+            Vector2 at = Vector2.Lerp(P0, P3, t);
+            left = new Cubic(P0, P0, at, at);
+            right = new Cubic(at, at, P3, P3);
+            return;
+        }
+
         Vector2 p01 = Vector2.Lerp(P0, P1, t);
         Vector2 p12 = Vector2.Lerp(P1, P2, t);
         Vector2 p23 = Vector2.Lerp(P2, P3, t);
@@ -58,13 +73,14 @@ internal readonly struct Cubic
         return c;
     }
 
-    private static ReadOnlySpan<float> GaussX =>
+    // Arrays rather than spans over constant data: an unoptimised build reads such a span through reflection, allocating.
+    private static readonly float[] GaussX =
     [
         -0.9602898564975363f, -0.7966664774136267f, -0.5255324099163290f, -0.1834346424956498f,
         0.1834346424956498f, 0.5255324099163290f, 0.7966664774136267f, 0.9602898564975363f,
     ];
 
-    private static ReadOnlySpan<float> GaussW =>
+    private static readonly float[] GaussW =
     [
         0.1012285362903763f, 0.2223810344533745f, 0.3137066458778873f, 0.3626837833783620f,
         0.3626837833783620f, 0.3137066458778873f, 0.2223810344533745f, 0.1012285362903763f,

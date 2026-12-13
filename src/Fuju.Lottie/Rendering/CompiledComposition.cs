@@ -55,15 +55,17 @@ internal sealed class CompiledComposition
             switch (layer.Kind)
             {
                 case LayerKind.Precomposition when layer.ReferenceId is { } id && assets.TryGetValue(id, out PrecompositionAsset? asset):
-                    if (!precomps.TryGetValue(id, out CompiledComposition? inner) && compiling.Add(id))
+                    CompiledComposition? inner = null; // Null for a precomposition that contains itself, at any depth.
+                    if (!compiling.Contains(id) && !precomps.TryGetValue(id, out inner))
                     {
+                        compiling.Add(id);
                         inner = new CompiledComposition();
-                        precomps[id] = inner;
                         inner.Fill(asset.Layers, model, assets, precomps, images, compiling);
+                        precomps[id] = inner;
                         compiling.Remove(id);
                     }
 
-                    c.Precomposition = inner; // Null for a precomposition that contains itself.
+                    c.Precomposition = inner;
                     break;
                 case LayerKind.Image when layer.ReferenceId is { } id && images.TryGetValue(id, out int image):
                     c.ImageSlot = image;

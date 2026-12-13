@@ -267,7 +267,8 @@ internal sealed class LottieEvaluator
         {
             float axis = (transform.SkewAxis?.EvaluateScalar(t) ?? 0) * MathF.PI / 180;
             float angle = -Math.Clamp(skew, -85, 85) * MathF.PI / 180;
-            m *= Matrix3x2.CreateRotation(-axis) * Matrix3x2.CreateSkew(angle, 0) * Matrix3x2.CreateRotation(axis);
+            // lottie-web's skewFromAxis (and Skottie's): turn the axis onto x, slant x by −tan(sk), turn back.
+            m *= Matrix3x2.CreateRotation(axis) * Matrix3x2.CreateSkew(angle, 0) * Matrix3x2.CreateRotation(-axis);
         }
 
         return m * Matrix3x2.CreateRotation(rotation * MathF.PI / 180) * Matrix3x2.CreateTranslation(position);
