@@ -72,6 +72,18 @@ public sealed class EditorTests
     }
 
     [TestMethod]
+    public void AnEditorMountedWithoutAnApplicationShapesWithItsWindowsTextSystem()
+    {
+        // No running application: the text system is the window's, so the lines and their numbers are drawn.
+        CodeEditorNode editor = CodeEditor(new CodeDocument("one\ntwo\nthree")).AccessibleName("Code");
+        using var ui = UITest.Mount(() => editor, new TestOptions { PaintsIntoSink = true });
+        ui.RunUntilIdle();
+        GutterNode gutter = ui.Find<GutterNode>();
+        Assert.AreEqual(3, ui.Sink.TextOf(gutter).Count, "a run of digits for each line");
+        Assert.AreEqual(Advance, editor.Layouts.SpaceAdvance, "a space's advance shaped by the window's text system");
+    }
+
+    [TestMethod]
     public void WindowsKeysMoveSelectAndEdit()
     {
         // Windows' text box keys, which Linux shares: from the convention's table.

@@ -26,7 +26,8 @@ internal sealed class GutterNode : Node
     public void ShapeDigits(ITextSystem system, FontId font, float size)
     {
         var buffer = new GlyphBuffer(16);
-        system.ShapeRun("0123456789", new ShapingRun(0, 10, font, size, 0, null), buffer);
+        // Tabular figures, so that every digit takes the same advance whatever the family.
+        system.ShapeRun("0123456789", new ShapingRun(0, 10, font, size, 0, null, FontFeatures.TabularFigures), buffer);
         ReadOnlySpan<ShapedGlyph> glyphs = buffer.Glyphs;
         _hasDigits = glyphs.Length == 10;
         if (_hasDigits)

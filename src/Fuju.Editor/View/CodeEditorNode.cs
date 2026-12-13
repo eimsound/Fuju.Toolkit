@@ -334,7 +334,7 @@ public sealed partial class CodeEditorNode : Layout
     {
         base.OnMount();
         _model.Reattach();
-        _layouts.TextSystem = TextSystemOrNull();
+        _layouts.TextSystem = WindowHost?.TextSystem; // The window's own, as the core's text boxes shape with.
         _style = null;
         UpdateMetrics();
         OnDocumentReplaced();
@@ -347,23 +347,6 @@ public sealed partial class CodeEditorNode : Layout
         _model.Detach();
         _blinker.Stop();
         base.OnUnmount();
-    }
-
-    /// <summary>
-    /// The text system that shapes the editor's lines. The core keeps a window's own text system internal
-    /// (<c>WindowHost.TextSystem</c>), so the editor takes the running application's; without one (a test that mounts
-    /// the editor alone) lines are laid out in monospace cells and their glyphs are not drawn.
-    /// </summary>
-    private static ITextSystem? TextSystemOrNull()
-    {
-        try
-        {
-            return App.Current.TextSystem;
-        }
-        catch (InvalidOperationException)
-        {
-            return null;
-        }
     }
 
     /// <summary>Resolves the editor's font, its size and its line height from the theme; whether they changed.</summary>
@@ -386,14 +369,14 @@ public sealed partial class CodeEditorNode : Layout
         }
         else
         {
-            var fallback = system.ResolveFont(new FontDescriptor(null, style.Weight, style.Italic));
-            FontId font = fallback;
+            // The first family of the style's list the text system has (an application's own font included), else the
+            // interface font.
+            FontId font = system.ResolveFont(new FontDescriptor(null, style.Weight, style.Italic));
             foreach (string name in style.Family?.Names ?? [])
             {
-                FontId id = system.ResolveFont(new FontDescriptor(name, style.Weight, style.Italic));
-                if (id != fallback)
+                if (system.TryResolveFont(new FontDescriptor(name, style.Weight, style.Italic), out FontId found))
                 {
-                    font = id;
+                    font = found;
                     break;
                 }
             }

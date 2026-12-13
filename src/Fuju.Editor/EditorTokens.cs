@@ -14,12 +14,11 @@ public static class EditorTokens
     private static readonly ColorToken[] s_tokenColors = new ColorToken[(int)TokenKind.Invalid + 1];
 
     /// <summary>
-    /// The editor's text: a monospace family (Cascadia Mono, Consolas, SF Mono, Menlo, DejaVu Sans Mono, Liberation Mono,
-    /// Noto Sans Mono, the first the system has), 14 px on 20 px lines.
+    /// The editor's text: the core's code style (<see cref="ThemeTextStyles.Code"/>), the system's monospaced family
+    /// (<see cref="FontFamily.Monospace"/>: Cascadia Mono, else Consolas, on Windows; SF Mono on Apple systems; the
+    /// system's <c>monospace</c> elsewhere), 14 px on 20 px lines.
     /// </summary>
-    public static readonly TextStyleToken Text = TextStyleToken.Define(new TextStyle(
-        new FontFamily("Cascadia Mono", "Consolas", "SF Mono", "Menlo", "DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono"),
-        14, 20, 400, false));
+    public static readonly TextStyleToken Text = TextStyleToken.Define(new TextStyle(FontFamily.Monospace, 14, 20));
 
     /// <summary>The editor's background: Fluent's focused text box (<c>ControlFillColorInputActive</c>), Window in high contrast.</summary>
     public static readonly ColorToken Background = ColorToken.DefineAlias(FluentColors.ControlFillColorInputActive, HighContrastRole.Window);
