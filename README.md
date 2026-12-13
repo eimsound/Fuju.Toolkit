@@ -8,7 +8,10 @@ components it uses. The components, written and planned, are:
   incremental syntax highlighting (C#, JSON, JavaScript, TypeScript, XML, HTML, CSS, Markdown, and grammars of an
   application's own), multiple carets, find and replace, brackets in pairs and input methods.
 - **`Fuju.RichText`**: a rich text editor.
-- **`Fuju.Charts`**: a chart library.
+- **`Fuju.Charts`**: line, column, bar and scatter charts, segmented bars and sparklines that follow a
+  data-visualisation method by construction: a colour-vision-safe palette whose colours follow the series, quiet axes,
+  thin marks, a legend, a crosshair and tooltips, reading with the keyboard and assistive technology, a table view of
+  every chart, and high contrast.
 - **`Fuju.Glass`**: optical glass surfaces (`Frosted`, `Acrylic`, `Liquid`, `Clear`, `Prismatic`) and SDF smooth-min
   liquid-merging containers built on Fuju's layer effect shaders (`WGSL`, `MSL`, `HLSL`).
 - **`Fuju.Markdown`**: renders GitHub Flavored Markdown (tables, task lists, strikethrough, autolinks, fenced code) in
@@ -25,7 +28,7 @@ components it uses. The components, written and planned, are:
 - **`Fuju.Maps`**: an interactive map.
 - **`Fuju.Camera`**: a live camera preview.
 
-**Status:** `Fuju.Editor`, `Fuju.Glass`, `Fuju.Markdown` and `Fuju.Rating` have been added; the others are added here as they are written.
+**Status:** `Fuju.Charts`, `Fuju.Editor`, `Fuju.Glass`, `Fuju.Markdown` and `Fuju.Rating` have been added; the others are added here as they are written.
 
 ## Building and testing
 

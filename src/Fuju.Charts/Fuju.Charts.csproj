@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <Description>Charts for Fuju in Fluent's style: line, column, bar, scatter, segmented bar and sparkline, with a colour-blind-safe palette, legend, crosshair and tooltips, keyboard reading, a table view and high contrast built in.</Description>
+    <PackageTags>ui;gui;native-aot;fuju;charts;chart;dataviz;line-chart;bar-chart;sparkline</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Fuju.Fluent" Version="$(FujuVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Fuju.Animation" />
+    <Using Include="Fuju.Graphics" />
+    <Using Include="Fuju.Styling" />
+    <Using Include="Fuju.Theming" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fuju.Charts.Tests" />
+  </ItemGroup>
+
+</Project>
