@@ -128,10 +128,21 @@ public static class RichTextUI
             () => editor.SelectionFormat.Get(property) == FormatEffect.On,
             value => editor.ApplyCharacterFormat(property, value ? FormatEffect.On : FormatEffect.Off));
 
-    private static StackLayout AlignButton(RichTextNode editor, VectorPath icon, string name, ParagraphAlignment alignment) =>
-        Toggle(editor, icon, name,
+    // Start and end are edges: the left and right icons trade places where the editor lays out right to left.
+    private static StackLayout AlignButton(RichTextNode editor, VectorPath icon, string name, ParagraphAlignment alignment)
+    {
+        StackLayout button = Toggle(editor, icon, name,
             () => editor.SelectionParagraphFormat.Format.Alignment == alignment && Unmixed(editor, ParagraphProperties.Alignment),
             _ => editor.SetAlignment(alignment));
+        if (alignment == ParagraphAlignment.Center)
+            return button;
+        VectorPath left = FluentIcons.TextAlignLeft16Regular, right = FluentIcons.TextAlignRight16Regular;
+        bool start = alignment == ParagraphAlignment.Start;
+        IconNode image = (IconNode)button.Children[0];
+        Binding<VectorPath>.Start(image, () => start != editor.IsRightToLeftLayout ? left : right,
+            static (node, value) => ((IconNode)node).IconPath = value);
+        return button;
+    }
 
     private static StackLayout LinkButton(RichTextNode editor, RichTextStrings strings)
     {

@@ -46,7 +46,20 @@ public static class RichTextHtml
     public static RichTextFragment Read(string html, Func<string, string, InlineObject?>? image = null)
     {
         ArgumentNullException.ThrowIfNull(html);
-        return new HtmlReader(image).Read(html);
+        return new HtmlReader(image).Read(Fragment(html));
+    }
+
+    // Browsers and Word put a whole document on the clipboard with the copied part between these comments (CF_HTML,
+    // https://learn.microsoft.com/windows/win32/dataxchg/html-clipboard-format); head, meta and style are dropped by the reader.
+    private static string Fragment(string html)
+    {
+        const string start = "<!--StartFragment-->", end = "<!--EndFragment-->";
+        int a = html.IndexOf(start, StringComparison.OrdinalIgnoreCase);
+        if (a < 0)
+            return html;
+        a += start.Length;
+        int b = html.IndexOf(end, a, StringComparison.OrdinalIgnoreCase);
+        return b < 0 ? html[a..] : html[a..b];
     }
 }
 

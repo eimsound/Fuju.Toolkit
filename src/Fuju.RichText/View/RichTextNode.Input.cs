@@ -15,8 +15,6 @@ public sealed partial class RichTextNode
     private bool _lineBreakKey;
     private int _clickAnchorStart = -1, _clickAnchorEnd = -1;
     private int _clickUnit;
-    private RichTextFragment? _copied;
-    private string? _copiedText;
 
     // ---- Keys ----
 
@@ -619,8 +617,6 @@ public sealed partial class RichTextNode
         var content = new ClipboardContent(text);
         content.Set("text/html", RichTextHtml.Write(fragment));
         content.Set("text/markdown", RichTextMarkdown.Write(fragment));
-        _copied = fragment;
-        _copiedText = text;
         _ = clipboard.SetContentAsync(content);
         return true;
     }
@@ -652,21 +648,22 @@ public sealed partial class RichTextNode
     }
 
     /// <summary>
-    /// What a paste inserts. The clipboard gives plain text only (<see cref="IClipboard"/> reads no other format yet), so
-    /// a copy made in this application keeps its formats by being remembered, and is used while the clipboard's text is
-    /// still its text; anything else is pasted as plain text. Once the clipboard reads HTML, this reads it through
-    /// <see cref="RichTextHtml.Read"/>.
+    /// What a paste inserts: the clipboard's HTML read through <see cref="RichTextHtml.Read"/>, which keeps only a safe
+    /// subset, or else its plain text in the format typing would take. The one place the clipboard is read.
     /// </summary>
     private async ValueTask<RichTextFragment?> ReadClipboardAsync(IClipboard clipboard)
     {
+        if (await clipboard.GetFormatAsync("text/html", CancellationToken.None) is { Length: > 0 } html)
+        {
+            RichTextFragment fragment = RichTextHtml.Read(html);
+            if (fragment.Text.Length > 0)
+                return fragment;
+        }
+
         string? text = await clipboard.GetTextAsync(CancellationToken.None);
         if (text is null)
             return null;
-        if (_copied is not null && string.Equals(Normalized(text), Normalized(_copiedText ?? ""), StringComparison.Ordinal))
-            return _copied;
         CharacterFormat format = _typingFormat ?? _document.TypingFormatAt(SelectionStartUntracked);
         return RichTextFragment.FromText(text, format with { Link = null });
     }
-
-    private static string Normalized(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
 }

@@ -255,6 +255,69 @@ public sealed class ViewTests
     }
 
     [TestMethod]
+    public void PastingTakesTheClipboardsHtmlAndFallsBackToItsText()
+    {
+        var document = new RichTextDocument("");
+        Run(document, (ui, editor) =>
+        {
+            var content = new ClipboardContent("plain fallback");
+            content.Set("text/html", "<html><head><meta charset=\"utf-8\"><style>b{color:red}</style></head><body><!--StartFragment--><b>bold</b> text<!--EndFragment--></body></html>");
+            ui.Platform.TestClipboard.SetContentAsync(content).AsTask().Wait();
+            ui.PressShortcut(Key.FromCodePoint('v'));
+            ui.RunUntilIdle();
+            Assert.AreEqual("bold text", document.Text);
+            Assert.IsTrue(document.GetFormatAt(0).Bold);
+
+            ui.Platform.TestClipboard.Text = "just text";
+            ui.PressShortcut(Key.FromCodePoint('v'));
+            ui.RunUntilIdle();
+            StringAssert.EndsWith(document.Text, "just text");
+        });
+    }
+
+    [TestMethod]
+    public void CopyThenPasteKeepsTheFormatsThroughTheClipboard()
+    {
+        var document = new RichTextDocument("ab");
+        document.ApplyCharacterFormat(0, 1, CharacterProperties.Italic, FormatEffect.On);
+        Run(document, (ui, editor) =>
+        {
+            editor.Select(0, 2);
+            ui.PressShortcut(Key.FromCodePoint('c'));
+            ui.RunUntilIdle();
+            editor.Select(2, 2);
+            ui.PressShortcut(Key.FromCodePoint('v'));
+            ui.RunUntilIdle();
+            Assert.AreEqual("abab", document.Text);
+            Assert.IsTrue(document.GetFormatAt(2).Italic);
+            Assert.IsFalse(document.GetFormatAt(3).Italic);
+        });
+    }
+
+    [TestMethod]
+    public void TheStartAndEndAlignmentIconsTradePlacesInRightToLeftLayout()
+    {
+        var document = new RichTextDocument("...");
+        RichTextNode? editor = null;
+        TestApp.Run(() =>
+        {
+            ColumnLayout column = RichTextEditor(document, out editor);
+            editor.AccessibleName("Text");
+            return column;
+        }, ui =>
+        {
+            VectorPath? IconOf(string name) => (ui.FindByRole(SemanticRole.Button, name).Children[0] as IconNode)?.IconPath;
+            ui.RunUntilIdle();
+            Assert.AreSame(FluentIcons.TextAlignLeft16Regular, IconOf("Align to start"));
+            ui.Direction = LayoutDirection.RightToLeft;
+            ui.RunUntilIdle();
+            ui.RunUntilIdle();
+            Assert.AreSame(FluentIcons.TextAlignRight16Regular, IconOf("Align to start"));
+            Assert.AreSame(FluentIcons.TextAlignLeft16Regular, IconOf("Align to end"));
+        });
+    }
+
+    [TestMethod]
     public void ThemesColourTheBoxAndTheSelection()
     {
         var document = new RichTextDocument("abc");

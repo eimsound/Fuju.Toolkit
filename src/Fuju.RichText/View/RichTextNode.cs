@@ -44,6 +44,7 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
     private bool _continuesEdit; // The caret moves because of an edit, which the next edit may continue in the same undo step.
     private bool _following;
     private bool _rtl;
+    private bool _layoutRtl;
     private readonly Rect[] _rects = new Rect[32];
 
     /// <summary>Creates an editor of a document.</summary>
@@ -139,6 +140,9 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
             return _document.GetParagraphFormatState(SelectionStart, SelectionEnd);
         }
     }
+
+    /// <summary>Whether the editor lays out right to left, as of its last layout. Tracked: a toolbar's alignment icons follow it.</summary>
+    public bool IsRightToLeftLayout => Get(ref _layoutRtl);
 
     /// <summary>The text layout, for tests and for code that measures where text is.</summary>
     public TextLayout Layout => _layout;
@@ -549,6 +553,8 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
 
         _paintTextSystem = pass.TextSystem;
         _rtl = pass.IsRightToLeft;
+        if (_layoutRtl != _rtl)
+            Set(ref _layoutRtl, _rtl);
         float width = float.IsFinite(constraints.MaxWidth) ? constraints.MaxWidth : 400; // Ours: a width for an unbounded row.
         float textWidth = MathF.Max(0, width - padding.Left - padding.Right);
         _layout.Layout(pass.TextSystem, new TextLayoutOptions(_source.BodyFont, _source.BodySize)

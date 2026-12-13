@@ -127,4 +127,24 @@ public sealed class SerializationTests
         string html = RichTextHtml.Write(new RichTextDocument("<b>&\"</b>"));
         Assert.IsFalse(html.Contains("<b>&", StringComparison.Ordinal));
     }
+
+    [TestMethod]
+    public void AChromeStyleDocumentGivesItsFragmentAndNotItsHeadOrOutsideText()
+    {
+        const string chrome = "<html><head><meta charset=\"utf-8\"><title>Page</title><style>p{color:red}</style></head><body>outside<!--StartFragment--><p style=\"font-weight:400\">Hello <b>big</b> <a href=\"https://example.com\">world</a></p><!--EndFragment-->after</body></html>";
+        var document = new RichTextDocument(RichTextHtml.Read(chrome));
+        Assert.AreEqual("Hello big world", document.Text.TrimEnd('\n'));
+        Assert.IsTrue(document.GetFormatAt(6).Bold);
+        Assert.IsFalse(document.GetFormatAt(5).Bold);
+        Assert.AreEqual("https://example.com", document.GetFormatAt(10).Link);
+    }
+
+    [TestMethod]
+    public void AWordStyleDocumentWithoutFragmentMarkersTakesItsBody()
+    {
+        const string word = "<html xmlns:v=\"urn:schemas-microsoft-com:vml\"><head><meta name=Generator content=\"Microsoft Word 15\"><style><!-- p.MsoNormal {margin:0} --></style></head><body lang=EN-US><div class=WordSection1><p class=MsoNormal><span style='font-style:italic'>Dear</span> reader<o:p></o:p></p></div></body></html>";
+        var document = new RichTextDocument(RichTextHtml.Read(word));
+        Assert.AreEqual("Dear reader", document.Text.TrimEnd('\n'));
+        Assert.IsTrue(document.GetFormatAt(0).Italic);
+    }
 }
