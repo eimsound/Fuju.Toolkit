@@ -48,6 +48,8 @@ public sealed class PullToRefreshNode : Layout, IAnimator
     private bool _interactingForRefresh;
     private bool _peeking;
     private Gesture _gesture;
+    private bool _dragMirrored; // The layout direction the drag's direction was set for.
+    private float _peekPull; // How far the list's own overscroll pulls it past the pull's edge, while the list keeps the finger.
     private float _pull; // How far the content is pulled past its edge by the gesture, in logical pixels.
 
     // What shows: how far the content is moved along the pull, and its animation.
@@ -82,6 +84,7 @@ public sealed class PullToRefreshNode : Layout, IAnimator
         // A finger: WinUI redirects touch only (ScrollViewerIRefreshInfoProviderAdapter.cpp:159); a mouse's or a pen's
         // press is left to the content. Along the pull's axis only, so that a finger across it pans what it would pan.
         ApplyDrag();
+        Effect.Start(SyncPeek); // The list's own pull past its start, which shows Peeking.
 
         this.OnKeyDown(OnKey).AccessibleAction(PullToRefreshStrings.Current.Refresh, RequestRefresh);
     }
@@ -104,11 +107,10 @@ public sealed class PullToRefreshNode : Layout, IAnimator
         {
             if (value == _direction)
                 return;
-            bool axisChanged = IsVertical(value) != IsVertical(_direction);
             _direction = value;
-            if (axisChanged)
-                ApplyDrag();
+            ApplyDrag(); // The direction along the axis changes with it.
             CancelGesture();
+            SyncPeek();
             InvalidateLayout();
         }
     }
@@ -125,7 +127,8 @@ public sealed class PullToRefreshNode : Layout, IAnimator
         set => _onStateChanged = value;
     }
 
-    internal float Shift => _shift;
+    /// <summary>How far the indicator's band has come in: with the content's shift, or the list's own pull if that is more.</summary>
+    internal float Shift => MathF.Max(_shift, MathF.Min(_extent, _peekPull));
 
     internal float Extent => _extent;
 
@@ -436,8 +439,40 @@ public sealed class PullToRefreshNode : Layout, IAnimator
         };
     }
 
-    private void ApplyDrag() =>
-        this.Draggable(OnDrag, axis: Vertical ? Orientation.Vertical : Orientation.Horizontal, pointers: DragPointers.Touch);
+    /// <summary>
+    /// The container claims only the pull towards refresh: a finger the other way, or one that starts as the list pans
+    /// towards its start, goes to the scroll views (Fuju's nested arbitration asks the list first). The drag's direction is
+    /// physical, so a horizontal pull follows the layout direction.
+    /// </summary>
+    private void ApplyDrag()
+    {
+        // The finger moves towards the content's end for a pull past the start, away from it for a pull past the end.
+        bool towardsEnd = PullsPastStart;
+        _dragMirrored = IsRightToLeft;
+        if (!Vertical && _dragMirrored)
+            towardsEnd = !towardsEnd; // A horizontal list's end is at the left in right-to-left layout.
+        this.Draggable(OnDrag, axis: Vertical ? Orientation.Vertical : Orientation.Horizontal, pointers: DragPointers.Touch,
+            direction: towardsEnd ? DragDirection.Forward : DragDirection.Backward);
+    }
+
+    /// <summary>
+    /// Shows Peeking from the list's own pull past the edge, while a finger that started further in pans the list to its
+    /// start and beyond, and as it springs back (<see cref="Scroller.Overscroll"/>, tracked; RefreshVisualizer.cpp:571-585
+    /// shows Peeking for a pull the container does not hold).
+    /// </summary>
+    private void SyncPeek()
+    {
+        Point overscroll = _content.Overscroll;
+        float along = Vertical ? overscroll.Y : overscroll.X; // Negative past the start, in the content's own terms.
+        float pull = MathF.Max(0, PullsPastStart ? -along : along);
+        if (_gesture != Gesture.None || _state == RefreshVisualizerState.Refreshing)
+            pull = 0; // The container holds the finger, or a refresh holds the content.
+        if (pull == _peekPull)
+            return;
+        _peekPull = pull;
+        InvalidateOwnLayout(); // The indicator comes in with the list.
+        SetRatio(_extent <= 0 ? (pull > 0 ? 1 : 0) : MathF.Min(1, pull / _extent));
+    }
 
     private void OnDrag(DragEventArgs e)
     {
@@ -459,12 +494,6 @@ public sealed class PullToRefreshNode : Layout, IAnimator
                 CancelGesture();
                 break;
         }
-
-        // SEAM (touch Peeking): a finger that started away from the list's start belongs to the scroller, which pans it to
-        // the start and then bounces or stretches it past the edge where the system does; WinUI shows Peeking then
-        // (RefreshVisualizer.cpp:571-585). Fuju's scroller does not make that pull public (its overscroll is internal), so
-        // it cannot reach SetPull here: a public, tracked read of the scroller's pull past its start, or the scroller
-        // handing the pull past its start to this node, connects it by calling BeginGesture with _peeking set and SetPull.
     }
 
     /// <summary>A finger's step (physical, in window coordinates): pulls, and scrolls the list with what goes back past the pull.</summary>
@@ -644,6 +673,7 @@ public sealed class PullToRefreshNode : Layout, IAnimator
     {
         WindowHost?.Clock.Remove(this);
         EndGestureQuietly();
+        _peekPull = 0;
         _settle.SnapTo(new Vector4(_state == RefreshVisualizerState.Refreshing ? _extent * ExecutionRatio : 0, 0, 0, 0));
         _shift = _settle.Value.X;
         _settlePending = _pulsePending = _pulsing = false;
@@ -658,6 +688,8 @@ public sealed class PullToRefreshNode : Layout, IAnimator
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         _extent = WindowHost?.Theme.Get(PullToRefreshTokens.VisualizerExtent) ?? _extent;
+        if (IsRightToLeft != _dragMirrored)
+            ApplyDrag(); // A layout direction is known once mounted, and can change.
         Size size = constraints.Constrain(default);
         for (int i = 0; i < children.Count; i++)
         {
@@ -670,6 +702,7 @@ public sealed class PullToRefreshNode : Layout, IAnimator
         // Logical: Place mirrors x in right-to-left layout, where a horizontal list starts at the right.
         bool vertical = Vertical;
         bool start = PullsPastStart;
+        float band = Shift; // The indicator follows the list's own pull too.
         float shift = start ? _shift : -_shift; // The content moves away from the edge the indicator comes in at.
         for (int i = 0; i < children.Count; i++)
         {
@@ -688,12 +721,12 @@ public sealed class PullToRefreshNode : Layout, IAnimator
             if (vertical)
             {
                 child.Measure(Constraints.Tight(new Size(size.Width, _extent)));
-                child.Place(0, start ? _shift - _extent : size.Height - _shift);
+                child.Place(0, start ? band - _extent : size.Height - band);
             }
             else
             {
                 child.Measure(Constraints.Tight(new Size(_extent, size.Height)));
-                child.Place(start ? _shift - _extent : size.Width - _shift, 0);
+                child.Place(start ? band - _extent : size.Width - band, 0);
             }
         }
 
