@@ -22,13 +22,15 @@ components it uses. The components, written and planned, are:
   keyboard, cleared by choosing the rating again, with a placeholder (such as others' average) while none is set, a
   caption, fractional stars shown, and a read-only form.
 - **`Fuju.FlipView`**: one item of a collection at a time, flipped through with buttons, the keyboard or a swipe.
-- **`Fuju.PullToRefresh`**: pulling a scrolled list past its start to refresh it.
+- **`Fuju.PullToRefresh`**: pulling a scrolled list past its start to refresh it, as WinUI's `RefreshContainer`: a
+  finger or a trackpad pulls in any of four directions, an arrow turns, pulses past the threshold and spins while the
+  application refreshes, ended by a deferral; a refresh action for the keyboard and assistive technology.
 - **`Fuju.Swipe`**: commands revealed by swiping an item sideways.
 - **`Fuju.Lottie`**: plays Lottie animations.
 - **`Fuju.Maps`**: an interactive map.
 - **`Fuju.Camera`**: a live camera preview.
 
-**Status:** `Fuju.Charts`, `Fuju.Editor`, `Fuju.Glass`, `Fuju.Markdown` and `Fuju.Rating` have been added; the others are added here as they are written.
+**Status:** `Fuju.Charts`, `Fuju.Editor`, `Fuju.Glass`, `Fuju.Markdown`, `Fuju.PullToRefresh` and `Fuju.Rating` have been added; the others are added here as they are written.
 
 ## Building and testing
 
