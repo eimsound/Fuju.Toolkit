@@ -69,7 +69,7 @@ internal sealed class PathShape : GeometryShape
 internal abstract class PaintShape : ShapeItem
 {
     public AnimatedProperty? Opacity { get; init; }
-    public BlendMode BlendMode { get; init; }
+    public BlendKind BlendMode { get; init; }
 }
 
 /// <summary>What a stroke adds to a paint.</summary>

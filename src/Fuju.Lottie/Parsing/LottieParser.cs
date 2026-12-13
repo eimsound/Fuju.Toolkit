@@ -502,7 +502,7 @@ internal sealed class LottieParser
         double ip = 0, op = 0, st = 0, sr = 1;
         TransformModel transform = TransformModel.Identity;
         bool autoOrient = false, hidden = false, isMatte = false;
-        BlendMode blend = BlendMode.Normal;
+        BlendKind blend = BlendKind.Normal;
         MaskModel[] masks = [];
         MatteMode matte = MatteMode.None;
         float w = 0, h = 0, sw = 0, sh = 0;
@@ -636,10 +636,10 @@ internal sealed class LottieParser
         };
     }
 
-    private static BlendMode ReadBlendMode(ref Utf8JsonReader r)
+    private static BlendKind ReadBlendMode(ref Utf8JsonReader r)
     {
         int bm = JsonValues.Integer(ref r);
-        return bm is >= 0 and <= 17 ? (BlendMode)bm : BlendMode.Normal;
+        return bm is >= 0 and <= 17 ? (BlendKind)bm : BlendKind.Normal;
     }
 
     /// <summary>A solid's colour, <c>#rrggbb</c> (or <c>#rgb</c>, or with alpha).</summary>
@@ -1091,7 +1091,7 @@ internal sealed class LottieParser
     {
         string name = "";
         bool hidden = false;
-        BlendMode blend = BlendMode.Normal;
+        BlendKind blend = BlendKind.Normal;
         AnimatedProperty? c = null, o = null, w = null, ml = null, s = null, e = null, h = null, a = null;
         GradientModel? gradient = null;
         FillRule rule = FillRule.NonZero;

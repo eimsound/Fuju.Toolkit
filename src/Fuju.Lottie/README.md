@@ -127,7 +127,6 @@ Each waits for a capability of Fuju's renderer, and is drawn meanwhile as follow
 - **Masks** other than an add or intersect mask followed by intersect masks, none inverted, translucent or feathered
   (those are drawn exactly, as clips): subtract, difference, a second add, an inverted, translucent or feathered mask
   is left out.
-- **Dashed strokes** are drawn undashed.
 - **A radial gradient's focal point** (the highlight): the gradient is drawn from its centre.
 - **Image layers** are not drawn.
 - **The stroke of text in a system font** is not drawn; its fill is. (Text whose glyphs the file carries is filled

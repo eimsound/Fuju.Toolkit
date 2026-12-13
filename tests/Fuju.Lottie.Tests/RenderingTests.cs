@@ -229,6 +229,36 @@ public sealed class RenderingTests
         Assert.AreEqual(LottieFallbacks.TextStroke, fallbacks);
     }
 
+    private static string Dashed(string intervals, float offset = 0) =>
+        """{"ty":"st","c":{"a":0,"k":[1,0,0,1]},"o":{"a":0,"k":100},"w":{"a":0,"k":4},"lc":1,"lj":1,"d":[""" + intervals
+        + """,{"n":"o","v":{"a":0,"k":""" + N(offset) + "}}]}";
+
+    [TestMethod]
+    public void ADashedStrokeAlternatesDashesAndGaps()
+    {
+        // A line from x 10 to 90 at y 50, dashes 10 long and gaps 10 long: red on 10 to 20, none on 20 to 30, and so on.
+        string line = """{"ty":"sh","ks":{"a":0,"k":{"c":false,"v":[[10,50],[90,50]],"i":[[0,0],[0,0]],"o":[[0,0],[0,0]]}}}""";
+        string dashes = """{"n":"d","v":{"a":0,"k":10}},{"n":"g","v":{"a":0,"k":10}}""";
+        Image image = Draw(AnimationJson(ShapeLayer(line + "," + Dashed(dashes))), out LottieFallbacks fallbacks);
+        AssertRed(image, 15, 50);
+        AssertNotRed(image, 25, 50);
+        AssertRed(image, 35, 50);
+        AssertNotRed(image, 45, 50);
+        Assert.AreEqual(LottieFallbacks.None, fallbacks);
+
+        // The offset moves the pattern along by 10: the first gap is where the first dash was.
+        image = Draw(AnimationJson(ShapeLayer(line + "," + Dashed(dashes, 10))));
+        AssertNotRed(image, 15, 50);
+        AssertRed(image, 25, 50);
+
+        // Under a layer scaled evenly by two the dashes scale with it: 20 long on 20 to 40.
+        image = Draw(AnimationJson(ShapeLayer(line + "," + Dashed(dashes), """{"s":{"a":0,"k":[200,200]},"p":{"a":0,"k":[0,-50]}}""")));
+        AssertRed(image, 25, 50);
+        AssertRed(image, 35, 50);
+        AssertNotRed(image, 45, 50);
+        AssertRed(image, 65, 50);
+    }
+
     [TestMethod]
     public void WhatTheRendererLacksIsRecorded()
     {
@@ -236,18 +266,13 @@ public sealed class RenderingTests
         Draw(AnimationJson(blended), out LottieFallbacks fallbacks);
         Assert.AreEqual(LottieFallbacks.BlendMode, fallbacks);
 
-        string dashed = """{"ty":"st","c":{"a":0,"k":[1,0,0,1]},"o":{"a":0,"k":100},"w":{"a":0,"k":4},"lc":1,"lj":1,"d":[{"n":"d","v":{"a":0,"k":10}},{"n":"g","v":{"a":0,"k":5}},{"n":"o","v":{"a":0,"k":0}}]}""";
-        Image image = Draw(AnimationJson(ShapeLayer(Rect(50, 50, 40, 40) + "," + dashed)), out fallbacks);
-        Assert.AreEqual(LottieFallbacks.Dash, fallbacks);
-        AssertRed(image, 50, 30); // Undashed for now.
-
         string focal = Gradient(2, "[50,50]", "[90,50]", ""","h":{"a":0,"k":50},"a":{"a":0,"k":0}""");
         Draw(AnimationJson(ShapeLayer(Rect(50, 50, 100, 100) + "," + focal)), out fallbacks);
         Assert.AreEqual(LottieFallbacks.FocalPoint, fallbacks);
 
         string matte = ShapeLayer(Rect(25, 25, 50, 50) + "," + Fill(0, 0, 1), extra: ""","td":1""", index: 1);
         string content = ShapeLayer(Rect(50, 50, 100, 100) + "," + Fill(1, 0, 0), extra: ""","tt":1""", index: 2);
-        image = Draw(AnimationJson(matte + "," + content), out fallbacks);
+        Image image = Draw(AnimationJson(matte + "," + content), out fallbacks);
         Assert.AreEqual(LottieFallbacks.TrackMatte, fallbacks);
         AssertRed(image, 75, 75); // Unmatted for now; the matte itself is not drawn.
         AssertRed(image, 25, 25);

@@ -23,7 +23,7 @@ internal enum LayerKind : byte
 }
 
 /// <summary>How a layer or a shape's paint combines with what is beneath it (<c>bm</c>): the CSS blend modes of the same names.</summary>
-internal enum BlendMode : byte
+internal enum BlendKind : byte
 {
     Normal = 0,
     Multiply = 1,

@@ -153,7 +153,7 @@ public sealed class EvaluatorTests
         string json = AnimationJson(ShapeLayer(Square, """{"o":{"a":0,"k":40}}""", ""","bm":15"""));
         DisplayCommand layer = Commands(Evaluate(json, 0), DisplayOp.PushLayer)[1];
         AreNear(0.4f, layer.Opacity);
-        Assert.AreEqual(BlendMode.Luminosity, layer.Blend);
+        Assert.AreEqual(BlendKind.Luminosity, layer.Blend);
     }
 
     [TestMethod]

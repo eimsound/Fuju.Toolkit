@@ -103,7 +103,7 @@ internal sealed class LayerModel
     public double TimeStretch { get; init; } = 1;
     public TransformModel Transform { get; init; } = TransformModel.Identity;
     public bool AutoOrient { get; init; }
-    public BlendMode BlendMode { get; init; }
+    public BlendKind BlendMode { get; init; }
     public bool Hidden { get; init; }
     public MaskModel[] Masks { get; init; } = [];
     public MatteMode MatteMode { get; init; }

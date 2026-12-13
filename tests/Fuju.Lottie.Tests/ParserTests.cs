@@ -82,7 +82,7 @@ public sealed class ParserTests
         Assert.AreEqual(2.0, layers[1].TimeStretch);
         Assert.AreEqual(new Vector4(1, 128 / 255f, 0, 1), layers[1].SolidColor);
         Assert.AreEqual(40f, layers[1].Width);
-        Assert.AreEqual(BlendMode.Overlay, layers[1].BlendMode);
+        Assert.AreEqual(BlendKind.Overlay, layers[1].BlendMode);
         Assert.IsTrue(layers[1].AutoOrient);
         Assert.IsTrue(layers[1].Hidden);
         Assert.AreEqual(LayerKind.Image, layers[2].Kind);

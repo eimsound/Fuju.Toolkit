@@ -49,7 +49,7 @@ internal enum DisplayOp : byte
 internal struct DisplayCommand
 {
     public DisplayOp Op;
-    public BlendMode Blend;
+    public BlendKind Blend;
     public MatteMode Matte;
     public bool Clips;
     public float Opacity;

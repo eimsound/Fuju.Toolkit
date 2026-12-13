@@ -18,9 +18,6 @@ internal enum LottieFallbacks
     /// <summary>A mask that path clips cannot express (see <see cref="DisplayListPainter"/>), left out.</summary>
     Mask = 1 << 2,
 
-    /// <summary>A dashed stroke, drawn undashed.</summary>
-    Dash = 1 << 3,
-
     /// <summary>A radial gradient whose focal point is off its centre, drawn from the centre.</summary>
     FocalPoint = 1 << 4,
 
@@ -50,7 +47,7 @@ internal enum LottieFallbacks
 /// </para>
 /// <para>
 /// What Fuju's renderer does not offer yet is drawn as <see cref="LottieFallbacks"/> says, all of it in the methods marked
-/// as the fallback seam, and recorded in <see cref="Fallbacks"/>: blend modes, track mattes, dashes, focal points, images,
+/// as the fallback seam, and recorded in <see cref="Fallbacks"/>: blend modes, track mattes, focal points, images,
 /// the stroke of system-font text, and masks other than one add or intersect mask followed by intersect masks, none
 /// inverted, translucent or feathered (those are exact as nested path clips).
 /// </para>
@@ -67,6 +64,7 @@ internal sealed class DisplayListPainter
     private int[] _content = new int[64];
     private int[] _open = new int[32];
     private Frame[] _frames = new Frame[32];
+    private readonly Dictionary<int, DashPattern[]> _dashes = [];
 
     private struct Frame
     {
@@ -116,7 +114,7 @@ internal sealed class DisplayListPainter
                         continue;
                     }
 
-                    if (c.Blend != BlendMode.Normal)
+                    if (c.Blend != BlendKind.Normal)
                         BlendFallback();
                     int clips = 0;
                     bool shown = PushMasks(context, list, c, m, ref clips) && (!c.Clips || PushBox(context, m, c.Size, ref clips));
@@ -260,12 +258,13 @@ internal sealed class DisplayListPainter
         DisplayStroke stroke = list.Strokes[c.Stroke];
         if (!(stroke.Width > 0))
             return;
-        if (stroke.DashCount > 0)
-            DashFallback();
         StrokeJoin join = stroke.Join switch { LineJoin.Round => StrokeJoin.Round, LineJoin.Bevel => StrokeJoin.Bevel, _ => StrokeJoin.Miter };
         StrokeCap cap = stroke.Cap switch { LineCap.Round => StrokeCap.Round, LineCap.Square => StrokeCap.Square, _ => StrokeCap.Butt };
         float miter = MathF.Max(1, stroke.MiterLimit);
-        if (Similarity(toNode, out float k))
+        DashPattern? dash = stroke.DashCount > 0 ? Dash(list.Dashes.Slice(stroke.DashStart, stroke.DashCount), stroke.DashOffset) : null;
+        // A dashed stroke is drawn in its own coordinates, whatever the map, so that its dashes (SVG's lengths along the
+        // path) keep to the file's units and one pattern serves every frame.
+        if (dash is null && Similarity(toNode, out float k))
         {
             // Joins, caps and the miter limit are the same after a similarity: only the width scales.
             if (Build(list, c.Path, toNode) && Brush(list, list.Paints[c.Paint], toNode, opacity, out PaintBrush brush))
@@ -276,8 +275,44 @@ internal sealed class DisplayListPainter
         if (!Build(list, c.Path, Matrix3x2.Identity) || !Brush(list, list.Paints[c.Paint], Matrix3x2.Identity, opacity, out PaintBrush local))
             return;
         PaintContext.TransformState saved = context.PushTransform(Affine(toNode));
-        context.DrawPath(_path, default, 1, local.Stroked(stroke.Width, join, cap, miter));
+        context.DrawPath(_path, default, 1, local.Stroked(stroke.Width, join, cap, miter).Dashed(dash));
         context.PopTransform(saved);
+    }
+
+    /// <summary>The steps an offset is rounded to within one repeat of a pattern: under a pixel for a repeat of a hundred.</summary>
+    private const int DashSteps = 128;
+
+    /// <summary>
+    /// The pattern of a stroke's dashes (an even number of lengths, dash first) shifted by <paramref name="offset"/>. A
+    /// <see cref="DashPattern"/> is immutable, so the first time some lengths are drawn their patterns are made at every
+    /// one of <see cref="DashSteps"/> offsets within a repeat (an offset past a repeat is the same pattern again), and a
+    /// frame takes the nearest: an animated offset allocates nothing. Lengths that animate make a pattern set per frame;
+    /// the sets kept are bounded.
+    /// </summary>
+    private DashPattern Dash(ReadOnlySpan<float> lengths, float offset)
+    {
+        var hash = new HashCode();
+        float total = 0;
+        foreach (float length in lengths)
+        {
+            hash.Add(length);
+            total += length;
+        }
+
+        int key = hash.ToHashCode();
+        if (!_dashes.TryGetValue(key, out DashPattern[]? set) || !set[0].Intervals.SequenceEqual(lengths))
+        {
+            if (_dashes.Count >= 64)
+                _dashes.Clear();
+            set = new DashPattern[DashSteps];
+            for (int i = 0; i < set.Length; i++)
+                set[i] = new DashPattern(lengths, total * i / DashSteps);
+            _dashes[key] = set;
+        }
+
+        float turns = float.IsFinite(offset) ? offset / total : 0;
+        int step = (int)MathF.Round((turns - MathF.Floor(turns)) * DashSteps) % DashSteps;
+        return set[step];
     }
 
     /// <summary>Whether a map turns, mirrors and scales evenly only, and by how much it scales.</summary>
@@ -552,9 +587,6 @@ internal sealed class DisplayListPainter
         Fallbacks |= LottieFallbacks.TrackMatte;
         return _content[push];
     }
-
-    /// <summary>A dashed stroke: waits for dashes on Fuju's strokes; it is drawn undashed.</summary>
-    private void DashFallback() => Fallbacks |= LottieFallbacks.Dash;
 
     /// <summary>A radial gradient's focal point: waits for one on Fuju's radial gradients; it is drawn from its centre.</summary>
     private void FocalFallback() => Fallbacks |= LottieFallbacks.FocalPoint;
