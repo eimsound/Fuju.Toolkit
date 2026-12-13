@@ -227,6 +227,11 @@ addToLibrary({
           return;
         }
         s.media = media;
+        // A camera opened is a camera allowed, also where the Permissions API cannot say (Firefox): remembered like a request's outcome.
+        if (FujuCamera.permission === 0) {
+          FujuCamera.permission = 1;
+          FujuCamera.call(FujuCamera.PERMISSION, 1);
+        }
         const element = document.createElement('video');
         element.muted = true;
         element.playsInline = true;
