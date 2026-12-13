@@ -12,6 +12,7 @@ public sealed class MapNodeTests
     private static UITest Mount(MapCamera camera, out MapNode map)
     {
         MapNode node = MapsUI.Map(TestWorld.Style(), TestWorld.Loader(TestWorld.Tile(("Rome", 1, 2048, 2048)))).AccessibleName("Test map").TestId("map");
+        node.Renderer.DecodesInBackground = false;
         node.Camera = camera;
         UITest ui = UITest.Mount(() => node, s_size);
         map = node;

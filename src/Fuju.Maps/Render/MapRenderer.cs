@@ -47,7 +47,18 @@ internal sealed class MapRenderer
     public IReadOnlyList<RenderTile> Tiles => _allTiles;
 
     /// <summary>Whether tile decoding runs on the thread pool (off in tests).</summary>
-    public bool DecodesInBackground { get; set; } = true;
+    public bool DecodesInBackground
+    {
+        get => _decodesInBackground;
+        set
+        {
+            _decodesInBackground = value;
+            foreach (TileStore store in _stores)
+                store.DecodesInBackground = value;
+        }
+    }
+
+    private bool _decodesInBackground = true;
 
     public ISymbolShaper? Shaper
     {
