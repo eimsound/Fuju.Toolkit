@@ -25,10 +25,11 @@ components it uses. The components, written and planned, are:
 - **`Fuju.PullToRefresh`**: pulling a scrolled list past its start to refresh it.
 - **`Fuju.Swipe`**: commands revealed by swiping an item sideways.
 - **`Fuju.Lottie`**: plays Lottie animations.
-- **`Fuju.Maps`**: an interactive map.
+- **`Fuju.Maps`**: an interactive vector map: Mapbox Vector Tiles and a MapLibre style, both supplied by the application,
+  with pan, zoom and rotation by pointer, touch and keyboard, labels with halos, markers and feature queries.
 - **`Fuju.Camera`**: a live camera preview.
 
-**Status:** `Fuju.Charts`, `Fuju.Editor`, `Fuju.Glass`, `Fuju.Markdown` and `Fuju.Rating` have been added; the others are added here as they are written.
+**Status:** `Fuju.Charts`, `Fuju.Editor`, `Fuju.Glass`, `Fuju.Maps`, `Fuju.Markdown` and `Fuju.Rating` have been added; the others are added here as they are written.
 
 ## Building and testing
 
