@@ -131,7 +131,8 @@ internal sealed unsafe class BrowserCameraBackend : ICameraBackend
             int width = (int)Number(entry[fields[3]]);
             int height = (int)Number(entry[fields[4]]);
             double rate = Number(entry[fields[5]]);
-            string name = label.Length > 0 ? label : $"Camera {list.Count + 1}"; // Browsers hide labels until permission is granted.
+            // Until the page has captured, browsers give an empty id and label: the entry is the default camera.
+            string name = label.Length > 0 ? label : $"Camera {list.Count + 1}";
             list.Add(new CameraDevice(id, name, position, 0, Formats(width, height, rate)));
         }
 

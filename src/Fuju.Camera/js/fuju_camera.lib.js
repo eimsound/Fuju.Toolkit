@@ -51,10 +51,15 @@ addToLibrary({
       return s.length;
     },
 
+    // The rejections of getUserMedia (W3C Media Capture and Streams, https://w3c.github.io/mediacapture-main/):
+    // NotAllowedError when permission is refused or the document may not use the camera, NotReadableError when a
+    // lock of the system, another program or page prevents access, NotFoundError when no device fits,
+    // OverconstrainedError when the asked deviceId fits none, AbortError for any other failure. MDN's getUserMedia
+    // page adds SecurityError, where the page's settings turn capture off.
     failure(error) {
       const name = error && error.name;
       if (name === 'NotAllowedError' || name === 'SecurityError') return FujuCamera.DENIED;
-      if (name === 'NotReadableError' || name === 'AbortError') return FujuCamera.IN_USE;
+      if (name === 'NotReadableError') return FujuCamera.IN_USE;
       if (name === 'NotFoundError' || name === 'OverconstrainedError') return FujuCamera.DISCONNECTED;
       return FujuCamera.OTHER;
     },
@@ -81,12 +86,17 @@ addToLibrary({
       const media = navigator.mediaDevices;
       if (!media || !media.enumerateDevices) return;
       try {
+        // Until the page has captured, the spec gives one entry of each kind with an empty deviceId and label, and
+        // getCapabilities() an empty dictionary: that entry stands for the default camera, opened without a deviceId.
         const all = await media.enumerateDevices();
-        FujuCamera.devices = all.filter((d) => d.kind === 'videoinput' && d.deviceId).map((d) => {
+        const seen = new Set();
+        FujuCamera.devices = all.filter((d) => d.kind === 'videoinput' && !seen.has(d.deviceId) && seen.add(d.deviceId)).map((d) => {
           let facing = 0;
           let width = 0;
           let height = 0;
           let rate = 0;
+          // InputDeviceInfo.getCapabilities(): MediaTrackCapabilities, width and height ULongRange, frameRate
+          // DoubleRange, facingMode a sequence of "user", "environment", "left", "right".
           if (typeof d.getCapabilities === 'function') {
             const c = d.getCapabilities();
             const mode = c.facingMode && c.facingMode[0];
@@ -208,9 +218,10 @@ addToLibrary({
     const device = UTF16ToString(deviceId, deviceIdLength * 2);
     const s = { id, closed: false, failed: false, media: null, video: null, handle: 0 };
     FujuCamera.streams.set(id, s);
-    const video = {
-      deviceId: { exact: device },
-    };
+    // MediaTrackConstraints: deviceId exact (ConstrainDOMString), the size and rate ideal (ConstrainULong,
+    // ConstrainDouble), so that the browser picks the nearest the camera has.
+    const video = {};
+    if (device.length > 0) video.deviceId = { exact: device };
     if (width > 0) video.width = { ideal: width };
     if (height > 0) video.height = { ideal: height };
     if (frameRate > 0) video.frameRate = { ideal: frameRate };
