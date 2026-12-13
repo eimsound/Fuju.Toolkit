@@ -75,19 +75,28 @@ bitmap.
 
 ## Packaging
 
-- **macOS**: the bundle's `Info.plist` needs `NSCameraUsageDescription` (with `FujuInfoPlist`), and the hardened
-  runtime the `com.apple.security.device.camera` entitlement (with `FujuCodesignEntitlements`). The system ends an
-  application that asks for the camera without the first, so without it Fuju.Camera never asks and reports the
-  permission `Denied` (as for a program run outside a bundle, with `dotnet run`).
+The package declares what each system must be told, as assembly attributes Fuju's build reads from every assembly the
+application references (`AppleUsageDescription`, `MacEntitlement`, `AppleFramework`, `FlatpakPermission`, and
+Android's `UsesPermission` and `UsesFeature`). The application gives only what is its own, the sentence the system shows
+when it asks:
 
-  ```xml
-  <key>NSCameraUsageDescription</key>
-  <string>The camera shows you in the preview.</string>
-  ```
+```xml
+<ItemGroup>
+  <FujuUsageDescription Include="NSCameraUsageDescription" Text="The camera shows you in the preview." />
+</ItemGroup>
+```
 
-- **iOS**: `NSCameraUsageDescription` in `Info.plist`.
-- **Android**: the package adds the `CAMERA` permission and an optional `android.hardware.camera.any` feature to the
-  manifest; the permission is asked through a translucent activity of its own.
-- **The web**: browsers give cameras only to secure pages (HTTPS or `localhost`).
+- **macOS**: the bundle (`dotnet publish -c Release -p:FujuPackage=true`) gets `NSCameraUsageDescription` in its
+  `Info.plist` and the `com.apple.security.device.camera` entitlement in its signature. A bundle that references this
+  package without the text stops with an error naming the key. A program run outside a bundle (`dotnet run`) has no
+  `Info.plist`, and the system ends an application that asks for the camera without the key, so Fuju.Camera never asks
+  there and reports the permission `Denied`.
+- **iOS**: the same text, the usage description and the camera entitlement in the build.
+- **Linux**: the Flatpak manifest Fuju writes gets `--device=all`.
+- **Android**: the `CAMERA` permission and an optional `android.hardware.camera.any` feature are merged into the
+  manifest; the core asks for the permission through the activity in front.
+- **The web**: browsers give cameras only to secure pages (HTTPS or `localhost`), and ask when the page first uses
+  the camera. The package's build step (an empty archive naming its JavaScript library) is in its
+  `buildTransitive` file.
 
 Licensed under the [Apache License 2.0](https://github.com/eimsound/Fuju.Toolkit/blob/main/LICENSE).

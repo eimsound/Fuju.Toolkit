@@ -1,11 +1,15 @@
+// These libraries bind directly under Native AOT without an item of this assembly's targets: Fuju.Apple's targets list
+// libSystem and libobjc (src/Fuju.Apple/build/Fuju.Apple.targets in Fuju), and the frameworks are this assembly's
+// [assembly: AppleFramework] (Declarations.cs). FUJU0202 reads only this assembly's own build/*.targets, so it is off here.
+#pragma warning disable FUJU0202
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Fuju.Camera.Apple;
 
 /// <summary>
-/// The system libraries the Apple backend binds to. <c>build/Fuju.Camera.targets</c> lists the same strings for direct
-/// binding under Native AOT on macOS and iOS; keep the two in sync.
+/// The system libraries the Apple backend binds to. Declarations.cs names the frameworks among them for direct binding
+/// under Native AOT on macOS and iOS (<c>AppleFramework</c>); keep the two in sync.
 /// </summary>
 internal static class AppleLibraries
 {
