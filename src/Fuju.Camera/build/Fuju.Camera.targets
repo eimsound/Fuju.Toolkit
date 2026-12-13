@@ -1,4 +1,11 @@
 <Project>
+
+  <PropertyGroup>
+    <_FujuCameraBrowser Condition="'$(RuntimeIdentifier)' == 'browser-wasm' or '$(UsingMicrosoftNETSdkWebAssembly)' == 'true' or '$(FujuPlatform)' == 'browser'">true</_FujuCameraBrowser>
+    <_FujuCameraRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..'))</_FujuCameraRoot>
+    <_FujuCameraNativeDirectory>$([MSBuild]::NormalizeDirectory($([System.IO.Path]::GetFullPath($([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', '$(Configuration)', 'fuju-camera'))))))</_FujuCameraNativeDirectory>
+  </PropertyGroup>
+
   <!-- Native AOT binds these system libraries directly; src/Fuju.Camera/Apple/AppleNative.cs names the same paths. -->
   <ItemGroup Condition="'$(RuntimeIdentifier)' != '' And ($(RuntimeIdentifier.StartsWith('osx')) Or $(RuntimeIdentifier.StartsWith('ios')) Or $(RuntimeIdentifier.StartsWith('maccatalyst')))">
     <DirectPInvoke Include="/usr/lib/libSystem.B.dylib" />
@@ -8,4 +15,32 @@
     <LinkerArg Include="-framework CoreMedia" />
     <LinkerArg Include="-framework CoreVideo" />
   </ItemGroup>
+
+  <!--
+    The web: the imports of src/Fuju.Camera/Browser/BrowserCameraBackend.cs are implemented by js/fuju_camera.lib.js,
+    linked into dotnet.native.js, through an empty archive that names the module.
+  -->
+  <ItemGroup Condition="'$(_FujuCameraBrowser)' == 'true'">
+    <DirectPInvoke Include="fuju_camera" />
+    <NativeFileReference Include="$(_FujuCameraNativeDirectory)fuju_camera.a" />
+    <Content Include="$(_FujuCameraRoot)js/fuju_camera.lib.js" Kind="js-library" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" Visible="false" />
+  </ItemGroup>
+
+  <Target Name="_FujuCameraNativeArchive"
+          Condition="'$(_FujuCameraBrowser)' == 'true'"
+          DependsOnTargets="_SetupEmscripten"
+          BeforeTargets="_PrepareForBrowserWasmBuildNative"
+          Inputs="$(MSBuildThisFileFullPath)"
+          Outputs="$(_FujuCameraNativeDirectory)fuju_camera.a">
+    <MakeDir Directories="$(_FujuCameraNativeDirectory)" />
+    <ItemGroup>
+      <_FujuCameraEmscriptenEnvironment Include="@(EmscriptenEnvVars)" />
+      <_FujuCameraEmscriptenEnvironment Include="EM_CACHE=$(WasmCachePath)" />
+      <_FujuCameraEmscriptenEnvironment Include="EM_FROZEN_CACHE=1" />
+    </ItemGroup>
+    <Delete Files="$(_FujuCameraNativeDirectory)fuju_camera.a" />
+    <Exec Command="emar rcs &quot;$(_FujuCameraNativeDirectory)fuju_camera.a&quot;"
+          EnvironmentVariables="@(_FujuCameraEmscriptenEnvironment)" />
+  </Target>
+
 </Project>
