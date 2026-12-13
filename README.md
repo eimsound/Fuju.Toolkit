@@ -23,9 +23,11 @@ components it uses. The components, written and planned, are:
 - **`Fuju.Swipe`**: commands revealed by swiping an item sideways.
 - **`Fuju.Lottie`**: plays Lottie animations.
 - **`Fuju.Maps`**: an interactive map.
-- **`Fuju.Camera`**: a live camera preview.
+- **`Fuju.Camera`**: a live camera preview: the system's cameras, their formats and hot-plug, the camera permission,
+  and a preview that opens the camera while its window is shown, drawn from the capture's own GPU surfaces where the
+  system allows (AVFoundation, Media Foundation, PipeWire or V4L2, Camera2, `getUserMedia`).
 
-**Status:** `Fuju.Editor`, `Fuju.Glass`, `Fuju.Markdown` and `Fuju.Rating` have been added; the others are added here as they are written.
+**Status:** `Fuju.Camera`, `Fuju.Editor`, `Fuju.Glass`, `Fuju.Markdown` and `Fuju.Rating` have been added; the others are added here as they are written.
 
 ## Building and testing
 
