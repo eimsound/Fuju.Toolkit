@@ -176,30 +176,3 @@ internal sealed class CameraRegistry : Observable
         return true;
     }
 }
-
-/// <summary>
-/// Whether the application is in the background, where the system says so to the camera's own code (an Android
-/// activity stopped, an iOS scene in the background, a hidden browser tab); tracked. Previews close their cameras
-/// while it is set.
-/// </summary>
-internal sealed class CameraLifecycle : Observable
-{
-    private static int s_reported;
-    private static Action? s_apply;
-    private bool _suspended;
-
-    public static CameraLifecycle Instance { get; } = new();
-
-    /// <summary>Reports from any thread that the application went to the background or came back.</summary>
-    public static void Report(bool suspended)
-    {
-        Volatile.Write(ref s_reported, suspended ? 1 : 0);
-        CameraRegistry.Instance.Post(s_apply ??= () => Instance.IsSuspended = Volatile.Read(ref s_reported) != 0);
-    }
-
-    public bool IsSuspended
-    {
-        get => Get(ref _suspended);
-        set => Set(ref _suspended, value);
-    }
-}

@@ -18,8 +18,7 @@ internal static unsafe class BrowserCamera
         public const int Permission = 2;
         public const int Frame = 3;
         public const int Failed = 4;
-        public const int Lifecycle = 5;
-        public const int Count = 6;
+        public const int Count = 5;
     }
 
     [DllImport(Library)]
@@ -86,7 +85,6 @@ internal sealed unsafe class BrowserCameraBackend : ICameraBackend
         callbacks[BrowserCamera.Callbacks.Permission] = (delegate* unmanaged<int, void>)&OnPermission;
         callbacks[BrowserCamera.Callbacks.Frame] = (delegate* unmanaged<int, int, int, int, void>)&OnFrame;
         callbacks[BrowserCamera.Callbacks.Failed] = (delegate* unmanaged<int, int, void>)&OnFailed;
-        callbacks[BrowserCamera.Callbacks.Lifecycle] = (delegate* unmanaged<int, void>)&OnLifecycle;
         BrowserCamera.fuju_camera_init(callbacks, BrowserCamera.Callbacks.Count, s_scratch, s_scratchChars);
         return s_instance;
     }
@@ -240,9 +238,6 @@ internal sealed unsafe class BrowserCameraBackend : ICameraBackend
         if (s_instance is { } backend && backend._streams.TryGetValue(id, out BrowserCaptureStream? stream))
             stream.Fail((CameraFailure)code);
     }
-
-    [UnmanagedCallersOnly]
-    private static void OnLifecycle(int hidden) => CameraLifecycle.Report(hidden != 0);
 }
 
 /// <summary>

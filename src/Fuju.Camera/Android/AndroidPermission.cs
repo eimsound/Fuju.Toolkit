@@ -96,14 +96,12 @@ internal sealed class CameraPermissionActivity : Activity
 }
 
 /// <summary>
-/// Follows the application's activities: the one in front, from which the permission activity starts, and whether any
-/// is started, which <see cref="CameraLifecycle"/> reports (no started activity: the application is in the background).
-/// A started activity also reads the cameras and the permission again, as the user may have changed them in Settings.
+/// Follows the application's activities: the one in front, from which the permission activity starts. A started
+/// activity also reads the cameras and the permission again, as the user may have changed them in Settings.
 /// </summary>
 internal sealed class AndroidActivities : global::Java.Lang.Object, Application.IActivityLifecycleCallbacks
 {
     private static int s_registered;
-    private static int s_started;
 
     /// <summary>The activity resumed last, until it is destroyed.</summary>
     public static Activity? Current { get; private set; }
@@ -144,21 +142,11 @@ internal sealed class AndroidActivities : global::Java.Lang.Object, Application.
 
     public void OnActivityStarted(Activity activity)
     {
-        if (activity is CameraPermissionActivity)
-            return;
-        if (++s_started == 1)
-            CameraLifecycle.Report(false);
-        Changed?.Invoke();
+        if (activity is not CameraPermissionActivity)
+            Changed?.Invoke();
     }
 
     public void OnActivityStopped(Activity activity)
     {
-        if (activity is CameraPermissionActivity)
-            return;
-
-        // An activity started before this registered is stopped without having been counted.
-        s_started = Math.Max(0, s_started - 1);
-        if (s_started == 0)
-            CameraLifecycle.Report(true);
     }
 }

@@ -124,8 +124,6 @@ internal sealed unsafe class AppleCameraBackend : ICameraBackend
         }
 
         Blocks.Release(block);
-        if (OperatingSystem.IsIOS())
-            AppleLifecycle.Watch(center);
     }
 
     public CameraDevice[] ListDevices()
@@ -167,7 +165,7 @@ internal sealed unsafe class AppleCameraBackend : ICameraBackend
             };
         }
 
-        // iOS sensors deliver landscape frames: turned a quarter clockwise from a portrait phone. Mac cameras are upright.
+        // iOS sensors deliver landscape frames, to be turned a quarter clockwise for a portrait phone. Mac cameras are upright.
         int rotation = OperatingSystem.IsIOS() && position != CameraPosition.External ? 90 : 0;
         return new CameraDevice(id, name, position, rotation, Formats(device));
     }
@@ -200,26 +198,4 @@ internal sealed unsafe class AppleCameraBackend : ICameraBackend
 
     public IDisposable Open(CameraDevice device, CameraFormat format, double frameRate, FrameMailbox mailbox, ICameraStreamListener listener) =>
         new AppleCaptureStream(this, device, format, frameRate, mailbox, listener);
-}
-
-/// <summary>
-/// Tells the previews when an iOS application goes to the background, where the system interrupts capture, and when
-/// it comes back.
-/// </summary>
-internal static class AppleLifecycle
-{
-    private static readonly nint AddObserver = ObjC.Sel("addObserverForName:object:queue:usingBlock:"u8);
-
-    public static void Watch(nint center)
-    {
-        Observe(center, "UIApplicationDidEnterBackgroundNotification", suspended: true);
-        Observe(center, "UIApplicationWillEnterForegroundNotification", suspended: false);
-    }
-
-    private static void Observe(nint center, string name, bool suspended)
-    {
-        nint block = Blocks.WithObject(_ => CameraLifecycle.Report(suspended));
-        ObjC.objc_retain(Msg.Id(center, AddObserver, ObjC.String(name), 0, 0, block));
-        Blocks.Release(block);
-    }
 }

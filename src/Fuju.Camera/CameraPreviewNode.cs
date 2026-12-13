@@ -147,7 +147,8 @@ public sealed class CameraPreviewNode : Node
         AppWindow window = _window!;
         CameraRegistry registry = CameraRegistry.Instance;
         registry.UseWindow(window);
-        bool shown = window.IsVisible && window.State != WindowState.Minimized && !CameraLifecycle.Instance.IsSuspended;
+        // Seen by the user and not suspended by the system: otherwise the camera goes back, as AppWindow.IsOnScreen asks.
+        bool shown = window.IsOnScreen && AppLifecycle.State != AppState.Suspended;
         if (registry.Backend is not { } backend)
         {
             Stop(CameraStatus.Unsupported);

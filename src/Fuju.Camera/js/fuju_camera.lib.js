@@ -18,7 +18,6 @@ addToLibrary({
     PERMISSION: 2,
     FRAME: 3,
     FAILED: 4,
-    LIFECYCLE: 5,
 
     // Failure codes matching CameraFailure in C#.
     IN_USE: 0,
@@ -169,10 +168,6 @@ addToLibrary({
     FujuCamera.scratchChars = scratchChars;
     const media = navigator.mediaDevices;
     if (media && media.addEventListener) media.addEventListener('devicechange', () => FujuCamera.enumerate());
-    document.addEventListener('visibilitychange', () => {
-      const hidden = document.visibilityState === 'hidden' ? 1 : 0;
-      FujuCamera.later(() => FujuCamera.call(FujuCamera.LIFECYCLE, hidden));
-    });
     FujuCamera.watchPermission();
     FujuCamera.enumerate();
   },
