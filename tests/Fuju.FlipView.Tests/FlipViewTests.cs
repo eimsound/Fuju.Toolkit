@@ -213,6 +213,37 @@ public sealed class FlipViewTests
     }
 
     [TestMethod]
+    public void ATrackpadSwipeLetGoAtSpeedFlicksToTheNextItemAndOneLetGoAtRestSettlesBack()
+    {
+        Signal<int> index = new(0);
+        using UITest ui = MountFlipView(index);
+
+        // 45 pixels is short of half an item, but over a few frames it is faster than the flick speed (ScrollEventArgs.Velocity).
+        Swipe(ui, 0);
+        ui.RunAnimations();
+        Assert.AreEqual(1, index.Value, "Let go at speed.");
+
+        index.Value = 0;
+        ui.RunAnimations();
+        Swipe(ui, 300); // The fingers rested before lifting.
+        ui.RunAnimations();
+        Assert.AreEqual(0, index.Value, "Let go at rest.");
+    }
+
+    private static void Swipe(UITest ui, int restMilliseconds)
+    {
+        ui.Window.Scroll(new ScrollEvent(Centre, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Began });
+        for (int i = 0; i < 3; i++)
+        {
+            ui.Window.Wait(TimeSpan.FromMilliseconds(10));
+            ui.Window.Scroll(new ScrollEvent(Centre, 15, 0) { IsPrecise = true, Phase = ScrollPhase.Changed });
+        }
+
+        ui.Window.Wait(TimeSpan.FromMilliseconds(restMilliseconds));
+        ui.Window.Scroll(new ScrollEvent(Centre, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Ended });
+    }
+
+    [TestMethod]
     public void ATrackpadSwipePansAndSettlesWhileTheWheelFlipsANotchAtATime()
     {
         Signal<int> index = new(0);

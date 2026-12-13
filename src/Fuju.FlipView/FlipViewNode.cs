@@ -677,6 +677,8 @@ public sealed class FlipViewNode : Layout, IAnimator
                 default:
                     if (_gesture == Gesture.Scroll)
                     {
+                        // The speed the fingers lifted at (ScrollEventArgs.Velocity, in delta units), towards the next item as `along` is.
+                        _velocity = horizontal ? (IsRightToLeft ? -e.Velocity.X : e.Velocity.X) : e.Velocity.Y;
                         EndGesture();
                         e.Handled = true;
                     }
