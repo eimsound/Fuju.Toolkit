@@ -210,7 +210,7 @@ public sealed class RatingNode : Layout
         {
             float x = i * (StarSize + ItemSpacing);
             if (rtl)
-                x = StarsWidth - x - StarSize;
+                x = Bounds.Width - x - StarSize; // The stars start at the right edge; the caption follows them leftwards.
             Point origin = new(x, top);
             context.FillPath(outlinePath, origin, 1, outline, snap: true);
 
@@ -236,8 +236,8 @@ public sealed class RatingNode : Layout
 
     // ---- Pointer ----
 
-    /// <summary>The pointer's distance from the stars' start edge.</summary>
-    private float FromStart(float x) => IsRightToLeft ? StarsWidth - x : x;
+    /// <summary>The pointer's distance from the stars' start edge, which is the node's.</summary>
+    private float FromStart(float x) => IsRightToLeft ? Bounds.Width - x : x;
 
     private void OnPointerMoved(PointerEventArgs e)
     {

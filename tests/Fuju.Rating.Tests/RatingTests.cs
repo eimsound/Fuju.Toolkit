@@ -32,7 +32,8 @@ public sealed class RatingTests
         float starsWidth = (5 * 16) + (4 * 8);
         float x = left + (index * Pitch) + 8;
         if (rating.IsRightToLeft)
-            x = left + starsWidth - (index * Pitch) - 8;
+            x = left + rating.Bounds.Width - (index * Pitch) - 8; // The stars start at the right edge, the caption after them.
+        _ = starsWidth;
         return new Point(x, centre.Y);
     }
 
@@ -123,7 +124,10 @@ public sealed class RatingTests
     public void RightToLeftMirrorsTheStarsAndTheHorizontalArrows()
     {
         Signal<double?> stars = new(null);
-        using UITest ui = MountRating(stars, direction: LayoutDirection.RightToLeft);
+        using UITest ui = MountRating(stars, r => r.Caption("A caption after the stars"), LayoutDirection.RightToLeft);
+        Node rating = ui.FindByTestId("rating");
+        Node caption = ui.FindByText("A caption after the stars");
+        Assert.IsTrue(caption.BoundsInWindow.Right <= rating.BoundsInWindow.Right - 112, "The caption is on the stars' left.");
 
         ClickStar(ui, 1); // The second star from the right.
         Assert.AreEqual(2.0, stars.Value);
