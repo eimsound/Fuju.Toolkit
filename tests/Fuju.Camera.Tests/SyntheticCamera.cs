@@ -1,0 +1,226 @@
+using System.Runtime.InteropServices;
+using Fuju.Graphics;
+
+namespace Fuju.Camera.Tests;
+
+/// <summary>
+/// A camera system made up by the test: cameras it plugs and unplugs, a permission it answers, and streams whose frames
+/// it pushes by hand, a generated pattern of four colour bars (red, green, blue, white) from left to right. Nothing runs
+/// on a thread of its own and nothing depends on time.
+/// </summary>
+internal sealed class SyntheticCamera : ICameraBackend
+{
+    public static readonly Color[] Bars = [Color.Hex(0xFF0000), Color.Hex(0x00FF00), Color.Hex(0x0000FF), Color.Hex(0xFFFFFF)];
+
+    private readonly List<CameraDevice> _devices = [];
+    private Action? _changed;
+    private TaskCompletionSource<CameraPermission>? _request;
+
+    public CameraPermission CurrentPermission { get; set; } = CameraPermission.Granted;
+
+    public int PermissionRequests { get; private set; }
+
+    public List<SyntheticStream> Streams { get; } = [];
+
+    public SyntheticStream? Open => Streams.Count > 0 && !Streams[^1].IsDisposed ? Streams[^1] : null;
+
+    public static CameraDevice Device(string id, CameraPosition position = CameraPosition.Front, int rotation = 0, params CameraFormat[] formats) =>
+        new(id, "Camera " + id, position, rotation, formats.Length > 0 ? formats : [Nv12(64, 48, 30)]);
+
+    public static CameraFormat Nv12(int width, int height, double rate) => new(width, height, 1, rate, CameraPixelFormat.Nv12);
+
+    public static CameraFormat Format(int width, int height, double rate, CameraPixelFormat pixels) => new(width, height, 1, rate, pixels);
+
+    public void Plug(CameraDevice device)
+    {
+        _devices.Add(device);
+        _changed?.Invoke();
+    }
+
+    public void Unplug(CameraDevice device)
+    {
+        _devices.Remove(device);
+        _changed?.Invoke();
+    }
+
+    /// <summary>The user answers the permission prompt.</summary>
+    public void Answer(CameraPermission answer)
+    {
+        CurrentPermission = answer;
+        TaskCompletionSource<CameraPermission>? request = _request;
+        _request = null;
+        request?.SetResult(answer);
+    }
+
+    CameraPermission ICameraBackend.Permission => CurrentPermission;
+
+    Task<CameraPermission> ICameraBackend.RequestPermissionAsync()
+    {
+        PermissionRequests++;
+        if (CurrentPermission != CameraPermission.NotDetermined)
+            return Task.FromResult(CurrentPermission);
+        _request = new TaskCompletionSource<CameraPermission>();
+        return _request.Task;
+    }
+
+    void ICameraBackend.Watch(Action changed) => _changed = changed;
+
+    CameraDevice[] ICameraBackend.ListDevices() => [.. _devices];
+
+    int ICameraBackend.PixelFormatCost(CameraPixelFormat format) => format switch
+    {
+        CameraPixelFormat.Nv12 => 0,
+        CameraPixelFormat.Bgra => 1,
+        CameraPixelFormat.Yuy2 => 2,
+        _ => -1,
+    };
+
+    IDisposable ICameraBackend.Open(CameraDevice device, CameraFormat format, double frameRate, FrameMailbox mailbox, ICameraStreamListener listener)
+    {
+        var stream = new SyntheticStream(device, format, frameRate, mailbox, listener);
+        Streams.Add(stream);
+        return stream;
+    }
+}
+
+/// <summary>A synthetic camera's open stream: its frames are pushed by the test.</summary>
+internal sealed class SyntheticStream : IDisposable, ICameraFrameOwner
+{
+    private const int Pool = 3;
+
+    private readonly FrameMailbox _mailbox;
+    private readonly ICameraStreamListener _listener;
+    private readonly CameraFrame[] _frames = new CameraFrame[Pool];
+    private readonly bool[] _inUse = new bool[Pool];
+    private readonly byte[][] _planes = new byte[Pool][]; // Pinned: frames carry their addresses.
+    private readonly int _width;
+    private readonly int _height;
+
+    public SyntheticStream(CameraDevice device, CameraFormat format, double frameRate, FrameMailbox mailbox, ICameraStreamListener listener)
+    {
+        Device = device;
+        Format = format;
+        FrameRate = frameRate;
+        _mailbox = mailbox;
+        _listener = listener;
+        _width = format.Width;
+        _height = format.Height;
+        int lumaBytes = _width * _height, chromaBytes = ((_width + 1) / 2) * 2 * ((_height + 1) / 2);
+        for (int i = 0; i < Pool; i++)
+        {
+            _frames[i] = new CameraFrame(this);
+            _planes[i] = GC.AllocateArray<byte>(lumaBytes + chromaBytes, pinned: true);
+            Fill(_planes[i].AsSpan(0, lumaBytes), _planes[i].AsSpan(lumaBytes));
+        }
+    }
+
+    public CameraDevice Device { get; }
+
+    public CameraFormat Format { get; }
+
+    public double FrameRate { get; }
+
+    public bool IsDisposed { get; private set; }
+
+    /// <summary>Frames published and not yet given back.</summary>
+    public int Outstanding { get; private set; }
+
+    public int Released { get; private set; }
+
+    /// <summary>The sync fence a released frame came back with, if any.</summary>
+    public int LastFence { get; private set; } = -1;
+
+    /// <summary>Publishes the pattern as NV12 planes, rotated and mirrored as given.</summary>
+    public void PushNv12(int rotation = 0, bool mirrored = false)
+    {
+        CameraFrame frame = Next();
+        int i = Array.IndexOf(_frames, frame);
+        frame.Width = _width;
+        frame.Height = _height;
+        frame.Memory = CameraFrameMemory.Nv12;
+        frame.Plane0 = Marshal.UnsafeAddrOfPinnedArrayElement(_planes[i], 0);
+        frame.Stride0 = _width;
+        frame.Plane1 = Marshal.UnsafeAddrOfPinnedArrayElement(_planes[i], _width * _height);
+        frame.Stride1 = ((_width + 1) / 2) * 2;
+        frame.Colorimetry = new VideoColorimetry(VideoColorMatrix.Bt709, VideoColorRange.Full);
+        frame.Rotation = rotation;
+        frame.Mirrored = mirrored;
+        _mailbox.Publish(frame);
+    }
+
+    /// <summary>Publishes a GPU surface the test renderer imports (<see cref="ExternalTextureKind.SoftwarePixels"/>), with no CPU memory.</summary>
+    public void PushSurface(nint handle)
+    {
+        CameraFrame frame = Next();
+        frame.Width = _width;
+        frame.Height = _height;
+        frame.SurfaceKind = ExternalTextureKind.SoftwarePixels;
+        frame.Surface = handle;
+        _mailbox.Publish(frame);
+    }
+
+    /// <summary>The camera reports that it stopped.</summary>
+    public void Fail(CameraFailure failure) => _listener.OnFailed(failure);
+
+    public void Dispose()
+    {
+        IsDisposed = true;
+        _mailbox.Close();
+    }
+
+    void ICameraFrameOwner.Release(CameraFrame frame)
+    {
+        int i = Array.IndexOf(_frames, frame);
+        _inUse[i] = false;
+        Outstanding--;
+        Released++;
+        LastFence = frame.ReleaseFence;
+    }
+
+    bool ICameraFrameOwner.TryReadRgba(CameraFrame frame, Span<byte> rgba) => false;
+
+    private CameraFrame Next()
+    {
+        for (int i = 0; i < Pool; i++)
+        {
+            if (_inUse[i])
+                continue;
+            _inUse[i] = true;
+            Outstanding++;
+            _frames[i].Reset();
+            return _frames[i];
+        }
+
+        throw new InvalidOperationException("Every frame of the pool is held.");
+    }
+
+    /// <summary>Four vertical bars in NV12, BT.709 full range.</summary>
+    private void Fill(Span<byte> luma, Span<byte> chroma)
+    {
+        int bar = _width / SyntheticCamera.Bars.Length;
+        for (int y = 0; y < _height; y++)
+        {
+            for (int x = 0; x < _width; x++)
+            {
+                (byte l, byte cb, byte cr) = ToYCbCr(SyntheticCamera.Bars[Math.Min(x / bar, SyntheticCamera.Bars.Length - 1)]);
+                luma[(y * _width) + x] = l;
+                if ((y & 1) == 0 && (x & 1) == 0)
+                {
+                    int c = ((y / 2) * (((_width + 1) / 2) * 2)) + x;
+                    chroma[c] = cb;
+                    chroma[c + 1] = cr;
+                }
+            }
+        }
+    }
+
+    private static (byte, byte, byte) ToYCbCr(Color color)
+    {
+        float y = (0.2126f * color.R) + (0.7152f * color.G) + (0.0722f * color.B);
+        float cb = ((color.B - y) / 1.8556f) + 0.5f;
+        float cr = ((color.R - y) / 1.5748f) + 0.5f;
+        return (ToByte(y), ToByte(cb), ToByte(cr));
+    }
+
+    private static byte ToByte(float v) => (byte)Math.Clamp((int)MathF.Round(v * 255f), 0, 255);
+}
