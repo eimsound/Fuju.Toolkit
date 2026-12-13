@@ -4,12 +4,11 @@ Lottie (Bodymovin) animations for [Fuju](https://github.com/eimsound/Fuju): read
 clock, with loops, segments, markers, speed, scrubbing and reduced motion. Part of
 [Fuju.Toolkit](https://github.com/eimsound/Fuju.Toolkit).
 
-**Status: it does not draw yet.** The player reads the animation, plays its timing, measures, describes itself to
-screen readers and works out every frame (each layer, mask, matte and shape with its modifiers) into a display list,
-but nothing is drawn: drawing a Lottie frame needs what Fuju's renderer does not offer yet (blend modes, track mattes
-and masks combined by their modes, dashed strokes, radial gradients with a focal point, and, in the published
-0.1.0-preview.16, transforms that turn, skew or scale unevenly and gradients on paths), and the package waits for them
-rather than drawing part of a frame.
+**Status:** it draws with Fuju's renderer, which is ahead of the published 0.1.0-preview.16: the package needs the next
+Fuju release. Paths are filled and stroked with colours and linear and radial gradients under any transform, layers
+and groups composited at their opacity, precompositions clipped, and text whose glyphs the file does not carry drawn
+with a system font. A few things wait for Fuju's renderer and are drawn the nearest way meanwhile (see
+[What the renderer does not draw yet](#what-the-renderer-does-not-draw-yet)).
 
 ```sh
 dotnet add package Fuju.Lottie --prerelease
@@ -90,7 +89,8 @@ the older files that carry end values in their keyframes:
 - **Keyframes**: Bézier easing per dimension, hold keyframes, spatial tangents (motion along a curve at the eased
   speed), split positions, shapes of different vertex counts.
 - **Text**: documents changing over time; glyphs given as shapes in the file are filled and stroked; other text is
-  left to the renderer with its font, size, colours, tracking, line height and justification.
+  shaped with a system font (the file's family and style) and drawn with its size, colours, tracking, line height and
+  justification.
 - **Slots** (`sid`) and embedded images.
 
 Each behaviour follows a reference, named in the code where it is implemented: lottie-web 5.12.2 first, then
@@ -116,6 +116,21 @@ lottie-spec, and Skottie where lottie-web has none or the two disagree. Where th
 - **Offset path** joins as Skottie's, which strokes the path: the miter limit is SVG's ratio and round joins are
   circular arcs (lottie-web compares the limit with a distance and draws wider round joins).
 - **Playback** forwards is lottie-web's; backwards mirrors it from the last frame, and `Loop(n)` plays n times.
+
+## What the renderer does not draw yet
+
+Each waits for a capability of Fuju's renderer, and is drawn meanwhile as follows; the frame is otherwise complete.
+
+- **Blend modes** (multiply, screen and the rest, and add): the layer is composited normally.
+- **Track mattes**: the matted layer is drawn without its matte, and the matte layer is not drawn.
+- **Masks** other than an add or intersect mask followed by intersect masks, none inverted, translucent or feathered
+  (those are drawn exactly, as clips): subtract, difference, a second add, an inverted, translucent or feathered mask
+  is left out.
+- **Dashed strokes** are drawn undashed.
+- **A radial gradient's focal point** (the highlight): the gradient is drawn from its centre.
+- **Image layers** are not drawn.
+- **The stroke of text in a system font** is not drawn; its fill is. (Text whose glyphs the file carries is filled
+  and stroked as shapes.)
 
 ## What it does not play
 
