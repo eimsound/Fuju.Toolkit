@@ -15,7 +15,7 @@ public sealed partial class RichTextNode
     protected override void DescribeSemantics(SemanticsBuilder semantics)
     {
         base.DescribeSemantics(semantics);
-        semantics.TextSelection(_anchor, _caret.Index).ReadOnly(_readOnly);
+        semantics.RoleDescription(RichTextStrings.Current.RoleDescription).TextSelection(_anchor, _caret.Index).ReadOnly(_readOnly);
         if (!_readOnly)
             semantics.Actions(SemanticActions.SetTextSelection | SemanticActions.ReplaceSelectedText);
         else

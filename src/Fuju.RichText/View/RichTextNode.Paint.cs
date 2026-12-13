@@ -53,7 +53,7 @@ public sealed partial class RichTextNode
     {
         Color text = theme.Get(RichTextTokens.Foreground);
         Color link = theme.Get(RichTextTokens.Link);
-        bool highContrast = theme.IsHighContrast;
+        bool highContrast = theme.Variant == ThemeVariant.HighContrast;
         for (int p = first; p <= last; p++)
         {
             int at = _layout.ParagraphStart(p);
@@ -95,7 +95,7 @@ public sealed partial class RichTextNode
     {
         Color text = theme.Get(RichTextTokens.Foreground);
         Color link = theme.Get(RichTextTokens.Link);
-        bool highContrast = theme.IsHighContrast;
+        bool highContrast = theme.Variant == ThemeVariant.HighContrast;
         int styles = _source.StyleCount;
         for (int p = first; p <= last; p++)
         {

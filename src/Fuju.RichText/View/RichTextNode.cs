@@ -1,3 +1,4 @@
+using Fuju.Input;
 using Fuju.Editing;
 using Fuju.Typography;
 
@@ -11,7 +12,7 @@ namespace Fuju.RichText;
 /// <remarks>
 /// <para>
 /// Build one with <see cref="RichTextUI.RichEditBox"/>, which styles it as Fluent's text box, or
-/// <see cref="RichTextUI.RichTextEditor"/> for the box with its toolbar. The text is a <see cref="RichTextDocument"/>,
+/// <see cref="RichTextUI.RichTextEditor(RichTextDocument)"/> for the box with its toolbar. The text is a <see cref="RichTextDocument"/>,
 /// which may be shared by several editors and changed by code; each change is laid out again where it happened.
 /// </para>
 /// <para>

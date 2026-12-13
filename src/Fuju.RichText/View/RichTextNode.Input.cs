@@ -1,4 +1,5 @@
 using Fuju.Editing;
+using Fuju.Input;
 using Fuju.Platform;
 using Fuju.Typography;
 
@@ -62,7 +63,7 @@ public sealed partial class RichTextNode
         bool shift = (modifiers & KeyModifiers.Shift) != 0;
         if ((modifiers & ~(primary | KeyModifiers.Shift)) != 0)
             return false;
-        char c = e.Key.Character is { } ch ? char.ToLowerInvariant(ch) : '\0';
+        char c = e.Key.IsCharacter && e.Key.CodePoint < 0x80 ? char.ToLowerInvariant((char)e.Key.CodePoint) : (char)0;
         if (!shift)
         {
             switch (c)
