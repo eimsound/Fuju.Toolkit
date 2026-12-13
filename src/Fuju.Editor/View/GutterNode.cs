@@ -1,0 +1,145 @@
+using Fuju.Input;
+using Fuju.Platform;
+using Fuju.Typography;
+
+namespace Fuju.Editor;
+
+/// <summary>
+/// The line numbers beside the text, at the editor's start edge: painted for the rows in sight from glyphs of the ten
+/// digits shaped once, so scrolling repaints them without allocating. A press selects the line, a drag the lines it
+/// crosses.
+/// </summary>
+internal sealed class GutterNode : Node
+{
+    private readonly CodeEditorNode _editor;
+    private readonly ShapedGlyph[] _digits = new ShapedGlyph[10];
+    private float _digitAdvance = 8;
+    private bool _hasDigits;
+    private int _anchorLine = -1;
+
+    public GutterNode(CodeEditorNode editor)
+    {
+        _editor = editor;
+        this.OnPointerPressed(OnPressed).Draggable(OnDrag);
+    }
+
+    public void ShapeDigits(ITextSystem system, FontId font, float size)
+    {
+        var buffer = new GlyphBuffer(16);
+        system.ShapeRun("0123456789", new ShapingRun(0, 10, font, size, 0, null), buffer);
+        ReadOnlySpan<ShapedGlyph> glyphs = buffer.Glyphs;
+        _hasDigits = glyphs.Length == 10;
+        if (_hasDigits)
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                _digits[i] = glyphs[i];
+                _digits[i].X = 0;
+                _digits[i].Cluster = 0;
+            }
+        }
+
+        _digitAdvance = buffer.RunCount > 0 ? buffer.RunWidths[0] / 10 : size * 0.6f;
+        InvalidatePaint();
+    }
+
+    public void InvalidateLayoutFromEditor() => _editor.UpdateGutterWidth();
+
+    /// <summary>Wide enough for the largest line number (at least two digits), with padding at each side.</summary>
+    public float PreferredWidth(float padding) => (Digits(_editor.Model.Document.Rope.LineCount) * _digitAdvance) + (2 * padding);
+
+    internal static int Digits(int number) => Math.Max(2, number < 10 ? 1 : (int)Math.Floor(Math.Log10(number)) + 1);
+
+    /// <inheritdoc/>
+    protected override Size MeasureContent(LayoutPass pass, in Constraints constraints, in Edges padding) => constraints.Constrain(default);
+
+    /// <inheritdoc/>
+    protected override void PaintContent(PaintContext context)
+    {
+        if (!_hasDigits)
+            return;
+        Theme theme = context.Theme;
+        Color normal = theme.Get(EditorTokens.LineNumber), current = theme.Get(EditorTokens.CurrentLineNumber);
+        CodeDocument document = _editor.Model.Document;
+        float scrollY = _editor.ScrollView.ScrollOffset.Y;
+        float right = Bounds.Width - 12;
+        IReadOnlyList<EditorSelection> selections = _editor.Model.Selections;
+        _editor.Surface.VisibleRows(out int first, out int last);
+        Span<ShapedGlyph> glyphs = stackalloc ShapedGlyph[10];
+        if (context.PushClip(new Rect(0, 0, Bounds.Width, Bounds.Height), default))
+        {
+            for (int row = first; row <= last; row++)
+            {
+                int line = _editor.Rows.LineAt(row, out int rowInLine);
+                if (rowInLine != 0)
+                    continue;
+                float top = _editor.RowTop(row) - scrollY;
+                int number = line + 1;
+                int count = 0;
+                for (int n = number; n > 0 || count == 0; n /= 10)
+                    count++;
+                for (int i = count - 1, n = number; i >= 0; i--, n /= 10)
+                {
+                    glyphs[i] = _digits[n % 10];
+                    glyphs[i].X = i * _digitAdvance;
+                }
+
+                bool isCurrent = false;
+                for (int i = 0; i < selections.Count; i++)
+                {
+                    int caretLine = document.Rope.LineOf(selections[i].Caret);
+                    if (caretLine == line)
+                    {
+                        isCurrent = true;
+                        break;
+                    }
+                }
+
+                float baseline = top + ((_editor.LineHeight - (_editor.Ascent + _editor.Descent)) / 2) + _editor.Ascent;
+                context.DrawGlyphs(glyphs[..count], new Point(right - (count * _digitAdvance), baseline), _editor.FontSize, isCurrent ? current : normal);
+            }
+
+            context.PopClip();
+        }
+    }
+
+    private int LineAt(float y)
+    {
+        CodeDocument document = _editor.Model.Document;
+        int row = (int)MathF.Floor((y + _editor.ScrollView.ScrollOffset.Y - CodeEditorNode.TopPadding) / _editor.LineHeight);
+        int total = _editor.Rows.TotalRows(document.Rope.LineCount);
+        return _editor.Rows.LineAt(Math.Clamp(row, 0, Math.Max(0, total - 1)), out _);
+    }
+
+    private void OnPressed(PointerEventArgs e)
+    {
+        if (e.Button != PointerButton.Primary)
+            return;
+        int line = LineAt(e.Position.Y);
+        _anchorLine = (e.Modifiers & KeyModifiers.Shift) != 0 ? _editor.Model.LineOf(_editor.Model.Primary.Anchor) : line;
+        SelectLines(_anchorLine, line);
+        e.Handled = true;
+    }
+
+    private void OnDrag(DragEventArgs e)
+    {
+        if (_anchorLine < 0)
+            return;
+        SelectLines(_anchorLine, LineAt(e.Position.Y));
+        if (e.Phase is not (DragPhase.Started or DragPhase.Moved))
+            _anchorLine = -1;
+    }
+
+    private void SelectLines(int anchorLine, int line)
+    {
+        EditorModel model = _editor.Model;
+        int lineCount = model.Document.Rope.LineCount;
+        int first = Math.Min(anchorLine, line), last = Math.Max(anchorLine, line);
+        int start = model.LineStart(first);
+        int end = last + 1 < lineCount ? model.LineStart(last + 1) : model.Document.Rope.Length;
+        if (line < anchorLine)
+            _editor.Select(end, start);
+        else
+            _editor.Select(start, end);
+    }
+}

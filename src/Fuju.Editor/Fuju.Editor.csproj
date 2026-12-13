@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <Description>A code editor for Fuju in Fluent's style: a rope document indexed by line, so that large files open and edit without lag; incremental syntax highlighting for C#, JSON, JavaScript, TypeScript, XML, HTML, CSS and Markdown; multiple carets, find and replace, bracket matching, input methods and the clipboard.</Description>
+    <PackageTags>ui;gui;native-aot;fuju;editor;code-editor;syntax-highlighting</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Fuju.Fluent" Version="$(FujuVersion)" />
+    <PackageReference Include="Fuju.Icons.Fluent" Version="$(FujuVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Fuju.Graphics" />
+    <Using Include="Fuju.Styling" />
+    <Using Include="Fuju.Theming" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fuju.Editor.Tests" />
+  </ItemGroup>
+
+</Project>

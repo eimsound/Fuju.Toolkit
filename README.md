@@ -4,7 +4,9 @@ Extension components for [Fuju](https://github.com/eimsound/Fuju), the C# UI fra
 its own, built on Fuju's public API from the packages published on nuget.org, so an application takes only the
 components it uses. The components, written and planned, are:
 
-- **`Fuju.Editor`**: a code editor.
+- **`Fuju.Editor`**: a code editor: a rope document that opens and edits a hundred thousand lines without lag,
+  incremental syntax highlighting (C#, JSON, JavaScript, TypeScript, XML, HTML, CSS, Markdown, and grammars of an
+  application's own), multiple carets, find and replace, brackets in pairs and input methods.
 - **`Fuju.RichText`**: a rich text editor.
 - **`Fuju.Charts`**: a chart library.
 - **`Fuju.Glass`**: optical glass surfaces (`Frosted`, `Acrylic`, `Liquid`, `Clear`, `Prismatic`) and SDF smooth-min
@@ -23,7 +25,7 @@ components it uses. The components, written and planned, are:
 - **`Fuju.Maps`**: an interactive map.
 - **`Fuju.Camera`**: a live camera preview.
 
-**Status:** `Fuju.Glass`, `Fuju.Markdown` and `Fuju.Rating` have been added; the others are added here as they are written.
+**Status:** `Fuju.Editor`, `Fuju.Glass`, `Fuju.Markdown` and `Fuju.Rating` have been added; the others are added here as they are written.
 
 ## Building and testing
 
