@@ -80,9 +80,13 @@ public sealed class AllocationTests
         for (double frame = 0; frame < 60; frame += 0.5)
             evaluator.Evaluate(frame, list, view, 0.125f);
 
+        GC.Collect();
+        // FUJU0500: move to Fuju.Testing.Allocations when the Toolkit takes the next Fuju.
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (double frame = 0; frame < 60; frame += 0.5)
             evaluator.Evaluate(frame, list, view, 0.125f);
+        GC.Collect();
+        // FUJU0500: move to Fuju.Testing.Allocations when the Toolkit takes the next Fuju.
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         Assert.AreEqual(0L, allocated, "Bytes allocated evaluating 120 frames.");
     }

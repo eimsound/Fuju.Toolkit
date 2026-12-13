@@ -264,7 +264,7 @@ public sealed class GeometryTests
         offset.Apply(path, 0, 10, LineJoin.Bevel, 4);
         Fixtures.AreNear(14400 - 200, MathF.Abs(Area(path, 3, 1)), 0.5f);
 
-        // A miter reaching further than the limit (a ratio of the amount, as After Effects') from the end it joins is cut to a bevel.
+        // A miter reaching further than the limit (SVG's ratio: 1.41 for a square's corner) is cut to a bevel.
         offset.Apply(path, 0, 10, LineJoin.Miter, 0.9f);
         Fixtures.AreNear(14400 - 200, MathF.Abs(Area(path, 4, 1)), 0.5f);
     }

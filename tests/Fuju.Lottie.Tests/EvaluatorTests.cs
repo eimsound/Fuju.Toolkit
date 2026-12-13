@@ -74,13 +74,15 @@ public sealed class EvaluatorTests
     }
 
     [TestMethod]
-    public void StartTimeAndStretchShiftAndSlowALayersTime()
+    public void ALayersOwnPropertiesRunOnItsCompositionsTime()
     {
-        // Local time = (t − st) / sr: at frame 30 with st 10 and sr 2, the layer is at its frame 10.
+        // lottie-web's getValueAtCurrentTime takes st from the time and from the keyframes alike, and sr only slows what
+        // is inside a precomposition: at frame 10 the position is its value at frame 10 whatever st and sr.
         string json = AnimationJson("""
             {"ty":4,"ind":1,"ip":0,"op":60,"st":10,"sr":2,"ks":{"p":{"a":1,"k":[{"t":0,"s":[0,0],"o":{"x":0,"y":0},"i":{"x":1,"y":1}},{"t":20,"s":[100,0]}]}},"shapes":[
             """ + Square + "]}");
-        AreNear(new Vector2(50, 0), LayerTransforms(Evaluate(json, 30))[1].Translation);
+        AreNear(new Vector2(50, 0), LayerTransforms(Evaluate(json, 10))[1].Translation);
+        AreNear(new Vector2(100, 0), LayerTransforms(Evaluate(json, 30))[1].Translation);
     }
 
     [TestMethod]
