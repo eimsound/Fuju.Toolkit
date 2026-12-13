@@ -99,7 +99,7 @@ public static partial class MarkdownPage
                         Stop();
                         Source = Sample;
                     }),
-                    Text(() => Status).TextStyle(FluentTextStyles.Caption).Grow())
+                    Text(() => Status).TextStyle(FluentTextStyles.Caption).Wrap().Grow())
                     .Gap(8)
                     .AlignItems(Align.Center),
                 Wrap(
