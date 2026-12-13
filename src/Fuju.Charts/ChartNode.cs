@@ -92,9 +92,10 @@ public sealed partial class ChartNode : Layout
         _overlay.AccessibilityHidden();
 
         _legend = UI.Wrap(UI.For(() => _legendNames.Value, static name => name, BuildLegendEntry)).Gap(4);
-        _tableToggle = FluentUI.ToggleButton(ChartStrings.Current.Table, () => _showsTable.Value, ShowTable);
-        _header = UI.Row(_legend.Grow(), _tableToggle).Gap(8).AlignItems(Align.Start);
         _tableHost = UI.Show(() => _showsTable.Value, () => ChartTable.Build(() => _shownData.Value, () => new ChartTable.TableOptions(_format, _references, _xTitle, _yTitle)));
+        // The toggle shows and hides the table, so it controls it, as a disclosure button controls its region.
+        _tableToggle = FluentUI.ToggleButton(ChartStrings.Current.Table, () => _showsTable.Value, ShowTable).Controls(_tableHost);
+        _header = UI.Row(_legend.Grow(), _tableToggle).Gap(8).AlignItems(Align.Start);
 
         AddChild(_header);
         AddChild(_plot);
@@ -522,6 +523,7 @@ public sealed partial class ChartNode : Layout
         _plot.IsVisible = !show;
         _overlay.IsVisible = !show;
         InvalidateLayout();
+        InvalidateSemantics();
     }
 
     private static Style LegendEntryStyle => s_legendEntryStyle ??= Freeze(new Style()
@@ -1000,6 +1002,10 @@ public sealed partial class ChartNode : Layout
     protected override void DescribeSemantics(SemanticsBuilder semantics)
     {
         semantics.RoleDescription(ChartStrings.Current.RoleOf(_kind)).Description(_model.Summary);
+        // While it shows, the table is where the chart's values are in full: the chart's details. Only then, so that a
+        // table the application shows elsewhere (.Details(table) on the chart) is not replaced.
+        if (_showsTable.Peek())
+            semantics.Relation(SemanticRelation.Details, _tableHost);
         if (ActiveText is { } text)
             semantics.Value(text);
     }

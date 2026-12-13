@@ -337,6 +337,37 @@ public sealed class ChartTests
     }
 
     [TestMethod]
+    public void TheTableToggleControlsTheTableWhichIsTheChartsDetailsWhileItShows()
+    {
+        using UITest ui = Mount(() => ColumnChart(Sales()));
+        AccessibleElement toggle = ui.FindAccessible(SemanticRole.Button, "Table");
+        Assert.AreEqual(0, Element(ui).Related(SemanticRelation.Details).Count, "No table shows yet.");
+
+        ui.Click(ui.Within(Chart(ui)).FindByText("Table"));
+        toggle = ui.FindAccessible(SemanticRole.Button, "Table");
+        AccessibleElement table = Element(ui).Related(SemanticRelation.Details).Single();
+        Assert.AreEqual(table.Id, toggle.Related(SemanticRelation.Controls).Single().Id);
+        Assert.IsTrue(table.Role is SemanticRole.Table or SemanticRole.Grid, $"The relation leads to the table, not to an empty host: {table.Role}.");
+
+        ui.Click(ui.Within(Chart(ui)).FindByText("Table"));
+        Assert.AreEqual(0, Element(ui).Related(SemanticRelation.Details).Count);
+        Assert.AreEqual(0, ui.FindAccessible(SemanticRole.Button, "Table").Related(SemanticRelation.Controls).Count);
+    }
+
+    [TestMethod]
+    public void AChartKeepsTheDetailsTheApplicationGaveIt()
+    {
+        TextNode? notes = null;
+        using UITest ui = UITest.Mount(() =>
+        {
+            notes = Text("Notes on the data");
+            return Column(ColumnChart(Sales()).AccessibleName("Chart").Details(notes), notes).Padding(20);
+        }, new Size(520, 420));
+        AccessibleElement details = Element(ui).Related(SemanticRelation.Details).Single();
+        Assert.AreEqual("Notes on the data", details.Name ?? details.Value, $"{details.Role} {details.Name} {details.Value}");
+    }
+
+    [TestMethod]
     public void ASparklineIsAnImageWithItsRange()
     {
         using UITest sparkline = UITest.Mount(() => Sparkline([3, 5, 4, 8]).AccessibleName("Trend"));
