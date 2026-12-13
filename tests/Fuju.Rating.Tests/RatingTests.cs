@@ -223,23 +223,11 @@ public sealed class RatingTests
         Signal<double?> stars = new(2);
         using UITest ui = MountRating(stars);
         Point a = StarCentre(ui, 1), b = StarCentre(ui, 3);
-        for (int i = 0; i < 4; i++)
+        Allocations.AssertNone(20, i =>
         {
             ui.Window.Move(i % 2 == 0 ? a : b);
             ui.Window.Frame();
-        }
-
-        // A background collection still running would make the counter report the unused rest of this thread's
-        // allocation context as allocated, bytes no code asked for; a blocking one waits for it first.
-        GC.Collect();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 20; i++)
-        {
-            ui.Window.Move(i % 2 == 0 ? a : b);
-            ui.Window.Frame();
-        }
-
-        Assert.AreEqual(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+        }, "frames of the pointer moving across the stars");
     }
 
     private static Pixel Sample(UITest ui, Image image, int star)

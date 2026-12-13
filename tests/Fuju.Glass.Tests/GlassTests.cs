@@ -415,23 +415,11 @@ public sealed class GlassTests
                 surface),
             new Size(200, 80));
 
-        for (int i = 0; i < 5; i++)
+        Allocations.AssertNone(20, _ =>
         {
             surface.InvalidatePaint();
             Assert.IsTrue(ui.Window.Frame());
-        }
-
-        // A background collection still running would make the counter report the unused rest of this thread's
-        // allocation context as allocated, bytes no code asked for; a blocking one waits for it first.
-        GC.Collect();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 20; i++)
-        {
-            surface.InvalidatePaint();
-            Assert.IsTrue(ui.Window.Frame());
-        }
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        Assert.AreEqual(0L, allocated);
+        }, "frames of a liquid surface");
     }
 
     [TestMethod]
@@ -1285,23 +1273,11 @@ public sealed class GlassTests
             float restingLastHeight = uiSw.Scene.Quads[^1].Bounds.Height;
             Assert.AreEqual(1, uiSw.Scene.LayerComposites.Length);
 
-            for (int i = 0; i < 5; i++)
+            Allocations.AssertNone(20, _ =>
             {
                 bar.InvalidatePaint();
                 Assert.IsTrue(uiSw.Window.Frame());
-            }
-
-            // A background collection still running would make the counter report the unused rest of this thread's
-            // allocation context as allocated, bytes no code asked for; a blocking one waits for it first.
-            GC.Collect();
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 20; i++)
-            {
-                bar.InvalidatePaint();
-                Assert.IsTrue(uiSw.Window.Frame());
-            }
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-            Assert.AreEqual(0L, allocated);
+            }, "software fallback frames of a segment bar");
 
             Rect swSlot0 = bar.Items[0].Bounds;
             Point swPressPt = new(bar.Bounds.X + swSlot0.X + swSlot0.Width * 0.5f, bar.Bounds.Y + swSlot0.Y + swSlot0.Height * 0.5f);

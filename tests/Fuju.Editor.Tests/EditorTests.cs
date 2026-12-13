@@ -352,16 +352,9 @@ public sealed class EditorTests
                 ui.RunUntilIdle();
             }
 
-            for (int i = 0; i < 8; i++)
-                Frame(i);
-
             int toggles = 0;
             bool visible = editor.CaretVisible;
-            // A background collection still running would make the counter report the unused rest of this thread's
-            // allocation context as allocated, bytes no code asked for; a blocking one waits for it first.
-            GC.Collect();
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 8; i++)
+            Allocations.AssertNone(8, i =>
             {
                 Frame(i);
                 if (editor.CaretVisible != visible)
@@ -369,11 +362,8 @@ public sealed class EditorTests
                     toggles++;
                     visible = editor.CaretVisible;
                 }
-            }
-
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-            Assert.IsTrue(toggles >= 3, $"{toggles} toggles");
-            Assert.AreEqual(0, allocated, "bytes allocated by steady frames");
+            }, "steady frames");
+            Assert.IsTrue(toggles >= 6, $"{toggles} toggles in the warm-up's and the measured frames");
         }, e => e.Language(SyntaxLanguage.CSharp).AccessibleName("Code"));
     }
 
@@ -395,15 +385,19 @@ public sealed class EditorTests
             ui.RunUntilIdle();
             int tokenized = editor.Model.States.LinesTokenized, shaped = editor.Layouts.ShapedCount;
             ui.Type("x");
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            ui.Type("y");
-            ui.Host.OnTextCommand(TextCommand.MoveLeft, false);
-            ui.Host.OnTextCommand(TextCommand.MoveRight, false);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-            Assert.IsTrue(allocated < 64 * 1024, $"{allocated} bytes allocated to type a character and move in a document of {document.Length} characters");
-            Assert.AreEqual("xy    public int Field49999 = 49999; // line", document.GetLine(49_999));
+            AllocationMeasurement typing = Allocations.Measure(1, _ =>
+            {
+                ui.Type("y");
+                ui.Host.OnTextCommand(TextCommand.MoveLeft, false);
+                ui.Host.OnTextCommand(TextCommand.MoveRight, false);
+            });
+            Assert.IsTrue(typing.Bytes < 64 * 1024, $"{typing} to type a character and move in a document of {document.Length} characters");
+            Assert.AreEqual("xyy    public int Field49999 = 49999; // line", document.GetLine(49_999));
             Assert.IsTrue(editor.Model.States.LinesTokenized - tokenized < 200, $"{editor.Model.States.LinesTokenized - tokenized} lines tokenized to type");
             Assert.IsTrue(editor.Layouts.ShapedCount - shaped < 50, $"{editor.Layouts.ShapedCount - shaped} lines shaped to type");
+            // The caret's moves end a group of typing: the "y" typed after them is undone on its own, then "xy".
+            ui.PressShortcut(Key.FromCodePoint('z'));
+            Assert.AreEqual("xy    public int Field49999 = 49999; // line", document.GetLine(49_999));
             ui.PressShortcut(Key.FromCodePoint('z'));
             Assert.AreEqual("    public int Field49999 = 49999; // line", document.GetLine(49_999));
             Assert.AreEqual(100_001, document.LineCount);

@@ -377,7 +377,7 @@ public sealed class ChartTests
     {
         using UITest ui = Mount(() => ColumnChart(Sales()));
         Point a = Centre(Mark(ui, 0, 1)), b = Centre(Mark(ui, 1, 2));
-        Assert.AreEqual(0L, AllocatedWhileHovering(ui, a, b));
+        HoverAllocatesNothing(ui, a, b);
     }
 
     [TestMethod]
@@ -386,26 +386,12 @@ public sealed class ChartTests
         using UITest ui = Mount(() => LineChart(Quarters()).Markers().ReferenceLine("Target", 60));
         Rect q1 = Mark(ui, 0, 0), q3 = Mark(ui, 0, 2);
         Point a = new(q1.X + 2, q1.Y), b = new(q3.X - 2, q3.Y);
-        Assert.AreEqual(0L, AllocatedWhileHovering(ui, a, b));
+        HoverAllocatesNothing(ui, a, b);
     }
 
-    /// <summary>What this thread allocates over 20 frames of the pointer moving between two points, once warm.</summary>
-    private static long AllocatedWhileHovering(UITest ui, Point a, Point b)
-    {
-        // The earlier tests leave enough garbage for mounting to start a background collection, which then runs on
-        // beside the frames below. Partway through, the runtime retires this thread's allocation context and the
-        // counter reports the unused rest of it as allocated: bytes no code asked for (a thread that only spins sees
-        // them too), a different number at a different frame each run. A blocking collection waits for one in
-        // progress first.
-        GC.Collect();
-        for (int i = 0; i < 6; i++)
-            HoverStep(ui, i % 2 == 0 ? a : b);
-
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 20; i++)
-            HoverStep(ui, i % 2 == 0 ? a : b);
-        return GC.GetAllocatedBytesForCurrentThread() - before;
-    }
+    /// <summary>Checks that 20 frames of the pointer moving between two points allocate nothing, once warm.</summary>
+    private static void HoverAllocatesNothing(UITest ui, Point a, Point b) =>
+        Allocations.AssertNone(20, i => HoverStep(ui, i % 2 == 0 ? a : b), "frames of the pointer moving between two points");
 
     private static void HoverStep(UITest ui, Point p)
     {
