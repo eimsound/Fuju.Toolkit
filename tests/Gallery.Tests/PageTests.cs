@@ -33,6 +33,22 @@ public sealed class PageTests
         });
     }
 
+    // With a camera, the camera page shows it and takes a still of it.
+    [TestMethod]
+    public void TheCameraPageShowsACameraAndTakesAStill()
+    {
+        UITest.Run(new GalleryApp(), ui =>
+        {
+            ui.Click(ui.FindByText("Fuju.Camera"));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            ui.Expect("status").HasText("Showing Simulated camera, 640 × 480, its pictures turned 0° to be upright.");
+            ui.Click(ui.FindByText("Take a still"));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            ui.RunUntilIdle();
+            ui.Expect("still").HasText("Took a still of 640 × 480, to be turned 0° to be upright.");
+        });
+    }
+
     // Without a camera, or without the permission, the camera page says so.
     [TestMethod]
     public void TheCameraPageSaysWhyNoCameraIsShown()

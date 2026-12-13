@@ -92,7 +92,10 @@ internal sealed class SimulatedBackend : ICameraBackend
     }
 }
 
-/// <summary>One simulated camera open: its picture, published once.</summary>
+/// <summary>
+/// One simulated camera open: its picture, published again each time the preview gives it back, so that it streams at
+/// the display's rate as a camera would and a still finds a next frame.
+/// </summary>
 internal sealed class SimulatedStream : IDisposable, ICameraFrameOwner
 {
     // Ours: the bars of the test picture, in order from the left.
@@ -100,6 +103,7 @@ internal sealed class SimulatedStream : IDisposable, ICameraFrameOwner
 
     private readonly FrameMailbox _mailbox;
     private readonly byte[] _planes;
+    private int _disposed;
 
     public SimulatedStream(SimulatedCamera camera, FrameMailbox mailbox)
     {
@@ -124,10 +128,17 @@ internal sealed class SimulatedStream : IDisposable, ICameraFrameOwner
         mailbox.Publish(frame);
     }
 
-    public void Dispose() => _mailbox.Close();
+    public void Dispose()
+    {
+        Volatile.Write(ref _disposed, 1);
+        _mailbox.Close();
+    }
 
+    // The picture never changes, so the frame given back is the next one.
     void ICameraFrameOwner.Release(CameraFrame frame)
     {
+        if (Volatile.Read(ref _disposed) == 0 && !_mailbox.IsClosed)
+            _mailbox.Publish(frame);
     }
 
     bool ICameraFrameOwner.TryReadRgba(CameraFrame frame, Span<byte> rgba) => false;

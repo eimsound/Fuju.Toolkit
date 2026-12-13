@@ -178,6 +178,9 @@ internal sealed class FrameMailbox
     /// <summary>Whether a frame waits.</summary>
     public bool HasFrame => Volatile.Read(ref _pending) is not null;
 
+    /// <summary>Whether <see cref="Close"/> was called: frames published now go straight back.</summary>
+    public bool IsClosed => Volatile.Read(ref _closed) != 0;
+
     /// <summary>Refuses frames from now on and gives back the one waiting.</summary>
     public void Close()
     {

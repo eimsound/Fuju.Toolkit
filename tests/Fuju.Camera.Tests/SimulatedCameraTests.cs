@@ -80,6 +80,25 @@ public sealed class SimulatedCameraTests
     }
 
     [TestMethod]
+    public void ASimulatedCameraKeepsStreamingSoAStillIsItsTestPicture()
+    {
+        Cameras.Simulate([new SimulatedCamera("Phone", CameraPosition.Back, rotation: 90, width: 64, height: 48)]);
+        using UITest ui = Mount();
+
+        Task<CameraStill?> still = Preview(ui).CaptureStillAsync();
+        ui.AdvanceTime(Refresh);
+        CameraStill? result = ui.Await(still);
+        Assert.IsNotNull(result, "The next frame came.");
+        using Bitmap bitmap = result.Bitmap;
+        Assert.AreEqual(90, result.Rotation);
+        Assert.AreEqual(64, bitmap.Width);
+        Assert.AreEqual(48, bitmap.Height);
+        Assert.IsTrue(IsNear(At(bitmap, 4, 4), Black), "The square in the top-left corner.");
+        Assert.IsTrue(IsNear(At(bitmap, 8, 30), Red));
+        Assert.IsTrue(IsNear(At(bitmap, 60, 30), White));
+    }
+
+    [TestMethod]
     public void ThePreviewTurnsThePictureFurtherWhenAsked()
     {
         // Upright 48 by 64, fitted 180 by 240 from x 70: the left of the picture (red) at the top, its top-left corner
@@ -135,6 +154,12 @@ public sealed class SimulatedCameraTests
     {
         float scale = ui.Window.Scale;
         return image[(int)(x * scale), (int)(y * scale)];
+    }
+
+    private static Pixel At(Bitmap bitmap, int x, int y)
+    {
+        int at = ((y * bitmap.Width) + x) * 4;
+        return new Pixel(bitmap.Pixels[at], bitmap.Pixels[at + 1], bitmap.Pixels[at + 2], bitmap.Pixels[at + 3]);
     }
 
     private static bool IsNear(Pixel pixel, Color color) => Pixel.Distance(pixel, Pixel.Of(color)) <= 12;
