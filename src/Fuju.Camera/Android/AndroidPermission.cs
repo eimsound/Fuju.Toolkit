@@ -13,7 +13,8 @@ using global::Android.OS;
 /// The camera permission on Android. Android does not say whether it has asked before, so whether this application
 /// asked is kept in its preferences: not granted and never asked is <see cref="CameraPermission.NotDetermined"/>, not
 /// granted after asking is <see cref="CameraPermission.Denied"/> (asking again shows the system's dialog until the user
-/// has refused twice).
+/// has refused twice). <see cref="RequestAsync"/> is the seam of the request: a translucent activity of the package's
+/// own (<see cref="CameraPermissionActivity"/>) asks, because Fuju's activity routes no permission results but its own.
 /// </summary>
 internal static class AndroidPermission
 {

@@ -55,6 +55,16 @@ internal sealed unsafe class AppleCaptureStream : IDisposable, ICameraFrameOwner
     /// </summary>
     internal static ReadOnlySpan<byte> DelegateMethodTypes => "v@:@^{opaqueCMSampleBuffer=}@\0"u8;
 
+    /// <summary>
+    /// The seam of the frames' format: what AVFoundation is asked for and what the window imports. BGRA, which
+    /// AVFoundation converts to, because Metal imports no NV12 IOSurface yet; with that import, '420f' and an NV12
+    /// external texture here draw the camera's own frames without the conversion.
+    /// </summary>
+    private const uint CapturePixelFormat = CoreMedia.PixelFormat32Bgra;
+
+    /// <summary>The window's format of <see cref="CapturePixelFormat"/>'s IOSurfaces.</summary>
+    private const ExternalTexturePixelFormat SurfacePixelFormat = ExternalTexturePixelFormat.Bgra8Unorm;
+
     private static nint s_delegateClass;
     private static nint s_handleOffset;
 
@@ -232,7 +242,7 @@ internal sealed unsafe class AppleCaptureStream : IDisposable, ICameraFrameOwner
         nint* keys = stackalloc nint[2];
         nint* values = stackalloc nint[2];
         keys[0] = pixelFormatKey;
-        values[0] = Msg.IdUInt(ObjC.Class("NSNumber"u8), Sel.NumberWithUnsignedInt, CoreMedia.PixelFormat32Bgra);
+        values[0] = Msg.IdUInt(ObjC.Class("NSNumber"u8), Sel.NumberWithUnsignedInt, CapturePixelFormat);
         keys[1] = surfaceKey;
         values[1] = Msg.Id(ObjC.Class("NSDictionary"u8), Sel.Dictionary);
         return Msg.Id(ObjC.Class("NSDictionary"u8), Sel.DictionaryWithObjectsForKeys, (nint)values, (nint)keys, (nuint)(surfaceKey != 0 ? 2 : 1));
@@ -373,7 +383,7 @@ internal sealed unsafe class AppleCaptureStream : IDisposable, ICameraFrameOwner
         {
             frame.SurfaceKind = ExternalTextureKind.IOSurface;
             frame.Surface = surface;
-            frame.SurfaceFormat = ExternalTexturePixelFormat.Bgra8Unorm;
+            frame.SurfaceFormat = SurfacePixelFormat;
         }
         else if (CoreMedia.CVPixelBufferLockBaseAddress(pixels, CoreMedia.LockReadOnly) == 0)
         {

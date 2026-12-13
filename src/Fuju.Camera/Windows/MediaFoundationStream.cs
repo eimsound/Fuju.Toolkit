@@ -201,7 +201,12 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
         }
     }
 
-    /// <summary>Asks the reader for BGRA with alpha, or without where its video processor gives no alpha.</summary>
+    /// <summary>
+    /// Asks the reader for BGRA with alpha, or without where its video processor gives no alpha. With
+    /// <see cref="Deliver"/>, the seam of the frames' format: BGRA and a copy into a shared texture of this stream's,
+    /// because D3D11 windows import no NV12 texture and no fence; with those, the reader's own NV12 textures would be
+    /// published as they are.
+    /// </summary>
     private int SelectOutputType()
     {
         int hr = 0;
