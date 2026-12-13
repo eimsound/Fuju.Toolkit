@@ -357,6 +357,9 @@ public sealed class EditorTests
 
             int toggles = 0;
             bool visible = editor.CaretVisible;
+            // A background collection still running would make the counter report the unused rest of this thread's
+            // allocation context as allocated, bytes no code asked for; a blocking one waits for it first.
+            GC.Collect();
             long before = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < 8; i++)
             {
