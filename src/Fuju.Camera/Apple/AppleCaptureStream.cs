@@ -48,6 +48,13 @@ internal sealed unsafe class AppleCaptureStream : IDisposable, ICameraFrameOwner
         public static readonly nint DidOutput = ObjC.Sel("captureOutput:didOutputSampleBuffer:fromConnection:"u8);
     }
 
+    /// <summary>
+    /// The type encoding of <c>captureOutput:didOutputSampleBuffer:fromConnection:</c>: what the Objective-C runtime gives
+    /// for the method of <c>AVCaptureVideoDataOutputSampleBufferDelegate</c> (macOS 27.2, without the offsets):
+    /// <c>v40@0:8@16^{opaqueCMSampleBuffer=}24@32</c>.
+    /// </summary>
+    internal static ReadOnlySpan<byte> DelegateMethodTypes => "v@:@^{opaqueCMSampleBuffer=}@\0"u8;
+
     private static nint s_delegateClass;
     private static nint s_handleOffset;
 
@@ -260,25 +267,29 @@ internal sealed unsafe class AppleCaptureStream : IDisposable, ICameraFrameOwner
     private void OnInterrupted(nint notification)
     {
         // Only another client holding the camera is reported; the system resumes the other interruptions by itself.
+        // The reason is given on iOS only (AVCaptureSessionInterruptionReasonKey is API_UNAVAILABLE(macos)).
         nint info = Msg.Id(notification, Sels.UserInfo);
         nint key = ObjC.PointerSymbol("AVCaptureSessionInterruptionReasonKey"u8);
         nint reason = info == 0 || key == 0 ? 0 : Msg.Id(info, Sels.ObjectForKey, key);
-        if (reason != 0 && Msg.Long(reason, Sels.IntegerValue) == 2) // AVCaptureSessionInterruptionReasonVideoDeviceInUseByAnotherClient
+        if (reason != 0 && IsInUse(Msg.Long(reason, Sels.IntegerValue)))
             Fail(CameraFailure.InUse);
     }
 
+    /// <summary>Whether an <c>AVCaptureSessionInterruptionReason</c> means another client holds the camera.</summary>
+    internal static bool IsInUse(long reason) =>
+        reason is AVError.InterruptionVideoDeviceInUseByAnotherClient or AVError.InterruptionVideoDeviceNotAvailableWithMultipleForegroundApps;
+
     /// <summary>What an <c>NSError</c> of AVFoundation means for the preview.</summary>
-    private static CameraFailure Classify(nint error)
+    internal static CameraFailure Classify(nint error) => ClassifyCode(error == 0 ? 0 : Msg.Long(error, Sels.Code));
+
+    /// <summary>The <c>AVError</c> codes of AVFoundation/AVError.h (macOS SDK 27.2).</summary>
+    internal static CameraFailure ClassifyCode(long code) => code switch
     {
-        long code = error == 0 ? 0 : Msg.Long(error, Sels.Code);
-        return code switch
-        {
-            -11852 => CameraFailure.Denied, // AVErrorApplicationIsNotAuthorizedToUseDevice
-            -11814 or -11815 => CameraFailure.Disconnected, // AVErrorDeviceNotConnected, AVErrorDeviceAlreadyUsedByAnotherSession
-            -11804 or -11818 => CameraFailure.InUse, // AVErrorDeviceIsNotAvailableInBackground, AVErrorSessionWasInterrupted
-            _ => CameraFailure.Other,
-        };
-    }
+        AVError.ApplicationIsNotAuthorizedToUseDevice => CameraFailure.Denied,
+        AVError.DeviceNotConnected => CameraFailure.Disconnected,
+        AVError.DeviceAlreadyUsedByAnotherSession or AVError.DeviceInUseByAnotherApplication or AVError.SessionWasInterrupted => CameraFailure.InUse,
+        _ => CameraFailure.Other,
+    };
 
     private void Fail(CameraFailure failure)
     {
@@ -320,7 +331,7 @@ internal sealed unsafe class AppleCaptureStream : IDisposable, ICameraFrameOwner
         {
             s_delegateClass = ObjC.DefineClass("FujuCameraSampleDelegate"u8, "_stream"u8,
                 [(Sel.DidOutput, (nint)(delegate* unmanaged<nint, nint, nint, nint, nint, void>)&DidOutput)],
-                "v@:@^v@"u8, out s_handleOffset);
+                DelegateMethodTypes, out s_handleOffset);
         }
 
         nint instance = Msg.Id(Msg.Id(s_delegateClass, Sels.Alloc), Sels.Init);

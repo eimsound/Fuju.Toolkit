@@ -18,10 +18,17 @@ internal static class AppleLibraries
     public const string AVFoundation = "/System/Library/Frameworks/AVFoundation.framework/AVFoundation";
 }
 
-/// <summary>The Objective-C runtime and libSystem: classes, selectors, classes defined at run time, dispatch queues.</summary>
+/// <summary>
+/// The Objective-C runtime and libSystem: classes, selectors, classes defined at run time, dispatch queues. Signatures
+/// from the macOS SDK 27.2 headers: objc/runtime.h, objc/message.h, dlfcn.h, dispatch/queue.h, dispatch/object.h.
+/// </summary>
 internal static unsafe partial class ObjC
 {
+    /// <summary><c>RTLD_DEFAULT</c>, <c>((void *) -2)</c> in dlfcn.h.</summary>
     private static readonly void* RtldDefault = (void*)-2;
+
+    /// <summary><c>RTLD_NOW</c>, 0x2 in dlfcn.h.</summary>
+    internal const int RtldNow = 2;
 
     [LibraryImport(AppleLibraries.ObjC)]
     private static partial nint objc_getClass(byte* name);
@@ -81,7 +88,7 @@ internal static unsafe partial class ObjC
         System.Text.Encoding.UTF8.GetBytes(path, name);
         name[^1] = 0;
         fixed (byte* p = name)
-            return dlopen(p, 2) != null;
+            return dlopen(p, RtldNow) != null;
     }
 
     /// <summary>An exported symbol of a loaded image, or null.</summary>
@@ -129,6 +136,7 @@ internal static unsafe partial class ObjC
         {
             fixed (byte* n = name)
                 cls = objc_allocateClassPair(Class("NSObject"u8), n, 0);
+            // class_addIvar's alignment is log2 of the bytes (objc/runtime.h): 3 for a pointer.
             fixed (byte* i = ivar)
             fixed (byte* t = "^v"u8)
                 class_addIvar(cls, i, (nuint)sizeof(nint), 3, t);
@@ -189,7 +197,10 @@ internal static class Sels
     public static readonly nint IntegerValue = ObjC.Sel("integerValue"u8);
 }
 
-/// <summary><c>CMTime</c>: a rational time.</summary>
+/// <summary>
+/// <c>CMTime</c> of CoreMedia/CMTime.h (macOS SDK 27.2): <c>int64 value; int32 timescale; uint32 flags; int64 epoch</c>,
+/// 24 bytes; the runtime encodes it <c>{?=qiIq}</c>.
+/// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct CMTime
 {
@@ -199,7 +210,7 @@ internal struct CMTime
     public long Epoch;
 }
 
-/// <summary><c>CMVideoDimensions</c>.</summary>
+/// <summary><c>CMVideoDimensions</c> of CoreMedia/CMFormatDescription.h (macOS SDK 27.2): two <c>int32_t</c>.</summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct CMVideoDimensions
 {
@@ -207,7 +218,13 @@ internal struct CMVideoDimensions
     public int Height;
 }
 
-/// <summary>Typed <c>objc_msgSend</c>, one per C signature: arm64 passes arguments by type, never variadically.</summary>
+/// <summary>
+/// Typed <c>objc_msgSend</c>, one per C signature: arm64 passes arguments by type, never variadically (objc/message.h).
+/// Each call site's types follow the method's declaration in the SDK headers and its runtime type encoding (for
+/// example <c>q24@0:8@16</c> for <c>+authorizationStatusForMediaType:</c>, an <c>NSInteger</c>; <c>B</c> for <c>BOOL</c>
+/// on arm64, passed as one byte). Struct returns (<c>CMTime</c>) go through <c>objc_msgSend</c> itself: arm64 has no
+/// <c>_stret</c> variant.
+/// </summary>
 internal static unsafe class Msg
 {
     private static readonly void* s_send = ObjC.Symbol("objc_msgSend"u8);
@@ -283,7 +300,12 @@ internal static unsafe class Msg
     public static CMTime Time(nint self, nint sel) => ((delegate* unmanaged<nint, nint, CMTime>)s_send)(self, sel);
 }
 
-/// <summary>Core Media and Core Video: sample buffers, format descriptions, pixel buffers.</summary>
+/// <summary>
+/// Core Media and Core Video: sample buffers, format descriptions, pixel buffers. Signatures from the macOS SDK 27.2
+/// headers CoreMedia/CMSampleBuffer.h, CoreMedia/CMFormatDescription.h, CoreVideo/CVPixelBuffer.h,
+/// CoreVideo/CVPixelBufferIOSurface.h (<c>CVPixelBufferLockFlags</c> is <c>CVOptionFlags</c>, a <c>uint64_t</c>;
+/// <c>CVReturn</c> an <c>int32_t</c>; <c>FourCharCode</c> a <c>uint32_t</c>).
+/// </summary>
 internal static unsafe partial class CoreMedia
 {
     [LibraryImport(AppleLibraries.CoreMedia)]
@@ -325,24 +347,43 @@ internal static unsafe partial class CoreMedia
     [LibraryImport(AppleLibraries.CoreVideo)]
     public static partial void CVPixelBufferRelease(nint pixelBuffer);
 
-    /// <summary><c>kCVPixelFormatType_32BGRA</c>.</summary>
+    /// <summary><c>kCVPixelFormatType_32BGRA</c>, 'BGRA' in CoreVideo/CVPixelBuffer.h.</summary>
     public const uint PixelFormat32Bgra = 0x42475241; // 'BGRA'
 
-    /// <summary><c>kCVPixelBufferLock_ReadOnly</c>.</summary>
+    /// <summary><c>kCVPixelBufferLock_ReadOnly</c>, 0x00000001 in CoreVideo/CVPixelBuffer.h.</summary>
     public const ulong LockReadOnly = 1;
 }
 
 /// <summary>
 /// Objective-C blocks made from C#: a heap block holding a <see cref="GCHandle"/>, whose invoke function is an
-/// <c>[UnmanagedCallersOnly]</c> method, freed by the runtime's dispose helper when the last copy goes.
+/// <c>[UnmanagedCallersOnly]</c> method, freed by the runtime's dispose helper when the last copy goes. The layout is
+/// clang's Block ABI (https://clang.llvm.org/docs/Block-ABI-Apple.html): <c>Block_literal_1</c> with one captured
+/// pointer after it, and <c>Block_descriptor_1</c> with the copy and dispose helpers and the signature. A literal is
+/// made as a stack block (<c>_NSConcreteStackBlock</c>) and moved to the heap with <c>_Block_copy</c> (Block.h).
 /// </summary>
 internal static unsafe partial class Blocks
 {
-    private const int HasCopyDispose = 1 << 25;
-    private const int HasSignature = 1 << 30;
+    /// <summary><c>BLOCK_HAS_COPY_DISPOSE</c>, (1 &lt;&lt; 25) in the Block ABI.</summary>
+    internal const int HasCopyDispose = 1 << 25;
 
+    /// <summary><c>BLOCK_HAS_SIGNATURE</c>, (1 &lt;&lt; 30) in the Block ABI.</summary>
+    internal const int HasSignature = 1 << 30;
+
+    /// <summary>
+    /// The signature of <c>void (^)(BOOL)</c>, as clang emits it for the completion handler of
+    /// <c>+requestAccessForMediaType:completionHandler:</c> (<c>v32@0:8@16@?24</c>) on arm64.
+    /// </summary>
+    internal static ReadOnlySpan<byte> BooleanSignature => "v12@?0B8"u8;
+
+    /// <summary>
+    /// The signature of <c>void (^)(id)</c>, as clang emits it for a notification block (it adds the class name,
+    /// <c>@"NSNotification"</c>, which the runtime does not need).
+    /// </summary>
+    internal static ReadOnlySpan<byte> ObjectSignature => "v16@?0@8"u8;
+
+    /// <summary><c>Block_literal_1</c> plus one captured pointer.</summary>
     [StructLayout(LayoutKind.Sequential)]
-    private struct Literal
+    internal struct Literal
     {
         public void* Isa;
         public int Flags;
@@ -352,8 +393,9 @@ internal static unsafe partial class Blocks
         public nint Handle;
     }
 
+    /// <summary><c>Block_descriptor_1</c> with the copy and dispose helpers and the signature.</summary>
     [StructLayout(LayoutKind.Sequential)]
-    private struct Descriptor
+    internal struct Descriptor
     {
         public nuint Reserved;
         public nuint Size;
@@ -375,7 +417,7 @@ internal static unsafe partial class Blocks
     public static nint WithBoolean(Action<bool> callback)
     {
         if (s_boolean == null)
-            s_boolean = CreateDescriptor("v12@?0B8"u8);
+            s_boolean = CreateDescriptor(BooleanSignature);
         return Create(callback, (delegate* unmanaged<Literal*, byte, void>)&InvokeBoolean, s_boolean);
     }
 
@@ -383,7 +425,7 @@ internal static unsafe partial class Blocks
     public static nint WithObject(Action<nint> callback)
     {
         if (s_object == null)
-            s_object = CreateDescriptor("v16@?0@8"u8);
+            s_object = CreateDescriptor(ObjectSignature);
         return Create(callback, (delegate* unmanaged<Literal*, nint, void>)&InvokeObject, s_object);
     }
 
@@ -459,4 +501,30 @@ internal static unsafe partial class Blocks
             // As above.
         }
     }
+}
+
+/// <summary>The AVFoundation values the backend reads, from the macOS SDK 27.2 headers.</summary>
+internal static class AVError
+{
+    // AVFoundation/AVError.h: enum AVError.
+    public const long DeviceAlreadyUsedByAnotherSession = -11804;
+    public const long DeviceNotConnected = -11814;
+    public const long DeviceInUseByAnotherApplication = -11815;
+    public const long SessionWasInterrupted = -11818;
+    public const long ApplicationIsNotAuthorizedToUseDevice = -11852;
+
+    // AVFoundation/AVCaptureSession.h: AVCaptureSessionInterruptionReason (iOS).
+    public const long InterruptionVideoDeviceInUseByAnotherClient = 3;
+    public const long InterruptionVideoDeviceNotAvailableWithMultipleForegroundApps = 4;
+
+    // AVFoundation/AVCaptureDevice.h: AVAuthorizationStatus.
+    public const long AuthorizationNotDetermined = 0;
+    public const long AuthorizationRestricted = 1;
+    public const long AuthorizationDenied = 2;
+    public const long AuthorizationAuthorized = 3;
+
+    // AVFoundation/AVCaptureDevice.h: AVCaptureDevicePosition.
+    public const long PositionUnspecified = 0;
+    public const long PositionBack = 1;
+    public const long PositionFront = 2;
 }

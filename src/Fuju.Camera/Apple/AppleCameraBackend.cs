@@ -92,9 +92,9 @@ internal sealed unsafe class AppleCameraBackend : ICameraBackend
             long status = Msg.Long(ObjC.Class("AVCaptureDevice"u8), Sel.AuthorizationStatus, _mediaTypeVideo);
             return status switch
             {
-                3 => CameraPermission.Granted, // AVAuthorizationStatusAuthorized
-                0 => CameraPermission.NotDetermined,
-                _ => CameraPermission.Denied, // Restricted (1) or denied (2)
+                AVError.AuthorizationAuthorized => CameraPermission.Granted,
+                AVError.AuthorizationNotDetermined => CameraPermission.NotDetermined,
+                _ => CameraPermission.Denied, // Restricted or denied
             };
         }
     }
@@ -161,8 +161,8 @@ internal sealed unsafe class AppleCameraBackend : ICameraBackend
         {
             position = Msg.Long(device, Sel.Position) switch
             {
-                1 => CameraPosition.Back, // AVCaptureDevicePositionBack
-                2 => CameraPosition.Front, // AVCaptureDevicePositionFront
+                AVError.PositionBack => CameraPosition.Back,
+                AVError.PositionFront => CameraPosition.Front,
                 _ => OperatingSystem.IsMacOS() ? CameraPosition.Front : CameraPosition.Unknown, // A Mac's built-in camera faces its user.
             };
         }
