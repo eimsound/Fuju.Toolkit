@@ -12,6 +12,7 @@ using Fuju.Platform;
 // The frameworks Apple/AppleNative.cs binds directly under Native AOT.
 [assembly: AppleFramework("CoreMedia")]
 [assembly: AppleFramework("CoreVideo")]
+[assembly: AppleFramework("CoreFoundation")]
 // Loaded by name at run time (AppleLibraries.AVFoundation), so a native build links it in as well.
 [assembly: AppleFramework("AVFoundation")]
 

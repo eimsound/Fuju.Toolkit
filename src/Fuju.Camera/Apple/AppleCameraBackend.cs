@@ -5,7 +5,7 @@ namespace Fuju.Camera.Apple;
 /// <summary>
 /// The cameras of macOS and iOS through AVFoundation: <c>AVCaptureDeviceDiscoverySession</c> lists them,
 /// <c>AVCaptureDevice</c> asks for permission and its notifications follow hot-plug, and a capture session with a video
-/// data output delivers IOSurface-backed BGRA pixel buffers, which the window draws as they are (an external texture
+/// data output delivers IOSurface-backed NV12 pixel buffers ('420v' or '420f'), which the window draws as they are (an external texture
 /// over the IOSurface): no copy.
 /// </summary>
 internal sealed unsafe class AppleCameraBackend : ICameraBackend, ICameraPermission
@@ -216,7 +216,7 @@ internal sealed unsafe class AppleCameraBackend : ICameraBackend, ICameraPermiss
         return [.. list];
     }
 
-    /// <summary>AVFoundation converts whatever the camera delivers into BGRA on its own hardware path: every format costs the same.</summary>
+    /// <summary>AVFoundation converts whatever the camera delivers into the biplanar 4:2:0 format asked for: every format costs the same.</summary>
     public int PixelFormatCost(CameraPixelFormat format) => 0;
 
     public IDisposable Open(CameraDevice device, CameraFormat format, double frameRate, FrameMailbox mailbox, ICameraStreamListener listener) =>

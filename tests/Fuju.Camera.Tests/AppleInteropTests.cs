@@ -1,3 +1,4 @@
+using Fuju.Graphics;
 using System.Runtime.InteropServices;
 using System.Text;
 using Fuju.Camera.Apple;
@@ -68,7 +69,8 @@ public sealed class AppleInteropTests
     [TestMethod]
     public void ConstantsAreTheHeaders()
     {
-        Header(0x42475241, CoreMedia.PixelFormat32Bgra); // kCVPixelFormatType_32BGRA = 'BGRA'
+        Header(0x34323076, CoreMedia.PixelFormat420Video); // kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange = '420v'
+        Header(0x34323066, CoreMedia.PixelFormat420Full); // kCVPixelFormatType_420YpCbCr8BiPlanarFullRange = '420f'
         Header(1, (long)CoreMedia.LockReadOnly); // kCVPixelBufferLock_ReadOnly
         Header(2, ObjC.RtldNow); // RTLD_NOW in dlfcn.h
 
@@ -104,5 +106,25 @@ public sealed class AppleInteropTests
         Assert.AreEqual(CameraFailure.Other, AppleCaptureStream.ClassifyCode(-11800));
         Assert.IsTrue(AppleCaptureStream.IsInUse(3));
         Assert.IsFalse(AppleCaptureStream.IsInUse(2)); // AudioDeviceInUseByAnotherClient
+    }
+
+    [TestMethod]
+    public void CaptureFormatFollowsTheDeviceAndColorimetryTheBuffer()
+    {
+        Assert.AreEqual(CoreMedia.PixelFormat420Video, AppleCaptureStream.CapturePixelFormat(CoreMedia.PixelFormat420Video));
+        Assert.AreEqual(CoreMedia.PixelFormat420Full, AppleCaptureStream.CapturePixelFormat(CoreMedia.PixelFormat420Full));
+        Assert.AreEqual(CoreMedia.PixelFormat420Full, AppleCaptureStream.CapturePixelFormat(0x79757679)); // '2vuy', converted
+
+        var none = AppleCaptureStream.MatrixAttachment.None;
+        Assert.AreEqual(new VideoColorimetry(VideoColorMatrix.Bt601, VideoColorRange.Limited),
+            AppleCaptureStream.Colorimetry(CoreMedia.PixelFormat420Video, none, 480));
+        Assert.AreEqual(new VideoColorimetry(VideoColorMatrix.Bt709, VideoColorRange.Full),
+            AppleCaptureStream.Colorimetry(CoreMedia.PixelFormat420Full, none, 1080));
+        Assert.AreEqual(new VideoColorimetry(VideoColorMatrix.Bt601, VideoColorRange.Full),
+            AppleCaptureStream.Colorimetry(CoreMedia.PixelFormat420Full, AppleCaptureStream.MatrixAttachment.Bt601, 1080));
+        Assert.AreEqual(new VideoColorimetry(VideoColorMatrix.Bt709, VideoColorRange.Limited),
+            AppleCaptureStream.Colorimetry(CoreMedia.PixelFormat420Video, AppleCaptureStream.MatrixAttachment.Bt709, 480));
+        Assert.AreEqual(VideoColorMatrix.Bt2020,
+            AppleCaptureStream.Colorimetry(CoreMedia.PixelFormat420Video, AppleCaptureStream.MatrixAttachment.Bt2020, 480).Matrix);
     }
 }

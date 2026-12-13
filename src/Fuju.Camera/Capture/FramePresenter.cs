@@ -210,7 +210,8 @@ internal sealed class FramePresenter
 
     private void ShowSurface(CameraFrame frame, AppWindow window)
     {
-        var descriptor = new ExternalTextureDescriptor(frame.SurfaceKind, frame.Surface, frame.Width, frame.Height, frame.SurfaceFormat);
+        var descriptor = new ExternalTextureDescriptor(frame.SurfaceKind, frame.Surface, frame.Width, frame.Height, frame.SurfaceFormat,
+            colorimetry: frame.Colorimetry);
         _clock++;
         int at = -1, oldest = 0;
         for (int i = 0; i < _surfaces.Length; i++)

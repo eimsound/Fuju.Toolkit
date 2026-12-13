@@ -55,15 +55,84 @@ internal sealed unsafe class AppleCaptureStream : IDisposable, ICameraFrameOwner
     /// </summary>
     internal static ReadOnlySpan<byte> DelegateMethodTypes => "v@:@^{opaqueCMSampleBuffer=}@\0"u8;
 
-    /// <summary>
-    /// The seam of the frames' format: what AVFoundation is asked for and what the window imports. BGRA, which
-    /// AVFoundation converts to, because Metal imports no NV12 IOSurface yet; with that import, '420f' and an NV12
-    /// external texture here draw the camera's own frames without the conversion.
-    /// </summary>
-    private const uint CapturePixelFormat = CoreMedia.PixelFormat32Bgra;
+    private static nint s_matrixKey;
+    private static nint s_matrix601;
+    private static nint s_matrix709;
+    private static nint s_matrix2020;
 
-    /// <summary>The window's format of <see cref="CapturePixelFormat"/>'s IOSurfaces.</summary>
-    private const ExternalTexturePixelFormat SurfacePixelFormat = ExternalTexturePixelFormat.Bgra8Unorm;
+    /// <summary>
+    /// The pixel format AVFoundation is asked for: the biplanar 4:2:0 format of the active format's own samples, so that
+    /// it converts nothing: '420v' when the device's format is video range, '420f' otherwise (the format of a camera
+    /// whose own subtype is another, which AVFoundation converts to full range). CoreVideo/CVPixelBuffer.h
+    /// (kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange and ...FullRange) and CMFormatDescription.h
+    /// (<c>CMFormatDescriptionGetMediaSubType</c>, the codec type of a video format description, a pixel format for
+    /// uncompressed video).
+    /// </summary>
+    internal static uint CapturePixelFormat(uint deviceSubType) =>
+        deviceSubType == CoreMedia.PixelFormat420Video ? CoreMedia.PixelFormat420Video : CoreMedia.PixelFormat420Full;
+
+    /// <summary>Which matrix a buffer's <c>kCVImageBufferYCbCrMatrixKey</c> attachment names.</summary>
+    internal enum MatrixAttachment : byte
+    {
+        None,
+        Bt601,
+        Bt709,
+        Bt2020,
+        Other,
+    }
+
+    /// <summary>
+    /// How the samples of a buffer map to RGB: the range is the pixel format's (CVPixelBuffer.h: '420v' is luma 16..235
+    /// and chroma 16..240, '420f' is luma 0..255 and chroma 1..255); the matrix is the buffer's attachment
+    /// (CVImageBuffer.h: kCVImageBufferYCbCrMatrix_ITU_R_601_4, _709_2, _2020), and without one the default of
+    /// <see cref="VideoColorimetry.Default"/>, BT.709 from 720 rows up and BT.601 below, as CVImageBuffer.h's text for
+    /// a buffer without the attachment leaves to the reader. A matrix Fuju has no name for (SMPTE 240M) takes the same default.
+    /// </summary>
+    internal static VideoColorimetry Colorimetry(uint pixelFormat, MatrixAttachment matrix, int height)
+    {
+        VideoColorRange range = pixelFormat == CoreMedia.PixelFormat420Full ? VideoColorRange.Full : VideoColorRange.Limited;
+        VideoColorMatrix m = matrix switch
+        {
+            MatrixAttachment.Bt601 => VideoColorMatrix.Bt601,
+            MatrixAttachment.Bt709 => VideoColorMatrix.Bt709,
+            MatrixAttachment.Bt2020 => VideoColorMatrix.Bt2020,
+            _ => VideoColorimetry.Default(height).Matrix,
+        };
+        return new VideoColorimetry(m, range);
+    }
+
+    private static void LoadMatrixSymbols()
+    {
+        if (s_matrixKey != 0)
+            return;
+        s_matrix601 = ObjC.PointerSymbol("kCVImageBufferYCbCrMatrix_ITU_R_601_4"u8);
+        s_matrix709 = ObjC.PointerSymbol("kCVImageBufferYCbCrMatrix_ITU_R_709_2"u8);
+        s_matrix2020 = ObjC.PointerSymbol("kCVImageBufferYCbCrMatrix_ITU_R_2020"u8);
+        s_matrixKey = ObjC.PointerSymbol("kCVImageBufferYCbCrMatrixKey"u8);
+    }
+
+    private static MatrixAttachment ReadMatrix(nint pixels)
+    {
+        if (s_matrixKey == 0)
+            return MatrixAttachment.None;
+        nint value = CoreMedia.CVBufferCopyAttachment(pixels, s_matrixKey, 0);
+        if (value == 0)
+            return MatrixAttachment.None;
+        try
+        {
+            if (s_matrix709 != 0 && CoreMedia.CFEqual(value, s_matrix709))
+                return MatrixAttachment.Bt709;
+            if (s_matrix601 != 0 && CoreMedia.CFEqual(value, s_matrix601))
+                return MatrixAttachment.Bt601;
+            if (s_matrix2020 != 0 && CoreMedia.CFEqual(value, s_matrix2020))
+                return MatrixAttachment.Bt2020;
+            return MatrixAttachment.Other;
+        }
+        finally
+        {
+            CoreMedia.CFRelease(value);
+        }
+    }
 
     private static nint s_delegateClass;
     private static nint s_handleOffset;
@@ -88,6 +157,7 @@ internal sealed unsafe class AppleCaptureStream : IDisposable, ICameraFrameOwner
     private nint _disconnectObserver;
     private int _stopped;
     private int _failed;
+    private uint _capturePixelFormat = CoreMedia.PixelFormat420Full;
 
     public AppleCaptureStream(AppleCameraBackend backend, CameraDevice device, CameraFormat format, double frameRate,
         FrameMailbox mailbox, ICameraStreamListener listener)
@@ -173,7 +243,6 @@ internal sealed unsafe class AppleCaptureStream : IDisposable, ICameraFrameOwner
 
         _session = Msg.Id(Msg.Id(ObjC.Class("AVCaptureSession"u8), Sels.Alloc), Sels.Init);
         nint output = Msg.Id(Msg.Id(ObjC.Class("AVCaptureVideoDataOutput"u8), Sels.Alloc), Sels.Init);
-        Msg.Void(output, Sel.SetVideoSettings, VideoSettings());
         Msg.VoidBool(output, Sel.SetDiscardsLate, 1);
         _delegate = NewDelegate();
         Msg.Void(output, Sel.SetDelegate, _delegate, _queue);
@@ -196,6 +265,9 @@ internal sealed unsafe class AppleCaptureStream : IDisposable, ICameraFrameOwner
         bool locked = Msg.Bool(device, Sel.LockForConfiguration, (nint)(&error)) != 0;
         if (locked)
             ApplyFormat(device);
+        // After the format: the pixel format asked for follows the device's own.
+        LoadMatrixSymbols();
+        Msg.Void(output, Sel.SetVideoSettings, VideoSettings(_capturePixelFormat));
         Msg.Void(_session, Sel.CommitConfiguration);
         ObserveSession();
         Msg.Void(_session, Sel.StartRunning);
@@ -224,6 +296,7 @@ internal sealed unsafe class AppleCaptureStream : IDisposable, ICameraFrameOwner
                 if (_frameRate < min - 0.01 || _frameRate > max + 0.01)
                     continue;
                 Msg.Void(device, Sel.SetActiveFormat, format);
+                _capturePixelFormat = CapturePixelFormat(CoreMedia.CMFormatDescriptionGetMediaSubType(Msg.Id(format, Sel.FormatDescription)));
                 // A duration outside the range raises; at either end the range's own durations are used.
                 CMTime duration = _frameRate >= max - 0.01 ? Msg.Time(range, Sel.MinFrameDuration)
                     : _frameRate <= min + 0.01 ? Msg.Time(range, Sel.MaxFrameDuration)
@@ -235,14 +308,14 @@ internal sealed unsafe class AppleCaptureStream : IDisposable, ICameraFrameOwner
         }
     }
 
-    private static nint VideoSettings()
+    private static nint VideoSettings(uint pixelFormat)
     {
         nint pixelFormatKey = ObjC.PointerSymbol("kCVPixelBufferPixelFormatTypeKey"u8);
         nint surfaceKey = ObjC.PointerSymbol("kCVPixelBufferIOSurfacePropertiesKey"u8);
         nint* keys = stackalloc nint[2];
         nint* values = stackalloc nint[2];
         keys[0] = pixelFormatKey;
-        values[0] = Msg.IdUInt(ObjC.Class("NSNumber"u8), Sel.NumberWithUnsignedInt, CapturePixelFormat);
+        values[0] = Msg.IdUInt(ObjC.Class("NSNumber"u8), Sel.NumberWithUnsignedInt, pixelFormat);
         keys[1] = surfaceKey;
         values[1] = Msg.Id(ObjC.Class("NSDictionary"u8), Sel.Dictionary);
         return Msg.Id(ObjC.Class("NSDictionary"u8), Sel.DictionaryWithObjectsForKeys, (nint)values, (nint)keys, (nuint)(surfaceKey != 0 ? 2 : 1));
@@ -378,19 +451,24 @@ internal sealed unsafe class AppleCaptureStream : IDisposable, ICameraFrameOwner
         frame.Height = (int)CoreMedia.CVPixelBufferGetHeight(pixels);
         frame.Rotation = _rotation;
         frame.Mirrored = _mirrored;
+        uint format = CoreMedia.CVPixelBufferGetPixelFormatType(pixels);
+        frame.Colorimetry = Colorimetry(format, ReadMatrix(pixels), frame.Height);
         nint surface = CoreMedia.CVPixelBufferGetIOSurface(pixels);
         if (surface != 0)
         {
+            // The biplanar IOSurface itself: the window imports its two planes and converts them on the GPU.
             frame.SurfaceKind = ExternalTextureKind.IOSurface;
             frame.Surface = surface;
-            frame.SurfaceFormat = SurfacePixelFormat;
+            frame.SurfaceFormat = ExternalTexturePixelFormat.Nv12;
         }
         else if (CoreMedia.CVPixelBufferLockBaseAddress(pixels, CoreMedia.LockReadOnly) == 0)
         {
             frame.Token2 = 1; // Locked: unlocked on release.
-            frame.Memory = CameraFrameMemory.Bgra;
-            frame.Plane0 = CoreMedia.CVPixelBufferGetBaseAddress(pixels);
-            frame.Stride0 = (int)CoreMedia.CVPixelBufferGetBytesPerRow(pixels);
+            frame.Memory = CameraFrameMemory.Nv12;
+            frame.Plane0 = CoreMedia.CVPixelBufferGetBaseAddressOfPlane(pixels, 0);
+            frame.Stride0 = (int)CoreMedia.CVPixelBufferGetBytesPerRowOfPlane(pixels, 0);
+            frame.Plane1 = CoreMedia.CVPixelBufferGetBaseAddressOfPlane(pixels, 1);
+            frame.Stride1 = (int)CoreMedia.CVPixelBufferGetBytesPerRowOfPlane(pixels, 1);
         }
 
         _mailbox.Publish(frame);
@@ -424,14 +502,18 @@ internal sealed unsafe class AppleCaptureStream : IDisposable, ICameraFrameOwner
     bool ICameraFrameOwner.TryReadRgba(CameraFrame frame, Span<byte> rgba)
     {
         nint pixels = frame.Token;
-        if (pixels == 0 || CoreMedia.CVPixelBufferGetPixelFormatType(pixels) != CoreMedia.PixelFormat32Bgra ||
+        uint format = pixels == 0 ? 0 : CoreMedia.CVPixelBufferGetPixelFormatType(pixels);
+        if (format is not (CoreMedia.PixelFormat420Video or CoreMedia.PixelFormat420Full) ||
             CoreMedia.CVPixelBufferLockBaseAddress(pixels, CoreMedia.LockReadOnly) != 0)
             return false;
         try
         {
-            int stride = (int)CoreMedia.CVPixelBufferGetBytesPerRow(pixels);
-            var bgra = new ReadOnlySpan<byte>((void*)CoreMedia.CVPixelBufferGetBaseAddress(pixels), (stride * (frame.Height - 1)) + (frame.Width * 4));
-            PixelConversion.BgraToRgba(bgra, stride, frame.Width, frame.Height, rgba);
+            int lumaStride = (int)CoreMedia.CVPixelBufferGetBytesPerRowOfPlane(pixels, 0);
+            int chromaStride = (int)CoreMedia.CVPixelBufferGetBytesPerRowOfPlane(pixels, 1);
+            var luma = new ReadOnlySpan<byte>((void*)CoreMedia.CVPixelBufferGetBaseAddressOfPlane(pixels, 0), (lumaStride * (frame.Height - 1)) + frame.Width);
+            var chroma = new ReadOnlySpan<byte>((void*)CoreMedia.CVPixelBufferGetBaseAddressOfPlane(pixels, 1),
+                (chromaStride * (((frame.Height + 1) / 2) - 1)) + (((frame.Width + 1) / 2) * 2));
+            PixelConversion.Nv12ToRgba(luma, lumaStride, chroma, chromaStride, frame.Width, frame.Height, frame.Colorimetry, rgba);
             return true;
         }
         finally

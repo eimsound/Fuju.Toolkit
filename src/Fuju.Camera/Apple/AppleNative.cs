@@ -13,6 +13,7 @@ internal static class AppleLibraries
     public const string ObjC = "/usr/lib/libobjc.A.dylib";
     public const string CoreMedia = "/System/Library/Frameworks/CoreMedia.framework/CoreMedia";
     public const string CoreVideo = "/System/Library/Frameworks/CoreVideo.framework/CoreVideo";
+    public const string CoreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
 
     /// <summary>Loaded at run time: its classes are looked up by name and nothing imports from it.</summary>
     public const string AVFoundation = "/System/Library/Frameworks/AVFoundation.framework/AVFoundation";
@@ -349,8 +350,31 @@ internal static unsafe partial class CoreMedia
     [LibraryImport(AppleLibraries.CoreVideo)]
     public static partial void CVPixelBufferRelease(nint pixelBuffer);
 
-    /// <summary><c>kCVPixelFormatType_32BGRA</c>, 'BGRA' in CoreVideo/CVPixelBuffer.h.</summary>
-    public const uint PixelFormat32Bgra = 0x42475241; // 'BGRA'
+    // CoreVideo/CVPixelBuffer.h: size_t CVPixelBufferGetBaseAddressOfPlane / GetBytesPerRowOfPlane (buffer, size_t plane).
+    [LibraryImport(AppleLibraries.CoreVideo)]
+    public static partial nint CVPixelBufferGetBaseAddressOfPlane(nint pixelBuffer, nuint plane);
+
+    [LibraryImport(AppleLibraries.CoreVideo)]
+    public static partial nuint CVPixelBufferGetBytesPerRowOfPlane(nint pixelBuffer, nuint plane);
+
+    // CoreVideo/CVBuffer.h: CFTypeRef CVBufferCopyAttachment(buffer, key, CVAttachmentMode *): retained, macOS 12 and iOS 15
+    // on; the Get form is deprecated. The mode is not wanted (NULL).
+    [LibraryImport(AppleLibraries.CoreVideo)]
+    public static partial nint CVBufferCopyAttachment(nint buffer, nint key, nint attachmentMode);
+
+    // CoreFoundation/CFBase.h: Boolean CFEqual(CFTypeRef, CFTypeRef) (an unsigned char) and void CFRelease(CFTypeRef).
+    [LibraryImport(AppleLibraries.CoreFoundation)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool CFEqual(nint a, nint b);
+
+    [LibraryImport(AppleLibraries.CoreFoundation)]
+    public static partial void CFRelease(nint cf);
+
+    /// <summary><c>kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange</c>, '420v' in CoreVideo/CVPixelBuffer.h: luma 16..235, chroma 16..240.</summary>
+    public const uint PixelFormat420Video = 0x34323076; // '420v'
+
+    /// <summary><c>kCVPixelFormatType_420YpCbCr8BiPlanarFullRange</c>, '420f' in CoreVideo/CVPixelBuffer.h: luma 0..255, chroma 1..255.</summary>
+    public const uint PixelFormat420Full = 0x34323066; // '420f'
 
     /// <summary><c>kCVPixelBufferLock_ReadOnly</c>, 0x00000001 in CoreVideo/CVPixelBuffer.h.</summary>
     public const ulong LockReadOnly = 1;
