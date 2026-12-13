@@ -573,6 +573,41 @@ public sealed class GlassTests
         Assert.AreEqual(surface.PointerLocal.X - expectedBoundsX, pointerParam.X, 0.001f);
     }
 
+    private static UITest MountSegmentBarInScrollView(Func<int> selected, Action<int> set, out GlassSegmentBarNode bar, out ScrollViewNode scroll)
+    {
+        GlassSegmentBarNode b = GlassSegmentBar(selected, set, "One", "Two", "Three");
+        ScrollViewNode view = null!;
+        UITest ui = UITest.Mount(() => view = ScrollView(Column(Stack(b).Width(360).Height(96), Stack().Height(600))).Height(120), new Size(360, 120));
+        bar = b;
+        scroll = view;
+        return ui;
+    }
+
+    [TestMethod]
+    public void AVerticalTouchDragOnASegmentBarInAScrollViewScrollsItAndLeavesTheSelection()
+    {
+        int selected = 0;
+        using UITest ui = MountSegmentBarInScrollView(() => selected, i => selected = i, out GlassSegmentBarNode bar, out ScrollViewNode scroll);
+
+        ui.Swipe(bar.Items[0], 0, -40);
+
+        Assert.IsGreaterThan(0f, scroll.ScrollOffset.Y);
+        Assert.AreEqual(0, selected);
+    }
+
+    [TestMethod]
+    public void AHorizontalTouchDragOnASegmentBarInAScrollViewSelectsAndDoesNotScroll()
+    {
+        int selected = 0;
+        using UITest ui = MountSegmentBarInScrollView(() => selected, i => selected = i, out GlassSegmentBarNode bar, out ScrollViewNode scroll);
+
+        ui.Swipe(bar.Items[0], bar.Items[2].Bounds.X - bar.Items[0].Bounds.X, 0);
+        ui.RunAnimations();
+
+        Assert.AreEqual(0f, scroll.ScrollOffset.Y);
+        Assert.AreEqual(2, selected);
+    }
+
     [TestMethod]
     public void GlassSegmentBarClickSlidesSmoothlyAdaptsWidthAndOvershootsBeforeSettling()
     {

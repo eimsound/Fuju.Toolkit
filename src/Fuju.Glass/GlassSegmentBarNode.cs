@@ -150,7 +150,7 @@ public sealed class GlassSegmentBarNode : Layout, IAnimator
         this.Role(SemanticRole.TabList);
         this.Focusable(true);
         this.OnControlKeyDown(OnKeyDown);
-        this.Draggable(OnDrag, threshold: 0f);
+        this.Draggable(OnDrag, threshold: 0f, axis: Orientation.Horizontal); // A finger moving vertically scrolls the page.
         this.OnPointerMoved(HandleHoverMoved);
 
         Binding<int>.Start(this, () => SelectedIndex, static (n, v) => ((GlassSegmentBarNode)n).OnSelectionChanged(v));

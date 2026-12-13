@@ -40,7 +40,7 @@ public sealed class RatingNode : Layout
         _maxRating = Math.Max(1, maxRating);
         this.Style(s_style ??= Freeze(new Style().FocusVisible(static s => s.FocusVisual())))
             .Focusable()
-            .Draggable(OnDrag)
+            .Draggable(OnDrag, axis: Orientation.Horizontal) // A finger moving vertically scrolls the page (Drag.cs: axis).
             .OnPointerMoved(OnPointerMoved)
             .OnPointerPressed(OnPointerPressed)
             .OnPointerReleased(OnPointerReleased)

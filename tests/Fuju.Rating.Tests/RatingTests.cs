@@ -43,6 +43,40 @@ public sealed class RatingTests
         ui.RunUntilIdle();
     }
 
+    private static UITest MountRatingInScrollView(Signal<double?> stars, out ScrollViewNode scroll)
+    {
+        ScrollViewNode view = null!;
+        UITest ui = UITest.Mount(() => view = ScrollView(Column(
+            RatingUI.Rating(() => stars.Value, v => stars.Value = v).TestId("rating"),
+            Stack().Height(600))).Height(100), new Size(300, 100));
+        scroll = view;
+        return ui;
+    }
+
+    [TestMethod]
+    public void AVerticalTouchDragInAScrollViewScrollsItAndLeavesTheRating()
+    {
+        Signal<double?> stars = new(null);
+        using UITest ui = MountRatingInScrollView(stars, out ScrollViewNode scroll);
+
+        ui.Swipe(ui.FindByTestId("rating"), 0, -40);
+
+        Assert.IsGreaterThan(0f, scroll.ScrollOffset.Y);
+        Assert.IsNull(stars.Value);
+    }
+
+    [TestMethod]
+    public void AHorizontalTouchDragInAScrollViewSetsTheRatingAndDoesNotScroll()
+    {
+        Signal<double?> stars = new(null);
+        using UITest ui = MountRatingInScrollView(stars, out ScrollViewNode scroll);
+
+        ui.Swipe(ui.FindByTestId("rating"), 40, 0);
+
+        Assert.AreEqual(0f, scroll.ScrollOffset.Y);
+        Assert.IsNotNull(stars.Value);
+    }
+
     [TestMethod]
     public void ClickingAStarSetsTheRatingAndClickingItAgainClearsIt()
     {
