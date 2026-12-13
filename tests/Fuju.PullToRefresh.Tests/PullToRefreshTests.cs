@@ -549,6 +549,30 @@ public sealed class PullToRefreshTests
         Assert.AreEqual(0, probe.Requests);
     }
 
+    [TestMethod]
+    public void ItemsARefreshAtTheTopBringsShowWithoutScrollingToThem()
+    {
+        Signal<int[]> items = new([3, 4, 5, 6, 7, 8]);
+        ListNode<int, int> list = null!;
+        List<RefreshDeferral> deferrals = [];
+        using UITest ui = UITest.Mount(() =>
+        {
+            list = List(() => items.Value, static i => i, static i => Stack(Text($"Message {i}")).Height(50));
+            return Column(PullToRefreshUI.PullToRefresh(list, e => deferrals.Add(e.GetDeferral())).Width(Size).Height(Size)).Padding(Inset);
+        }, new Size(300, 300));
+
+        Trackpad(ui, 0, -120);
+        Assert.HasCount(1, deferrals);
+
+        // The refresh brings items before the first: a list at its very top shows them (Fuju's List keeps its place only below the top).
+        items.Value = [1, 2, .. items.Value];
+        deferrals[0].Complete();
+        Settle(ui);
+        Assert.AreEqual(0, list.FirstVisibleIndex);
+        Assert.AreEqual(0, list.ScrollOffset.Y);
+        Assert.IsNotNull(ui.TryFind(n => n is TextNode t && t.Content == "Message 1"), "The first of the new items is shown.");
+    }
+
     /// <summary>Whether a pixel within a rectangle (window coordinates) is close to a colour.</summary>
     private static bool Shows(UITest ui, Image image, Rect area, Color color)
     {

@@ -100,14 +100,14 @@ internal sealed partial class PullToRefreshDemo : Component
             Photos = [.. fresh, .. Photos];
         else
             Messages = atEnd ? [.. Messages, .. fresh] : [.. fresh, .. Messages];
-        // A list keeps the item in view where it was when items arrive before it; a refresh shows what it brought, so
-        // the list takes the new items in now and scrolls to them.
-        Reactive.Flush();
-        ListNode<int, int>? list = photos ? _photoList : _messageList;
+        // A list scrolled to its very top shows items inserted before the first, so a pull from the start needs nothing more.
+        // One pulled from its end does not follow items appended after the last: it takes them in now and scrolls to them.
         if (atEnd)
-            list?.ScrollToItem(fresh[^1], ScrollAlignment.End);
-        else
-            list?.ScrollToItem(fresh[0]);
+        {
+            Reactive.Flush();
+            (photos ? _photoList : _messageList)?.ScrollToItem(fresh[^1], ScrollAlignment.End);
+        }
+
         deferral.Complete();
     }
 
