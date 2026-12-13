@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <Description>A rich text editor for Fuju in Fluent's style, as WinUI's RichEditBox: paragraphs with alignment, indents, lists and spacing; bold, italic, underline, strikethrough, fonts, sizes, colours and links; undo and redo; plain text, Markdown and HTML in and out; and a formatting toolbar.</Description>
+    <PackageTags>ui;gui;native-aot;fuju;rich-text;editor;richeditbox;wysiwyg</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Fuju.Fluent" Version="$(FujuVersion)" />
+    <PackageReference Include="Fuju.Icons.Fluent" Version="$(FujuVersion)" />
+    <ProjectReference Include="../Fuju.Markdown/Fuju.Markdown.csproj" />
+  </ItemGroup>
+
+  <!-- The rope that holds the text: Fuju.Editor's, compiled here from its one source file. -->
+  <ItemGroup>
+    <Compile Include="../Fuju.Editor/Document/Rope.cs" Link="Document/Rope.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Fuju.Graphics" />
+    <Using Include="Fuju.Styling" />
+    <Using Include="Fuju.Theming" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fuju.RichText.Tests" />
+  </ItemGroup>
+
+</Project>
