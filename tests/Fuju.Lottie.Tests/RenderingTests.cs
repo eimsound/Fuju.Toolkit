@@ -61,6 +61,21 @@ public sealed class RenderingTests
     }
 
     [TestMethod]
+    public void AFilledAnimationIsClippedToItsBox()
+    {
+        // 100 by 100 filled into 100 by 50: scaled to the width, centred, its top and bottom quarters outside the box.
+        string json = AnimationJson(ShapeLayer(Rect(50, 50, 100, 100) + "," + Fill(1, 0, 0)));
+        using UITest ui = UITest.Mount(
+            () => Column(LottieUI.Lottie(LottieSource.FromString(json)).Playing(false).Stretch(Stretch.UniformToFill).Width(100).Height(50)),
+            new Size(100, 100));
+        Image image = ui.Capture();
+        AssertRed(image, 50, 2);
+        AssertRed(image, 50, 47);
+        AssertNotRed(image, 50, 53);
+        AssertNotRed(image, 50, 70);
+    }
+
+    [TestMethod]
     public void ALayerTurnedAQuarterTurnsItsShape()
     {
         string turned = """{"a":{"a":0,"k":[50,50]},"p":{"a":0,"k":[50,50]},"r":{"a":0,"k":90}}""";

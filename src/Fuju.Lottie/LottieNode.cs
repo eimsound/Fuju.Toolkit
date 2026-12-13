@@ -413,7 +413,13 @@ public sealed class LottieNode : Node, IAnimator
 
         // The frame, in the node's coordinates, its curves flattened (where they must be) within a quarter of a device pixel.
         _evaluator.Evaluate(_playback.Frame, _list, view, 0.25f / MathF.Max(context.Scale, 1e-3f));
+        // Filled or unscaled, the animation may be larger than the box: what lies outside it is not shown, as an image's.
+        bool clips = _stretch is Fuju.Stretch.UniformToFill or Fuju.Stretch.None;
+        if (clips && !context.PushClip(box, default))
+            return;
         _painter.Paint(context, _list, WindowHost?.TextSystem);
+        if (clips)
+            context.PopClip();
     }
 
     /// <inheritdoc/>

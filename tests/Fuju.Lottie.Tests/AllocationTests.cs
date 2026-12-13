@@ -89,8 +89,10 @@ public sealed class AllocationTests
         LottieNode node = ui.FindByTestId<LottieNode>("lottie");
         ui.AdvanceTime(TimeSpan.FromSeconds(2.5)); // Every frame of the animation once, so that its text is shaped.
         Assert.IsTrue(node.IsRunning);
+        double before = node.DisplayList.Frame;
         Allocations.AssertNone(32, _ => ui.AdvanceTime(TimeSpan.FromMilliseconds(16)), "Frames of a playing animation");
+        Assert.AreNotEqual(before, node.DisplayList.Frame, "The measured steps painted frames.");
         Assert.IsTrue(node.DisplayList.Commands.Length > 0);
-        Assert.AreNotEqual(LottieFallbacks.None, node.Fallbacks); // The frames were drawn: the fixture has dashes.
+        Assert.AreNotEqual(LottieFallbacks.None, node.Fallbacks); // Drawn: the fixture has dashes.
     }
 }
