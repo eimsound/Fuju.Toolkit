@@ -1,4 +1,5 @@
 using System.Globalization;
+using Fuju.Editing;
 
 namespace Fuju.Editor;
 
@@ -14,41 +15,14 @@ internal static class TextUnits
 
     public static bool IsWordChar(char c) => ClassOf(c) == 1;
 
-    /// <summary>The offset after the grapheme at <paramref name="offset"/> (a line break counts as one).</summary>
-    public static int NextGrapheme(CodeDocument document, int offset)
-    {
-        Rope rope = document.Rope;
-        if (offset >= rope.Length)
-            return rope.Length;
-        if (rope[offset] == '\n')
-            return offset + 1;
-        int line = rope.LineOf(offset);
-        int start = rope.LineStart(line);
-        ReadOnlySpan<char> text = document.Span(start, document.LineEnd(line, start) - start);
-        int local = offset - start;
-        return offset + Math.Max(1, StringInfo.GetNextTextElementLength(text[local..]));
-    }
+    /// <summary>
+    /// The offset after the grapheme at <paramref name="offset"/> (a line break counts as one): Fuju's grapheme clusters,
+    /// the caret stops the layout places carets at and screen readers step by.
+    /// </summary>
+    public static int NextGrapheme(CodeDocument document, int offset) => TextBoundaries.NextGrapheme(document.Source, offset);
 
     /// <summary>The offset of the grapheme before <paramref name="offset"/>.</summary>
-    public static int PreviousGrapheme(CodeDocument document, int offset)
-    {
-        Rope rope = document.Rope;
-        if (offset <= 0)
-            return 0;
-        if (rope[offset - 1] == '\n')
-            return offset - 1;
-        int line = rope.LineOf(offset);
-        int start = rope.LineStart(line);
-        ReadOnlySpan<char> text = document.Span(start, offset - start);
-        int i = 0, previous = 0;
-        while (i < text.Length)
-        {
-            previous = i;
-            i += Math.Max(1, StringInfo.GetNextTextElementLength(text[i..]));
-        }
-
-        return start + previous;
-    }
+    public static int PreviousGrapheme(CodeDocument document, int offset) => TextBoundaries.PreviousGrapheme(document.Source, offset);
 
     /// <summary>
     /// Windows' and Visual Studio Code's word step to the right: past the rest of the run the caret is in, then past white
