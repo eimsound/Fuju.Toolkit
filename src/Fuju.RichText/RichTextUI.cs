@@ -45,16 +45,16 @@ public static class RichTextUI
     public static ColumnLayout RichTextEditor(RichTextDocument? document = null) => RichTextEditor(document, out _);
 
     /// <summary>
-    /// A row of Fluent buttons for an editor: bold, italic, underline and strikethrough; bulleted and numbered lists and
+    /// A row, wrapping when it is narrow, of Fluent buttons for an editor: bold, italic, underline and strikethrough; bulleted and numbered lists and
     /// indentation; alignment; a link; undo and redo. Each shows the selection's state (a mixed selection shows none),
     /// and the editor keeps the focus when a button acts.
     /// </summary>
     /// <param name="editor">The editor the buttons format.</param>
-    public static RowLayout Toolbar(RichTextNode editor)
+    public static WrapLayout Toolbar(RichTextNode editor)
     {
         ArgumentNullException.ThrowIfNull(editor);
         RichTextStrings strings = RichTextStrings.Current;
-        return UI.Row(
+        return UI.Wrap(
                 CharacterToggle(editor, FluentIcons.TextBold16Regular, strings.Bold, CharacterProperties.Bold),
                 CharacterToggle(editor, FluentIcons.TextItalic16Regular, strings.Italic, CharacterProperties.Italic),
                 CharacterToggle(editor, FluentIcons.TextUnderline16Regular, strings.Underline, CharacterProperties.Underline),
@@ -77,8 +77,7 @@ public static class RichTextUI
                 Divider(),
                 Command(editor, FluentIcons.ArrowUndo16Regular, strings.Undo, () => editor.Undo()),
                 Command(editor, FluentIcons.ArrowRedo16Regular, strings.Redo, () => editor.Redo()))
-            .Gap(2)
-            .AlignItems(Align.Center)
+            .Gap(2, 2)
             .AccessibleName(strings.Toolbar);
     }
 
