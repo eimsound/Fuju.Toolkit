@@ -13,7 +13,7 @@ public sealed partial class CodeEditorNode
     {
         EditorSelection s = _model.Primary;
         semantics.RoleDescription(EditorStrings.Current.RoleDescription)
-            .Value(SemanticText())
+            .Value(SemanticValue())
             .TextSelection(s.Anchor, s.Caret)
             .ReadOnly(IsReadOnly);
         semantics.Actions(IsReadOnly
@@ -29,7 +29,7 @@ public sealed partial class CodeEditorNode
     /// The text as assistive technology reads it: the whole document, copied once for each version of it (the core keeps
     /// the way a text input reports its text by ranges, <c>SemanticTextLayout</c>, internal).
     /// </summary>
-    private string SemanticText()
+    private string SemanticValue()
     {
         CodeDocument document = _model.Document;
         int version = document.VersionUntracked;
