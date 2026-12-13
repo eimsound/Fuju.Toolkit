@@ -486,8 +486,19 @@ public sealed class SwipeTests
         using UITest ui = Mount(s => s.StartItems(SwipeItems.Reveal(log.Item("Reply"), log.Item("Pin"))));
         MouseDrag(ui, 140);
         Point elsewhere = UITest.CenterOf(ui.FindByTestId("elsewhere"));
+        Rect bounds = SwipeOf(ui).BoundsInWindow;
+        Point inside = new(bounds.Right - 10, bounds.Y + bounds.Height / 2);
 
-        // The window hears every press and key for the swipes' sake: with one open and none, that costs nothing.
+        // The window hears every press for the swipes' sake: with one open, a press inside it costs nothing and keeps it.
+        Allocations.AssertNone(16, i =>
+        {
+            ui.Window.Down(inside);
+            ui.Window.Up(inside);
+            ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        }, "presses inside an open swipe");
+        Assert.IsTrue(SwipeOf(ui).IsOpen, "A press inside the open swipe keeps it open.");
+
+        // And with none open, presses and keys elsewhere cost nothing either.
         Allocations.AssertNone(16, i =>
         {
             ui.Window.Down(elsewhere);
