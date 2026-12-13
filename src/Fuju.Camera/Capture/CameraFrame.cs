@@ -82,6 +82,9 @@ internal sealed class CameraFrame
     /// <summary>The surface's pixel format.</summary>
     public ExternalTexturePixelFormat SurfaceFormat;
 
+    /// <summary>How the window waits for the producer of <see cref="Surface"/> (a shared Direct3D 11 texture); none by default.</summary>
+    public ExternalTextureSync SurfaceSync;
+
     /// <summary>An Android <c>AHardwareBuffer*</c> a video texture draws on the GPU; zero for none.</summary>
     public nint HardwareBuffer;
 
@@ -144,6 +147,7 @@ internal sealed class CameraFrame
         SurfaceKind = ExternalTextureKind.None;
         Surface = 0;
         SurfaceFormat = ExternalTexturePixelFormat.Bgra8Unorm;
+        SurfaceSync = default;
         HardwareBuffer = 0;
         ReleaseFence = -1;
         Memory = CameraFrameMemory.None;

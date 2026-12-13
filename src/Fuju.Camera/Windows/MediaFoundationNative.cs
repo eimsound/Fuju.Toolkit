@@ -141,6 +141,7 @@ internal static class Guids
     public static readonly Guid IMF2DBuffer = new("7dc9d5f9-9ed9-44ec-9bbf-0600bb589fbb"); // mfobjects.h: IID_IMF2DBuffer
     public static readonly Guid ID3D11Texture2D = new("6f15aaf2-d208-4e89-9ab4-489535d34f9c"); // d3d11.h: IID_ID3D11Texture2D
     public static readonly Guid IDXGIResource = new("035f3ab4-482e-4e50-b41f-8a7f8bd8960b"); // dxgi.h: IID_IDXGIResource
+    public static readonly Guid IDXGIKeyedMutex = new("9d8e1289-d7b3-465f-8126-250e349af85d"); // dxgi.h: IID_IDXGIKeyedMutex
     public static readonly Guid IDXGIDevice = new("54ec77fa-1377-44e6-8c32-88fd5f44c84c"); // dxgi.h: IID_IDXGIDevice
     public static readonly Guid ID3D10Multithread = new("9b7e4e00-342c-4106-a19f-4f2704f689f0"); // d3d10.h: IID_ID3D10Multithread
 
@@ -151,6 +152,8 @@ internal static class Guids
     public static readonly Guid AsyncCallback = new("1e3dbeac-bb43-4c35-b507-cd644464c965"); // mfreadwrite.h: MF_SOURCE_READER_ASYNC_CALLBACK
     public static readonly Guid D3DManager = new("ec822da2-e1e9-4b29-a0d8-563c719f5269"); // mfreadwrite.h: MF_SOURCE_READER_D3D_MANAGER
     public static readonly Guid HardwareTransforms = new("a634a91c-822b-41b9-a494-4de4643612b0"); // mfreadwrite.h: MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS
+    public static readonly Guid YuvMatrix = new("3e23d450-2c75-4d25-a00e-b91670d12327"); // mfapi.h: MF_MT_YUV_MATRIX
+    public static readonly Guid VideoNominalRange = new("c21b8ee5-b956-4071-8daf-325edf5cab11"); // mfapi.h: MF_MT_VIDEO_NOMINAL_RANGE
     public static readonly Guid AdvancedVideoProcessing = new("0f81da2c-b537-4672-a8b2-a681b17307a3"); // mfreadwrite.h: MF_SOURCE_READER_ENABLE_ADVANCED_VIDEO_PROCESSING
 
     public static readonly Guid MajorType = new("48eba18e-f8c9-4687-bf11-0a74c9f96a8f"); // mfapi.h: MF_MT_MAJOR_TYPE
@@ -247,6 +250,13 @@ internal static class Slots
     public const int DxgiDeviceGetAdapter = 7;
     public const int DxgiResourceGetSharedHandle = 8;
 
+    // dxgi.h: IDXGIKeyedMutexVtbl
+    public const int KeyedMutexAcquireSync = 8;
+    public const int KeyedMutexReleaseSync = 9;
+
+    // d3d11.h: ID3D11Texture2DVtbl
+    public const int Texture2DGetDesc = 10;
+
     // d3d10.h: ID3D10MultithreadVtbl
     public const int MultithreadSetMultithreadProtected = 5;
 
@@ -295,6 +305,13 @@ internal static class WinConstants
     public const uint D3D11BindRenderTarget = 0x20; // d3d11.h: D3D11_BIND_RENDER_TARGET
     public const uint D3D11CpuAccessRead = 0x20000; // d3d11.h: D3D11_CPU_ACCESS_READ
     public const uint D3D11ResourceMiscShared = 0x2; // d3d11.h: D3D11_RESOURCE_MISC_SHARED
+    public const uint D3D11ResourceMiscSharedKeyedMutex = 0x100; // d3d11.h: D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX
+    public const uint DxgiFormatNv12 = 103; // dxgiformat.h: DXGI_FORMAT_NV12
+    public const uint MfVideoTransferMatrixBt709 = 1; // mfobjects.h: MFVideoTransferMatrix_BT709
+    public const uint MfVideoTransferMatrixBt601 = 2; // mfobjects.h: MFVideoTransferMatrix_BT601
+    public const uint MfVideoTransferMatrixBt2020_10 = 4; // mfobjects.h: MFVideoTransferMatrix_BT2020_10
+    public const uint MfVideoTransferMatrixBt2020_12 = 5; // mfobjects.h: MFVideoTransferMatrix_BT2020_12
+    public const uint MfNominalRangeNormal = 1; // mfobjects.h: MFNominalRange_Normal (0_255)
     public const int D3D11MapRead = 1; // d3d11.h: D3D11_MAP_READ
     public const uint DxgiFormatB8G8R8A8Unorm = 87; // dxgiformat.h: DXGI_FORMAT_B8G8R8A8_UNORM
 
@@ -511,6 +528,29 @@ internal static unsafe class Com
         int hr = ((delegate* unmanaged<nint, nint*, int>)V(resource)[Slots.DxgiResourceGetSharedHandle])(resource, &h);
         handle = hr >= 0 ? h : 0;
         return hr;
+    }
+
+    // IDXGIKeyedMutex: HRESULT AcquireSync(UINT64 Key, DWORD dwMilliseconds), HRESULT ReleaseSync(UINT64 Key) (dxgi.h).
+    // S_OK is the only success that means the mutex is held: WAIT_TIMEOUT (258) and DXGI_ERROR_WAS_STILL_DRAWING are
+    // success codes too (a timeout is not an error).
+    public static int KeyedMutexAcquireSync(nint mutex, ulong key, uint milliseconds) =>
+        ((delegate* unmanaged<nint, ulong, uint, int>)V(mutex)[Slots.KeyedMutexAcquireSync])(mutex, key, milliseconds);
+
+    public static int KeyedMutexReleaseSync(nint mutex, ulong key) =>
+        ((delegate* unmanaged<nint, ulong, int>)V(mutex)[Slots.KeyedMutexReleaseSync])(mutex, key);
+
+    // ID3D11Texture2D: void GetDesc(D3D11_TEXTURE2D_DESC *) (d3d11.h).
+    public static Texture2DDesc Texture2DGetDesc(nint texture)
+    {
+        Texture2DDesc desc = default;
+        ((delegate* unmanaged<nint, Texture2DDesc*, void>)V(texture)[Slots.Texture2DGetDesc])(texture, &desc);
+        return desc;
+    }
+
+    public static void AddRef(nint obj)
+    {
+        if (obj != 0)
+            ((delegate* unmanaged<nint, uint>)V(obj)[Slots.AddRef])(obj);
     }
 
     // ID3D10Multithread

@@ -5,8 +5,8 @@ namespace Fuju.Camera.Windows;
 
 /// <summary>
 /// The cameras of Windows through Media Foundation: <c>MFEnumDeviceSources</c> lists them, the configuration manager
-/// follows hot-plug, and a source reader converts each camera's frames to BGRA on the GPU, which are copied on the GPU
-/// into shared D3D11 textures the window draws as external textures. Windows asks no permission of a desktop
+/// follows hot-plug, and a source reader gives each camera's frames as NV12 on the GPU, shared D3D11 textures the window
+/// draws as external textures (copied NV12 to NV12 where the reader's own are not shared). Windows asks no permission of a desktop
 /// application in advance: access refused by the privacy settings shows when the camera is opened.
 /// </summary>
 [SupportedOSPlatform("windows")]

@@ -5,10 +5,12 @@ namespace Fuju.Camera.Windows;
 
 /// <summary>
 /// One camera capturing through an asynchronous Media Foundation source reader on a D3D11 device of its own, on the
-/// adapter of the window's renderer. The reader converts the camera's format to BGRA on the GPU; each frame is copied
-/// on the GPU into one of a ring of shared textures, one per pooled frame, so a texture is written again only after the
-/// window gave its frame back. Opening, the reader's callbacks and stopping run on thread pool and Media Foundation
-/// threads, one at a time.
+/// adapter of the window's renderer. The reader gives NV12, as the camera does or through its video processor, and the
+/// frames stay NV12 all the way: a sample's own texture is published as it is when it is shared (see
+/// <see cref="MediaFoundationFrames.Classify"/>), held until the window gave the frame back; otherwise it is copied on
+/// the GPU, NV12 to NV12, into one of a ring of shared keyed-mutex textures, one per pooled frame, written again only
+/// after the window gave its frame back. A sample in memory is published as NV12 planes. Opening, the reader's
+/// callbacks and stopping run on thread pool and Media Foundation threads, one at a time.
 /// </summary>
 [SupportedOSPlatform("windows")]
 internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOwner
@@ -26,6 +28,8 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
     private readonly int[] _inUse = new int[Pool];
     private readonly nint[] _textures = new nint[Pool];
     private readonly nint[] _shared = new nint[Pool];
+    private readonly nint[] _mutexes = new nint[Pool];
+    private readonly bool[] _locked2D = new bool[Pool];
     private nint _adapter;
     private nint _device;
     private nint _context;
@@ -37,6 +41,7 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
     private int _width;
     private int _height;
     private int _stride;
+    private VideoColorimetry _colorimetry;
     private int _outstanding;
     private int _stopped;
     private int _failed;
@@ -136,7 +141,7 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
         if (hr < 0)
             return hr;
         _reader = reader;
-        if ((hr = SelectNativeType()) < 0 || (hr = SelectOutputType()) < 0 || (hr = CreateTextures()) < 0)
+        if ((hr = SelectNativeType()) < 0 || (hr = SelectOutputType()) < 0)
             return hr;
         return Com.ReaderReadSampleAsync(_reader, WinConstants.SourceReaderFirstVideoStream);
     }
@@ -202,28 +207,22 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
     }
 
     /// <summary>
-    /// Asks the reader for BGRA with alpha, or without where its video processor gives no alpha. With
-    /// <see cref="Deliver"/>, the seam of the frames' format: BGRA and a copy into a shared texture of this stream's,
-    /// because D3D11 windows import no NV12 texture and no fence; with those, the reader's own NV12 textures would be
-    /// published as they are.
+    /// Asks the reader for NV12 (mfapi.h: MFVideoFormat_NV12): the camera's own where it gives it, else what the
+    /// reader's video processor (enabled with <c>MF_SOURCE_READER_ENABLE_ADVANCED_VIDEO_PROCESSING</c>) converts to on
+    /// the GPU. With <see cref="Deliver"/>, the seam of the frames' format. The type it answers carries the
+    /// colorimetry (<c>MF_MT_YUV_MATRIX</c>, <c>MF_MT_VIDEO_NOMINAL_RANGE</c>).
     /// </summary>
     private int SelectOutputType()
     {
-        int hr = 0;
-        foreach (uint subtype in (ReadOnlySpan<uint>)[Guids.Argb32, Guids.Rgb32])
-        {
-            nint type = 0;
-            if ((hr = Native.MFCreateMediaType(&type)) < 0)
-                return hr;
-            Com.SetGuid(type, Guids.MajorType, Guids.MediaTypeVideo);
-            Com.SetGuid(type, Guids.Subtype, Guids.Video(subtype));
-            Com.SetUInt64(type, Guids.FrameSize, ((ulong)(uint)_format.Width << 32) | (uint)_format.Height);
-            hr = Com.ReaderSetCurrentMediaType(_reader, WinConstants.SourceReaderFirstVideoStream, type);
-            Com.Release(type);
-            if (hr >= 0)
-                break;
-        }
-
+        nint type = 0;
+        int hr = Native.MFCreateMediaType(&type);
+        if (hr < 0)
+            return hr;
+        Com.SetGuid(type, Guids.MajorType, Guids.MediaTypeVideo);
+        Com.SetGuid(type, Guids.Subtype, Guids.Video(Guids.Nv12));
+        Com.SetUInt64(type, Guids.FrameSize, ((ulong)(uint)_format.Width << 32) | (uint)_format.Height);
+        hr = Com.ReaderSetCurrentMediaType(_reader, WinConstants.SourceReaderFirstVideoStream, type);
+        Com.Release(type);
         if (hr < 0)
             return hr;
         if ((hr = Com.ReaderGetCurrentMediaType(_reader, WinConstants.SourceReaderFirstVideoStream, out nint current)) < 0)
@@ -231,29 +230,41 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
         Com.GetUInt64(current, Guids.FrameSize, out ulong size);
         _width = (int)(size >> 32);
         _height = (int)(uint)size;
-        _stride = Com.GetUInt32(current, Guids.DefaultStride, out uint stride) >= 0 ? (int)stride : _width * 4;
+        _stride = Com.GetUInt32(current, Guids.DefaultStride, out uint stride) >= 0 && (int)stride > 0 ? (int)stride : _width;
+        Com.GetUInt32(current, Guids.YuvMatrix, out uint matrix); // Left 0, unknown, where the type does not say.
+        Com.GetUInt32(current, Guids.VideoNominalRange, out uint range);
+        _colorimetry = MediaFoundationFrames.Colorimetry(matrix, range, _height);
         Com.Release(current);
         return _width > 0 && _height > 0 ? 0 : WinConstants.MfEInvalidMediaType;
     }
 
-    private int CreateTextures()
+    /// <summary>
+    /// Creates the ring of NV12 textures the frames that cannot be published as they are are copied into, once, when the
+    /// first needs it: shared with a keyed mutex (<c>D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX</c>, d3d11.h), which the window
+    /// acquires to read; under the lock.
+    /// </summary>
+    private int EnsureTextures()
     {
+        if (_textures[0] != 0)
+            return 0;
         var desc = new Texture2DDesc
         {
             Width = (uint)_width,
             Height = (uint)_height,
             MipLevels = 1,
             ArraySize = 1,
-            Format = WinConstants.DxgiFormatB8G8R8A8Unorm,
+            Format = WinConstants.DxgiFormatNv12,
             SampleCount = 1,
             Usage = WinConstants.D3D11UsageDefault,
-            BindFlags = WinConstants.D3D11BindShaderResource | WinConstants.D3D11BindRenderTarget,
-            MiscFlags = WinConstants.D3D11ResourceMiscShared,
+            BindFlags = WinConstants.D3D11BindShaderResource,
+            MiscFlags = WinConstants.D3D11ResourceMiscSharedKeyedMutex,
         };
         for (int i = 0; i < Pool; i++)
         {
             int hr = Com.DeviceCreateTexture2D(_device, desc, out _textures[i]);
             if (hr < 0)
+                return hr;
+            if ((hr = Com.QueryInterface(_textures[i], Guids.IDXGIKeyedMutex, out _mutexes[i])) < 0)
                 return hr;
             if ((hr = Com.QueryInterface(_textures[i], Guids.IDXGIResource, out nint resource)) < 0)
                 return hr;
@@ -312,7 +323,7 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
             Fail(Classify(status));
     }
 
-    /// <summary>Copies a sample into the next free texture and publishes it; under the lock.</summary>
+    /// <summary>Publishes a sample's NV12 frame, the cheapest way it can be; under the lock.</summary>
     private void Deliver(nint sample)
     {
         int slot = Rent();
@@ -323,94 +334,153 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
             return; // Every frame is held by the window: this one is dropped.
         }
 
-        bool copied;
+        CameraFrame frame = _frames[slot];
+        frame.Reset();
+        frame.Width = _width;
+        frame.Height = _height;
+        frame.Mirrored = _mirrored;
+        frame.Colorimetry = _colorimetry;
+        bool published;
         try
         {
-            copied = Copy(buffer, _textures[slot]);
+            published = Com.QueryInterface(buffer, Guids.IMFDXGIBuffer, out nint dxgi) >= 0
+                ? PublishTexture(dxgi, sample, slot, frame)
+                : PublishMemory(buffer, sample, slot, frame);
         }
         finally
         {
             Com.Release(buffer);
         }
 
-        if (!copied)
+        if (!published)
         {
             Return(slot);
             return;
         }
 
-        Com.ContextFlush(_context);
-        CameraFrame frame = _frames[slot];
-        frame.Reset();
-        frame.Width = _width;
-        frame.Height = _height;
-        frame.SurfaceKind = ExternalTextureKind.D3D11SharedHandle;
-        frame.Surface = _shared[slot];
-        frame.SurfaceFormat = ExternalTexturePixelFormat.Bgra8Unorm;
-        frame.Mirrored = _mirrored;
         _mailbox.Publish(frame);
     }
 
-    /// <summary>
-    /// Copies a buffer's frame into a texture: on the GPU from the reader's own texture, else from memory, row by row
-    /// where the rows run bottom up.
-    /// </summary>
-    private bool Copy(nint buffer, nint texture)
+    /// <summary>Takes ownership of <paramref name="dxgi"/>.</summary>
+    private bool PublishTexture(nint dxgi, nint sample, int slot, CameraFrame frame)
     {
-        if (Com.QueryInterface(buffer, Guids.IMFDXGIBuffer, out nint dxgi) >= 0)
+        try
         {
+            if (Com.DxgiBufferGetResource(dxgi, Guids.ID3D11Texture2D, out nint texture) < 0)
+                return false;
+            Com.DxgiBufferGetSubresourceIndex(dxgi, out uint subresource);
+            Texture2DDesc desc = Com.Texture2DGetDesc(texture);
+            var route = MediaFoundationFrames.Classify(desc.Format, desc.ArraySize, subresource, desc.MiscFlags);
+            if (route != MediaFoundationFrames.Route.Copy && Com.QueryInterface(texture, Guids.IDXGIResource, out nint resource) >= 0)
+            {
+                int hr = Com.DxgiResourceGetSharedHandle(resource, out nint handle);
+                Com.Release(resource);
+                if (hr >= 0 && handle != 0)
+                {
+                    // The sample, and so its texture, is held until the window gives the frame back: Media Foundation
+                    // writes it again only after that.
+                    Com.AddRef(sample);
+                    frame.Token = sample;
+                    frame.Token2 = texture; // Ours now.
+                    frame.SurfaceKind = ExternalTextureKind.D3D11SharedHandle;
+                    frame.Surface = handle;
+                    frame.SurfaceFormat = ExternalTexturePixelFormat.Nv12;
+                    frame.SurfaceSync = MediaFoundationFrames.Sync(route);
+                    if (route == MediaFoundationFrames.Route.Direct)
+                        Com.ContextFlush(_context); // No mutex orders the writes: the GPU commands must be queued before another device reads.
+                    return true;
+                }
+            }
+
             try
             {
-                if (Com.DxgiBufferGetResource(dxgi, Guids.ID3D11Texture2D, out nint source) < 0)
-                    return false;
-                Com.DxgiBufferGetSubresourceIndex(dxgi, out uint subresource);
-                var box = new D3D11Box { Right = (uint)_width, Bottom = (uint)_height, Back = 1 };
-                Com.ContextCopySubresourceRegion(_context, texture, source, subresource, box);
-                Com.Release(source);
-                return true;
+                return CopyTexture(texture, subresource, slot, frame);
             }
             finally
             {
-                Com.Release(dxgi);
+                Com.Release(texture);
             }
         }
-
-        if (Com.QueryInterface(buffer, Guids.IMF2DBuffer, out nint buffer2D) >= 0)
+        finally
         {
-            try
-            {
-                if (Com.Buffer2DLock(buffer2D, out byte* scanline0, out int pitch) < 0)
-                    return false;
-                Upload(texture, scanline0, pitch);
-                Com.Buffer2DUnlock(buffer2D);
-                return true;
-            }
-            finally
-            {
-                Com.Release(buffer2D);
-            }
+            Com.Release(dxgi);
         }
+    }
 
-        if (Com.BufferLock(buffer, out byte* data) < 0)
+    /// <summary>
+    /// Copies a texture, NV12 to NV12 on the GPU, into the slot's shared texture, holding its keyed mutex for the write
+    /// (dxgi.h: <c>IDXGIKeyedMutex::AcquireSync</c> returns <c>S_OK</c> once it is held). A mutex the window still holds,
+    /// which it does not while the frame is out, drops the frame.
+    /// </summary>
+    private bool CopyTexture(nint source, uint subresource, int slot, CameraFrame frame)
+    {
+        if (EnsureTextures() < 0 || Com.KeyedMutexAcquireSync(_mutexes[slot], MediaFoundationFrames.MutexKey, 0) != 0)
             return false;
-        Upload(texture, _stride < 0 ? data + ((long)-_stride * (_height - 1)) : data, _stride);
-        Com.BufferUnlock(buffer);
+        var box = new D3D11Box { Right = (uint)_width, Bottom = (uint)_height, Back = 1 };
+        Com.ContextCopySubresourceRegion(_context, _textures[slot], source, subresource, box);
+        Com.ContextFlush(_context);
+        Com.KeyedMutexReleaseSync(_mutexes[slot], MediaFoundationFrames.MutexKey);
+        frame.SurfaceKind = ExternalTextureKind.D3D11SharedHandle;
+        frame.Surface = _shared[slot];
+        frame.SurfaceFormat = ExternalTexturePixelFormat.Nv12;
+        frame.SurfaceSync = MediaFoundationFrames.Sync(MediaFoundationFrames.Route.DirectKeyedMutex);
         return true;
     }
 
-    private void Upload(nint texture, byte* scanline0, int pitch)
+    /// <summary>
+    /// Publishes a sample held in memory as its NV12 planes, locked until the window gives the frame back: the luma
+    /// rows, then the interleaved chroma rows at the same pitch (Media Foundation's NV12 layout, "Recommended 8-Bit YUV
+    /// Formats for Video Rendering").
+    /// </summary>
+    private bool PublishMemory(nint buffer, nint sample, int slot, CameraFrame frame)
     {
-        if (pitch > 0)
+        byte* scanline0;
+        int pitch;
+        if (Com.QueryInterface(buffer, Guids.IMF2DBuffer, out nint buffer2D) >= 0)
         {
-            Com.ContextUpdateSubresource(_context, texture, null, scanline0, (uint)pitch);
-            return;
+            if (Com.Buffer2DLock(buffer2D, out scanline0, out pitch) < 0)
+            {
+                Com.Release(buffer2D);
+                return false;
+            }
+
+            frame.Token2 = buffer2D;
+            _locked2D[slot] = true;
+        }
+        else
+        {
+            if (Com.BufferLock(buffer, out scanline0) < 0)
+                return false;
+            pitch = _stride;
+            Com.AddRef(buffer);
+            frame.Token2 = buffer;
+            _locked2D[slot] = false;
         }
 
-        for (int y = 0; y < _height; y++)
+        if (pitch <= 0)
         {
-            var row = new D3D11Box { Top = (uint)y, Right = (uint)_width, Bottom = (uint)y + 1, Back = 1 };
-            Com.ContextUpdateSubresource(_context, texture, &row, scanline0 + ((long)y * pitch), (uint)(_width * 4));
+            Unlock(slot, frame);
+            return false; // Rows that run bottom up are not NV12's.
         }
+
+        Com.AddRef(sample);
+        frame.Token = sample;
+        frame.Memory = CameraFrameMemory.Nv12;
+        frame.Plane0 = (nint)scanline0;
+        frame.Stride0 = pitch;
+        frame.Plane1 = (nint)(scanline0 + ((long)pitch * _height));
+        frame.Stride1 = pitch;
+        return true;
+    }
+
+    private void Unlock(int slot, CameraFrame frame)
+    {
+        if (_locked2D[slot])
+            Com.Buffer2DUnlock(frame.Token2);
+        else
+            Com.BufferUnlock(frame.Token2);
+        Com.Release(frame.Token2);
+        frame.Token2 = 0;
     }
 
     private int Rent()
@@ -437,14 +507,25 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
         }
     }
 
-    void ICameraFrameOwner.Release(CameraFrame frame) => Return(Array.IndexOf(_frames, frame));
+    void ICameraFrameOwner.Release(CameraFrame frame)
+    {
+        int slot = Array.IndexOf(_frames, frame);
+        if (frame.Memory != CameraFrameMemory.None)
+            Unlock(slot, frame);
+        else
+            Com.Release(frame.Token2); // A sample's own texture, if that was published.
+        Com.Release(frame.Token);
+        frame.Token = frame.Token2 = 0;
+        Return(slot);
+    }
 
     bool ICameraFrameOwner.TryReadRgba(CameraFrame frame, Span<byte> rgba)
     {
         lock (_gate)
         {
             int slot = Array.IndexOf(_frames, frame);
-            if (_released || _device == 0 || slot < 0 || _textures[slot] == 0)
+            nint texture = frame.Token2 != 0 ? frame.Token2 : slot >= 0 ? _textures[slot] : 0;
+            if (_released || _device == 0 || texture == 0)
                 return false;
             if (_staging == 0)
             {
@@ -454,7 +535,7 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
                     Height = (uint)_height,
                     MipLevels = 1,
                     ArraySize = 1,
-                    Format = WinConstants.DxgiFormatB8G8R8A8Unorm,
+                    Format = WinConstants.DxgiFormatNv12,
                     SampleCount = 1,
                     Usage = WinConstants.D3D11UsageStaging,
                     CpuAccessFlags = WinConstants.D3D11CpuAccessRead,
@@ -463,14 +544,17 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
                     return false;
             }
 
-            Com.ContextCopyResource(_context, _staging, _textures[slot]);
+            Com.ContextCopyResource(_context, _staging, texture);
             if (Com.ContextMap(_context, _staging, out MappedSubresource mapped) < 0)
                 return false;
             try
             {
+                // A mapped planar texture: the luma rows, then the chroma rows at the same pitch (d3d11.h: the
+                // D3D11_MAPPED_SUBRESOURCE of a video format; its chroma plane follows RowPitch times the height).
                 int pitch = (int)mapped.RowPitch;
-                var bgra = new ReadOnlySpan<byte>(mapped.Data, (pitch * (_height - 1)) + (_width * 4));
-                PixelConversion.BgraToRgba(bgra, pitch, _width, _height, rgba);
+                var luma = new ReadOnlySpan<byte>(mapped.Data, (pitch * (_height - 1)) + _width);
+                var chroma = new ReadOnlySpan<byte>((byte*)mapped.Data + ((long)pitch * _height), (pitch * (((_height + 1) / 2) - 1)) + (((_width + 1) / 2) * 2));
+                PixelConversion.Nv12ToRgba(luma, pitch, chroma, pitch, _width, _height, frame.Colorimetry, rgba);
                 return true;
             }
             finally
@@ -511,6 +595,8 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
         _released = true;
         for (int i = 0; i < Pool; i++)
         {
+            Com.Release(_mutexes[i]);
+            _mutexes[i] = 0;
             Com.Release(_textures[i]);
             _textures[i] = 0;
             _shared[i] = 0;

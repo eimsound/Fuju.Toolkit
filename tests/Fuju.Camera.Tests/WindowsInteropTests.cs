@@ -1,3 +1,4 @@
+using Fuju.Graphics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Fuju.Camera.Windows;
@@ -124,6 +125,20 @@ public sealed class WindowsInteropTests
         "GetParent", "GetDevice", "GetSharedHandle", "GetUsage", "SetEvictionPriority", "GetEvictionPriority"
     ];
 
+    // dxgi.h: IDXGIKeyedMutexVtbl
+    private static readonly string[] IDXGIKeyedMutexVtbl =
+    [
+        "QueryInterface", "AddRef", "Release", "SetPrivateData", "SetPrivateDataInterface", "GetPrivateData",
+        "GetParent", "GetDevice", "AcquireSync", "ReleaseSync"
+    ];
+
+    // d3d11.h: ID3D11Texture2DVtbl
+    private static readonly string[] ID3D11Texture2DVtbl =
+    [
+        "QueryInterface", "AddRef", "Release", "GetDevice", "GetPrivateData", "SetPrivateData",
+        "SetPrivateDataInterface", "GetType", "SetEvictionPriority", "GetEvictionPriority", "GetDesc"
+    ];
+
     // d3d10.h: ID3D10MultithreadVtbl
     private static readonly string[] ID3D10MultithreadVtbl =
     [
@@ -233,6 +248,9 @@ public sealed class WindowsInteropTests
 
         Same(Slot(IDXGIDeviceVtbl, "GetAdapter"), Slots.DxgiDeviceGetAdapter);
         Same(Slot(IDXGIResourceVtbl, "GetSharedHandle"), Slots.DxgiResourceGetSharedHandle);
+        Same(Slot(IDXGIKeyedMutexVtbl, "AcquireSync"), Slots.KeyedMutexAcquireSync);
+        Same(Slot(IDXGIKeyedMutexVtbl, "ReleaseSync"), Slots.KeyedMutexReleaseSync);
+        Same(Slot(ID3D11Texture2DVtbl, "GetDesc"), Slots.Texture2DGetDesc);
         Same(Slot(ID3D10MultithreadVtbl, "SetMultithreadProtected"), Slots.MultithreadSetMultithreadProtected);
         Same(Slot(ID3D11DeviceVtbl, "CreateTexture2D"), Slots.DeviceCreateTexture2D);
         Same(Slot(ID3D11DeviceContextVtbl, "Map"), Slots.ContextMap);
@@ -255,6 +273,7 @@ public sealed class WindowsInteropTests
         Assert.AreEqual(new Guid("6f15aaf2-d208-4e89-9ab4-489535d34f9c"), Guids.ID3D11Texture2D); // d3d11.h
         Assert.AreEqual(new Guid("035f3ab4-482e-4e50-b41f-8a7f8bd8960b"), Guids.IDXGIResource); // dxgi.h
         Assert.AreEqual(new Guid("54ec77fa-1377-44e6-8c32-88fd5f44c84c"), Guids.IDXGIDevice); // dxgi.h
+        Assert.AreEqual(new Guid(0x9d8e1289, 0xd7b3, 0x465f, 0x81, 0x26, 0x25, 0x0e, 0x34, 0x9a, 0xf8, 0x5d), Guids.IDXGIKeyedMutex); // dxgi.h: DEFINE_GUID(IID_IDXGIKeyedMutex
         Assert.AreEqual(new Guid("9B7E4E00-342C-4106-A19F-4F2704F689F0"), Guids.ID3D10Multithread); // d3d10.h
     }
 
@@ -275,6 +294,8 @@ public sealed class WindowsInteropTests
         Assert.AreEqual(new Guid(0x1652c33d, 0xd6b2, 0x4012, 0xb8, 0x34, 0x72, 0x03, 0x08, 0x49, 0xa3, 0x7d), Guids.FrameSize); // mfapi.h
         Assert.AreEqual(new Guid(0xc459a2e8, 0x3d2c, 0x4e44, 0xb1, 0x32, 0xfe, 0xe5, 0x15, 0x6c, 0x7b, 0xb0), Guids.FrameRate); // mfapi.h
         Assert.AreEqual(new Guid(0xd2e7558c, 0xdc1f, 0x403f, 0x9a, 0x72, 0xd2, 0x8b, 0xb1, 0xeb, 0x3b, 0x5e), Guids.FrameRateMin); // mfapi.h
+        Assert.AreEqual(new Guid(0x3e23d450, 0x2c75, 0x4d25, 0xa0, 0x0e, 0xb9, 0x16, 0x70, 0xd1, 0x23, 0x27), Guids.YuvMatrix); // mfapi.h
+        Assert.AreEqual(new Guid(0xc21b8ee5, 0xb956, 0x4071, 0x8d, 0xaf, 0x32, 0x5e, 0xdf, 0x5c, 0xab, 0x11), Guids.VideoNominalRange); // mfapi.h
         Assert.AreEqual(new Guid(0xe3371d41, 0xb4cf, 0x4a05, 0xbd, 0x4e, 0x20, 0xb8, 0x8b, 0xb2, 0xc4, 0xd6), Guids.FrameRateMax); // mfapi.h
         Assert.AreEqual(new Guid(0x644b4e48, 0x1e02, 0x4516, 0xb0, 0xeb, 0xc0, 0x1c, 0xa9, 0xd4, 0x9a, 0xc6), Guids.DefaultStride); // mfapi.h
         Assert.AreEqual(new Guid(0x73646976, 0x0000, 0x0010, 0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71), Guids.MediaTypeVideo); // mfapi.h
@@ -314,6 +335,7 @@ public sealed class WindowsInteropTests
     {
         // d3d11.h: D3D11_TEXTURE2D_DESC, eleven 32-bit fields with DXGI_SAMPLE_DESC (Count, Quality) in place.
         Assert.AreEqual(44, Unsafe.SizeOf<Texture2DDesc>());
+        Assert.AreEqual(12, (int)Marshal.OffsetOf<Texture2DDesc>(nameof(Texture2DDesc.ArraySize)));
         Assert.AreEqual(16, (int)Marshal.OffsetOf<Texture2DDesc>(nameof(Texture2DDesc.Format)));
         Assert.AreEqual(20, (int)Marshal.OffsetOf<Texture2DDesc>(nameof(Texture2DDesc.SampleCount)));
         Assert.AreEqual(28, (int)Marshal.OffsetOf<Texture2DDesc>(nameof(Texture2DDesc.Usage)));
@@ -374,6 +396,13 @@ public sealed class WindowsInteropTests
         Assert.AreEqual(0x2u, WinConstants.D3D11ResourceMiscShared); // d3d11.h
         Assert.AreEqual(1, WinConstants.D3D11MapRead); // d3d11.h
         Assert.AreEqual(87u, WinConstants.DxgiFormatB8G8R8A8Unorm); // dxgiformat.h
+        Assert.AreEqual(103u, WinConstants.DxgiFormatNv12); // dxgiformat.h
+        Assert.AreEqual(0x100u, WinConstants.D3D11ResourceMiscSharedKeyedMutex); // d3d11.h
+        Assert.AreEqual(1u, WinConstants.MfVideoTransferMatrixBt709); // mfobjects.h
+        Assert.AreEqual(2u, WinConstants.MfVideoTransferMatrixBt601); // mfobjects.h
+        Assert.AreEqual(4u, WinConstants.MfVideoTransferMatrixBt2020_10); // mfobjects.h
+        Assert.AreEqual(5u, WinConstants.MfVideoTransferMatrixBt2020_12); // mfobjects.h
+        Assert.AreEqual(1u, WinConstants.MfNominalRangeNormal); // mfobjects.h: MFNominalRange_Normal = MFNominalRange_0_255
 
         Assert.AreEqual(0, WinConstants.CmNotifyFilterTypeDeviceInterface); // cfgmgr32.h
         Assert.AreEqual(0, WinConstants.CmNotifyActionDeviceInterfaceArrival); // cfgmgr32.h
@@ -385,5 +414,43 @@ public sealed class WindowsInteropTests
         Assert.AreEqual(5, WinConstants.PldPanelBack);
 
         static int Win32(int code) => unchecked((int)(0x80070000u | (uint)code)); // winerror.h: HRESULT_FROM_WIN32
+    }
+
+    [TestMethod]
+    public void OnlyAWholeSharedNv12TextureIsPublishedAsItIs()
+    {
+        const uint Nv12 = 103, Shared = 0x2, KeyedMutex = 0x100; // dxgiformat.h, d3d11.h
+        var copy = MediaFoundationFrames.Route.Copy;
+        Assert.AreEqual(MediaFoundationFrames.Route.DirectKeyedMutex, MediaFoundationFrames.Classify(Nv12, 1, 0, KeyedMutex));
+        Assert.AreEqual(MediaFoundationFrames.Route.DirectKeyedMutex, MediaFoundationFrames.Classify(Nv12, 1, 0, KeyedMutex | Shared));
+        Assert.AreEqual(MediaFoundationFrames.Route.Direct, MediaFoundationFrames.Classify(Nv12, 1, 0, Shared));
+        Assert.AreEqual(copy, MediaFoundationFrames.Classify(Nv12, 1, 0, 0), "Not shared: copied.");
+        Assert.AreEqual(copy, MediaFoundationFrames.Classify(Nv12, 8, 3, KeyedMutex), "A slice of an array cannot be chosen by the window.");
+        Assert.AreEqual(copy, MediaFoundationFrames.Classify(Nv12, 8, 0, KeyedMutex), "An array of slices.");
+        Assert.AreEqual(copy, MediaFoundationFrames.Classify(87, 1, 0, KeyedMutex), "Not NV12.");
+    }
+
+    [TestMethod]
+    public void SynchronisationIsTheMutexWithOneKeyOrNoneForAnUnsynchronisedTexture()
+    {
+        ExternalTextureSync mutex = MediaFoundationFrames.Sync(MediaFoundationFrames.Route.DirectKeyedMutex);
+        Assert.AreEqual(ExternalTextureSyncKind.KeyedMutex, mutex.Kind);
+        Assert.AreEqual(MediaFoundationFrames.MutexKey, mutex.AcquireKey);
+        Assert.AreEqual(MediaFoundationFrames.MutexKey, mutex.ReleaseKey);
+        Assert.AreEqual(MediaFoundationFrames.MutexTimeoutMilliseconds, mutex.TimeoutMilliseconds);
+        Assert.AreEqual(mutex, MediaFoundationFrames.Sync(MediaFoundationFrames.Route.Copy), "The copy is made under the mutex too.");
+        Assert.AreEqual(ExternalTextureSyncKind.None, MediaFoundationFrames.Sync(MediaFoundationFrames.Route.Direct).Kind);
+        Assert.AreEqual(0ul, MediaFoundationFrames.MutexKey, "A texture is created released with key 0 (dxgi.h IDXGIKeyedMutex).");
+    }
+
+    [TestMethod]
+    public void ColorimetryIsWhatTheMediaTypeNamesElseTheDefaultByHeightInLimitedRange()
+    {
+        Assert.AreEqual(new VideoColorimetry(VideoColorMatrix.Bt709, VideoColorRange.Full), MediaFoundationFrames.Colorimetry(1, 1, 480));
+        Assert.AreEqual(new VideoColorimetry(VideoColorMatrix.Bt601, VideoColorRange.Limited), MediaFoundationFrames.Colorimetry(2, 2, 1080));
+        Assert.AreEqual(VideoColorMatrix.Bt2020, MediaFoundationFrames.Colorimetry(4, 0, 480).Matrix);
+        Assert.AreEqual(VideoColorMatrix.Bt2020, MediaFoundationFrames.Colorimetry(5, 0, 480).Matrix);
+        Assert.AreEqual(new VideoColorimetry(VideoColorMatrix.Bt601, VideoColorRange.Limited), MediaFoundationFrames.Colorimetry(0, 0, 480));
+        Assert.AreEqual(new VideoColorimetry(VideoColorMatrix.Bt709, VideoColorRange.Limited), MediaFoundationFrames.Colorimetry(3, 0, 720), "SMPTE 240M: unnamed.");
     }
 }
