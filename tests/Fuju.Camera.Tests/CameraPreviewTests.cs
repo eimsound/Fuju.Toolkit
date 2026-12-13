@@ -286,6 +286,8 @@ public sealed class CameraPreviewTests
             ui.Window.Frame();
         }
 
+        // FUJU0500: move to Fuju.Testing.Allocations when the Toolkit takes the next Fuju.
+        GC.Collect();
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 20; i++)
         {
@@ -293,6 +295,8 @@ public sealed class CameraPreviewTests
             ui.Window.Frame();
         }
 
+        // FUJU0500: move to Fuju.Testing.Allocations when the Toolkit takes the next Fuju.
+        GC.Collect();
         Assert.AreEqual(0L, GC.GetAllocatedBytesForCurrentThread() - before, "NV12 frames converted into the bitmap.");
 
         for (int i = 0; i < 6; i++)
@@ -301,6 +305,8 @@ public sealed class CameraPreviewTests
             ui.Window.Frame();
         }
 
+        // FUJU0500: move to Fuju.Testing.Allocations when the Toolkit takes the next Fuju.
+        GC.Collect();
         before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 20; i++)
         {
@@ -308,6 +314,8 @@ public sealed class CameraPreviewTests
             ui.Window.Frame();
         }
 
+        // FUJU0500: move to Fuju.Testing.Allocations when the Toolkit takes the next Fuju.
+        GC.Collect();
         Assert.AreEqual(0L, GC.GetAllocatedBytesForCurrentThread() - before, "Surfaces shown in turn.");
     }
 
