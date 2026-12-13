@@ -58,7 +58,7 @@ internal sealed class LottieEvaluator
 
     /// <summary>
     /// Writes the frame into <paramref name="list"/>. <paramref name="view"/> maps the composition's coordinates to the
-    /// device pixels it is shown in; <paramref name="tolerance"/>, in those pixels, is how far geometry the evaluator
+    /// coordinates it is drawn in; <paramref name="tolerance"/>, in those coordinates, is how far geometry the evaluator
     /// flattens (merged paths) may stray from the curves.
     /// </summary>
     public void Evaluate(double frame, DisplayList list, in Matrix3x2 view, float tolerance = 0.25f)
