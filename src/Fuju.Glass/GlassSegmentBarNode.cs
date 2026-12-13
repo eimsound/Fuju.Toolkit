@@ -1188,7 +1188,7 @@ public sealed class GlassSegmentBarNode : Layout, IAnimator
         if (_slotCount == 0 || !_placed)
             return;
 
-        TimeSpan now = WindowHost?.Clock.Now ?? TimeSpan.Zero;
+        TimeSpan now = GlassPointerTime.Now(WindowHost);
         byte phase = (byte)e.Phase;
         if (phase == (byte)DragPhase.Started)
         {
