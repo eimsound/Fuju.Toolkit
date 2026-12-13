@@ -208,6 +208,7 @@ internal sealed class HtmlReader(Func<string, string, InlineObject?>? image)
     private bool _started;
     private bool _pendingParagraph;
     private bool _space; // White space seen and not yet written.
+    private CharacterFormat? _spaceFormat; // The format of the text the white space followed: the space belongs to it, as in CSS.
     private int _pre;
 
     private CharacterFormat Format => _stack.Count > 0 ? _stack[^1].Format : CharacterFormat.Default;
@@ -474,12 +475,21 @@ internal sealed class HtmlReader(Func<string, string, InlineObject?>? image)
                 continue;
             }
 
-            if (_space && collapsed.Length + (_started && !_pendingParagraph && !_builder.IsParagraphEmpty ? 1 : 0) > 0)
+            if (_space && collapsed.Length == 0 && _started && !_pendingParagraph && !_builder.IsParagraphEmpty)
+            {
+                _builder.AppendText(" ", _spaceFormat ?? Format); // White space left at the end of the text before.
+            }
+            else if (_space && collapsed.Length > 0)
+            {
                 collapsed.Append(' ');
+            }
+
             _space = false;
             collapsed.Append(c);
         }
 
+        if (_space)
+            _spaceFormat = Format;
         if (collapsed.Length == 0)
             return;
         StartIfNeeded();
