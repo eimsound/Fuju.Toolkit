@@ -45,7 +45,7 @@ internal sealed class FramePresenter
     /// <summary>The size of the frame shown, as captured.</summary>
     public PixelSize FrameSize => new(_width, _height);
 
-    /// <summary>How many degrees clockwise the frame shown is turned from upright.</summary>
+    /// <summary>How many degrees clockwise the frame shown is to be turned to be upright.</summary>
     public int Rotation { get; private set; }
 
     /// <summary>Whether the frame shown is to be mirrored, as a front camera's preview is.</summary>
@@ -116,16 +116,33 @@ internal sealed class FramePresenter
     }
 
     /// <summary>
-    /// Draws the frame shown into an area, fitted or filling it. The frame is drawn as captured: its
-    /// <see cref="Rotation"/> and <see cref="Mirrored"/> are applied here once the renderer takes rotations and
-    /// mirroring.
+    /// Draws the frame shown into an area, fitted or filling it, turned upright by its <see cref="Rotation"/> and
+    /// mirrored if <see cref="Mirrored"/>: the frame is drawn at its captured orientation under a transform that turns
+    /// and flips it about its centre, so the texture is never rotated on the CPU.
     /// </summary>
     public void Paint(PaintContext context, Rect area, CameraFit fit)
     {
         if (_sink == Sink.None || _width <= 0 || _height <= 0)
             return;
-        Rect placed = Place(new Size(_width, _height), area, fit);
+        int turn = QuarterTurns(Rotation) * 90;
+        bool sideways = turn is 90 or 270;
+        Rect upright = Place(sideways ? new Size(_height, _width) : new Size(_width, _height), area, fit);
+        float scale = upright.Width / (sideways ? _height : _width);
+        var centre = new Point(upright.X + (upright.Width / 2), upright.Y + (upright.Height / 2));
+        float width = _width * scale, height = _height * scale;
+        var placed = new Rect(centre.X - (width / 2), centre.Y - (height / 2), width, height);
+
         bool clipped = fit == CameraFit.Fill && context.PushClip(area, default);
+        bool transformed = turn != 0 || Mirrored;
+        PaintContext.TransformState saved = default;
+        if (transformed)
+        {
+            AffineTransform map = AffineTransform.CreateRotationDegrees(turn, centre);
+            if (Mirrored)
+                map = map.Then(AffineTransform.CreateScale(-1, 1, centre));
+            saved = context.PushTransform(map);
+        }
+
         switch (_sink)
         {
             case Sink.Surface:
@@ -139,9 +156,14 @@ internal sealed class FramePresenter
                 break;
         }
 
+        if (transformed)
+            context.PopTransform(saved);
         if (clipped)
             context.PopClip();
     }
+
+    /// <summary>A rotation in degrees as quarter turns clockwise, 0 to 3, rounded to the nearest.</summary>
+    public static int QuarterTurns(int degrees) => ((int)MathF.Round(degrees / 90f) % 4 + 4) % 4;
 
     /// <summary>Where a frame of a size goes in an area: centred, as large as fits or as small as covers.</summary>
     public static Rect Place(Size frame, Rect area, CameraFit fit)

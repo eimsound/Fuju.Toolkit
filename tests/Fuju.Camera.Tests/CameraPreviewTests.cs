@@ -20,13 +20,11 @@ public sealed class CameraPreviewTests
     {
         _camera = new SyntheticCamera();
         CameraBackends.Override(_camera);
-        CameraLifecycle.Instance.IsSuspended = false;
     }
 
     [TestCleanup]
     public void End()
     {
-        CameraLifecycle.Instance.IsSuspended = false;
         CameraBackends.ClearOverride();
     }
 
@@ -98,7 +96,7 @@ public sealed class CameraPreviewTests
     }
 
     [TestMethod]
-    public void TheCameraClosesWhileTheWindowIsHiddenOrMinimisedOrTheApplicationIsInTheBackground()
+    public void TheCameraClosesWhileTheWindowIsHiddenMinimisedOrOccludedOrTheApplicationIsSuspended()
     {
         _camera.Plug(SyntheticCamera.Device("a"));
         using UITest ui = Mount();
@@ -126,13 +124,19 @@ public sealed class CameraPreviewTests
         ui.RunUntilIdle();
         Assert.IsNotNull(_camera.Open);
 
-        CameraLifecycle.Instance.IsSuspended = true;
+        ui.WindowOccluded = true;
         ui.RunUntilIdle();
         Assert.AreEqual(CameraStatus.Paused, Preview(ui).Status);
         Assert.IsNull(_camera.Open);
-        CameraLifecycle.Instance.IsSuspended = false;
+        ui.WindowOccluded = false;
         ui.RunUntilIdle();
         Assert.AreEqual(4, _camera.Streams.Count);
+
+        ui.Suspended = true;
+        Assert.AreEqual(CameraStatus.Paused, Preview(ui).Status);
+        Assert.IsNull(_camera.Open);
+        ui.Suspended = false;
+        Assert.AreEqual(5, _camera.Streams.Count);
     }
 
     [TestMethod]
@@ -257,6 +261,37 @@ public sealed class CameraPreviewTests
     }
 
     [TestMethod]
+    public void AFrameIsTurnedUprightByItsRotation()
+    {
+        // A 2:1 frame to be turned a quarter clockwise: upright it is 1:2, its bars from left to right now from top to
+        // bottom, fitted into the middle of the 4:3 area.
+        _camera.Plug(SyntheticCamera.Device("a", CameraPosition.Back, 90, SyntheticCamera.Nv12(64, 32, 30)));
+        using UITest ui = Mount();
+        _camera.Open!.PushNv12(rotation: 90);
+        Refreshes(ui);
+
+        Image image = ui.Capture();
+        Color background = ui.Host.Theme.Get(CameraTokens.Background);
+        for (int bar = 0; bar < 4; bar++)
+            Assert.IsTrue(IsNear(Sample(ui, image, 160, 30 + (bar * 60)), SyntheticCamera.Bars[bar]), $"Bar {bar}: {Sample(ui, image, 160, 30 + (bar * 60))}");
+        Assert.IsTrue(IsNear(Sample(ui, image, 60, 120), background), "Fitted: the band left of the upright frame.");
+        Assert.IsTrue(IsNear(Sample(ui, image, 260, 120), background), "Fitted: the band right of the upright frame.");
+    }
+
+    [TestMethod]
+    public void AFrontCamerasFrameIsMirrored()
+    {
+        _camera.Plug(SyntheticCamera.Device("a", CameraPosition.Front, 0, SyntheticCamera.Nv12(64, 32, 30)));
+        using UITest ui = Mount();
+        _camera.Open!.PushNv12(mirrored: true);
+        Refreshes(ui);
+
+        Image image = ui.Capture();
+        for (int bar = 0; bar < 4; bar++)
+            Assert.IsTrue(IsNear(Sample(ui, image, 40 + (bar * 80), 120), SyntheticCamera.Bars[3 - bar]), $"Bar {bar}: {Sample(ui, image, 40 + (bar * 80), 120)}");
+    }
+
+    [TestMethod]
     public void SurfacesAreImportedOnceEachAndShownAgainInPlace()
     {
         _camera.Plug(SyntheticCamera.Device("a"));
@@ -280,43 +315,16 @@ public sealed class CameraPreviewTests
         _camera.Plug(SyntheticCamera.Device("a"));
         using UITest ui = Mount();
         SyntheticStream stream = _camera.Open!;
-        for (int i = 0; i < 6; i++)
+        Allocations.AssertNone(20, _ =>
         {
             stream.PushNv12();
             ui.Window.Frame();
-        }
-
-        // FUJU0500: move to Fuju.Testing.Allocations when the Toolkit takes the next Fuju.
-        GC.Collect();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 20; i++)
-        {
-            stream.PushNv12();
-            ui.Window.Frame();
-        }
-
-        // FUJU0500: move to Fuju.Testing.Allocations when the Toolkit takes the next Fuju.
-        GC.Collect();
-        Assert.AreEqual(0L, GC.GetAllocatedBytesForCurrentThread() - before, "NV12 frames converted into the bitmap.");
-
-        for (int i = 0; i < 6; i++)
+        }, "NV12 frames converted into the bitmap");
+        Allocations.AssertNone(20, i =>
         {
             stream.PushSurface(1 + (i % 3));
             ui.Window.Frame();
-        }
-
-        // FUJU0500: move to Fuju.Testing.Allocations when the Toolkit takes the next Fuju.
-        GC.Collect();
-        before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 20; i++)
-        {
-            stream.PushSurface(1 + (i % 3));
-            ui.Window.Frame();
-        }
-
-        // FUJU0500: move to Fuju.Testing.Allocations when the Toolkit takes the next Fuju.
-        GC.Collect();
-        Assert.AreEqual(0L, GC.GetAllocatedBytesForCurrentThread() - before, "Surfaces shown in turn.");
+        }, "surfaces shown in turn");
     }
 
     [TestMethod]

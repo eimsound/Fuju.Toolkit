@@ -37,8 +37,9 @@ public sealed partial class Booth : Component
 - **Permission**: `Cameras.Permission` is `NotDetermined`, `Granted` or `Denied`, tracked;
   `Cameras.RequestPermissionAsync()` asks the user where the system asks. A preview asks by itself, once, when it is
   first shown.
-- **The preview** opens its camera while its window is shown and not minimised and the application is in the
-  foreground, and closes it otherwise. `.Resolution(...)` picks the camera's smallest format that covers the size (else
+- **The preview** opens its camera while the user can see its window (`AppWindow.IsOnScreen`: shown, not minimised,
+  not covered or on another space where the system says so) and the system has not suspended the application, and
+  closes it otherwise. `.Resolution(...)` picks the camera's smallest format that covers the size (else
   its largest) and `.FrameRate(...)` the nearest rate that format allows. `.Fit(CameraFit.Fit)` shows the whole picture,
   `CameraFit.Fill` fills the preview and crops what overflows.
 - **Its state** is `Status`: `Running`, or why not: `AwaitingPermission`, `PermissionDenied`, `NoCamera`, `InUse`,
@@ -47,9 +48,9 @@ public sealed partial class Booth : Component
 - **Stills**: `CaptureStillAsync()` gives the next frame as a `Bitmap` at the camera's resolution, with its `Rotation`.
 - **Accessibility**: the preview is an image; name it with `.AccessibleName(...)`.
 
-Pictures are drawn as the camera delivers them: a camera whose pictures are turned (a phone's) or a front camera,
-which is usually shown mirrored, reports it in `CameraDevice.Rotation` and the frame, but the preview draws the
-picture unturned and unmirrored, as Fuju's drawing has no transforms yet.
+Pictures are turned upright and a front camera's mirrored as the preview draws them, by a transform of the drawing:
+`CameraDevice.Rotation` says how far a camera's pictures are to be turned (90 or 270 for most phone cameras), and the
+pixels themselves are never turned.
 
 ## How each system captures
 

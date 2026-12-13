@@ -103,7 +103,7 @@ internal sealed class CameraFrame
     /// <summary>How the Y'CbCr samples map to RGB.</summary>
     public VideoColorimetry Colorimetry;
 
-    /// <summary>How many degrees clockwise the frame is turned from upright.</summary>
+    /// <summary>How many degrees clockwise the frame is to be turned to be upright.</summary>
     public int Rotation;
 
     /// <summary>Whether the preview shows the frame mirrored, as a front camera's is.</summary>

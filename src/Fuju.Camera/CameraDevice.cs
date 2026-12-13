@@ -101,8 +101,9 @@ public sealed class CameraDevice : IEquatable<CameraDevice>
     public CameraPosition Position { get; }
 
     /// <summary>
-    /// How many degrees clockwise the camera's frames are turned from upright while the device is held in its natural
-    /// orientation: 90 or 270 for most phone cameras, 0 for a webcam. The preview draws frames as they are captured.
+    /// How many degrees clockwise the camera's frames are to be turned to be upright while the device is held in its
+    /// natural orientation, as Android's sensor orientation says it: 90 or 270 for most phone cameras, 0 for a webcam.
+    /// The preview turns them.
     /// </summary>
     public int Rotation { get; }
 
