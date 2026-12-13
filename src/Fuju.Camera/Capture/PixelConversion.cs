@@ -47,24 +47,24 @@ internal static class PixelConversion
         }
     }
 
-    /// <summary>Converts packed 4:2:2 (Y0 Cb Y1 Cr) rows to NV12 planes, keeping every other row's chroma.</summary>
-    public static void Yuy2ToNv12(ReadOnlySpan<byte> yuy2, int stride, int width, int height,
-        Span<byte> luma, int lumaStride, Span<byte> chroma, int chromaStride)
+    /// <summary>Converts packed 4:2:2 (Y0 Cb Y1 Cr) rows to opaque RGBA with the colorimetry's matrix.</summary>
+    public static void Yuy2ToRgba(ReadOnlySpan<byte> yuy2, int stride, int width, int height, VideoColorimetry colorimetry, Span<byte> rgba)
     {
+        Span<float> m = stackalloc float[12];
+        colorimetry.ToRgbMatrix(m);
         int pairs = (width + 1) >> 1;
         for (int y = 0; y < height; y++)
         {
             ReadOnlySpan<byte> source = yuy2.Slice(y * stride, pairs * 4);
-            Span<byte> lumaRow = luma.Slice(y * lumaStride, width);
+            Span<byte> row = rgba.Slice(y * width * 4, width * 4);
             for (int x = 0; x < width; x++)
-                lumaRow[x] = source[x * 2];
-            if ((y & 1) != 0)
-                continue;
-            Span<byte> chromaRow = chroma.Slice((y >> 1) * chromaStride, pairs * 2);
-            for (int p = 0; p < pairs; p++)
             {
-                chromaRow[p * 2] = source[(p * 4) + 1];
-                chromaRow[(p * 2) + 1] = source[(p * 4) + 3];
+                int p = (x >> 1) * 4;
+                float l = source[p + ((x & 1) * 2)] / 255f, cb = source[p + 1] / 255f, cr = source[p + 3] / 255f;
+                row[(x * 4) + 0] = ToByte((m[0] * l) + (m[1] * cb) + (m[2] * cr) + m[3]);
+                row[(x * 4) + 1] = ToByte((m[4] * l) + (m[5] * cb) + (m[6] * cr) + m[7]);
+                row[(x * 4) + 2] = ToByte((m[8] * l) + (m[9] * cb) + (m[10] * cr) + m[11]);
+                row[(x * 4) + 3] = 255;
             }
         }
     }
@@ -76,6 +76,9 @@ internal static class PixelConversion
         {
             case CameraFrameMemory.Nv12:
                 Nv12ToRgba(frame.LumaSpan, frame.Stride0, frame.ChromaSpan, frame.Stride1, frame.Width, frame.Height, frame.Colorimetry, rgba);
+                return true;
+            case CameraFrameMemory.Yuy2:
+                Yuy2ToRgba(frame.PackedSpan, frame.Stride0, frame.Width, frame.Height, frame.Colorimetry, rgba);
                 return true;
             case CameraFrameMemory.Bgra:
                 BgraToRgba(frame.BgraSpan, frame.Stride0, frame.Width, frame.Height, rgba);

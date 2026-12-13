@@ -343,6 +343,52 @@ public sealed class CameraPreviewTests
             Assert.IsTrue(IsNear(Sample(ui, image, 40 + (bar * 80), 120), SyntheticCamera.Bars[3 - bar]), $"Bar {bar}: {Sample(ui, image, 40 + (bar * 80), 120)}");
     }
 
+    /// <summary>
+    /// A solid frame's colour from its samples, as ITU-R BT.601-7 and BT.709-6 define them (the luma coefficients Kr and
+    /// Kb, 8-bit quantisation: limited range puts black at 16, white at 235, chroma 16 to 240 about 128), written out here
+    /// and not taken from Fuju.
+    /// </summary>
+    private static (double R, double G, double B) Expected(byte y8, byte cb8, byte cr8, VideoColorMatrix matrix, VideoColorRange range)
+    {
+        (double kr, double kb) = matrix == VideoColorMatrix.Bt709 ? (0.2126, 0.0722) : (0.299, 0.114);
+        double y = range == VideoColorRange.Full ? y8 / 255.0 : (y8 - 16) / 219.0;
+        double cb = (cb8 - 128) / (range == VideoColorRange.Full ? 255.0 : 224.0);
+        double cr = (cr8 - 128) / (range == VideoColorRange.Full ? 255.0 : 224.0);
+        double r = y + (2 * (1 - kr) * cr), b = y + (2 * (1 - kb) * cb);
+        double g = (y - (kr * r) - (kb * b)) / (1 - kr - kb);
+        return (Math.Clamp(r, 0, 1) * 255, Math.Clamp(g, 0, 1) * 255, Math.Clamp(b, 0, 1) * 255);
+    }
+
+    [TestMethod]
+    public void AnNv12OrYuy2FrameIsConvertedWithItsMatrixAndRange()
+    {
+        _camera.Plug(SyntheticCamera.Device("a"));
+        using UITest ui = Mount();
+        SyntheticStream stream = _camera.Open!;
+        (byte Y, byte Cb, byte Cr)[] samples = [(235, 128, 128), (16, 128, 128), (82, 90, 240), (145, 54, 34), (41, 240, 110), (128, 100, 160)];
+        int frames = 0;
+        foreach (CameraFrameMemory memory in new[] { CameraFrameMemory.Nv12, CameraFrameMemory.Yuy2 })
+        {
+            foreach (VideoColorMatrix matrix in new[] { VideoColorMatrix.Bt601, VideoColorMatrix.Bt709 })
+            {
+                foreach (VideoColorRange range in new[] { VideoColorRange.Limited, VideoColorRange.Full })
+                {
+                    foreach ((byte y, byte cb, byte cr) in samples)
+                    {
+                        stream.PushSolid(memory, y, cb, cr, new VideoColorimetry(matrix, range));
+                        Refreshes(ui);
+                        frames++;
+                        Assert.AreEqual(frames, ui.Renderer.VideoTextureUpdateCount, "The frame went through a video texture.");
+                        Pixel pixel = Sample(ui, ui.Capture(), 160, 120);
+                        (double r, double g, double b) = Expected(y, cb, cr, matrix, range);
+                        Assert.IsTrue(Math.Abs(pixel.R - r) <= 3 && Math.Abs(pixel.G - g) <= 3 && Math.Abs(pixel.B - b) <= 3,
+                            $"{memory} {matrix} {range} ({y}, {cb}, {cr}): {pixel}, expected ({r:F0}, {g:F0}, {b:F0})");
+                    }
+                }
+            }
+        }
+    }
+
     [TestMethod]
     public void SurfacesAreImportedOnceEachAndShownAgainInPlace()
     {
@@ -371,7 +417,17 @@ public sealed class CameraPreviewTests
         {
             stream.PushNv12();
             ui.Window.Frame();
-        }, "NV12 frames converted into the bitmap");
+        }, "NV12 frames written into the video texture");
+        Allocations.AssertNone(20, _ =>
+        {
+            stream.PushSolid(CameraFrameMemory.Nv12, 82, 90, 240, new VideoColorimetry(VideoColorMatrix.Bt601, VideoColorRange.Limited));
+            ui.Window.Frame();
+        }, "NV12 frames of a camera's own colorimetry");
+        Allocations.AssertNone(20, _ =>
+        {
+            stream.PushSolid(CameraFrameMemory.Yuy2, 82, 90, 240, new VideoColorimetry(VideoColorMatrix.Bt709, VideoColorRange.Full));
+            ui.Window.Frame();
+        }, "YUY2 frames written into the video texture");
         Allocations.AssertNone(20, i =>
         {
             stream.PushSurface(1 + (i % 3));

@@ -915,8 +915,6 @@ internal sealed unsafe class PipeWireStream : IDisposable, ICameraFrameOwner
     private readonly ICameraStreamListener _listener;
     private readonly CameraFrame[] _frames = new CameraFrame[Pool];
     private readonly int[] _inUse = new int[Pool];
-    private readonly nint[] _converted = new nint[Pool];
-    private readonly nuint[] _convertedCapacity = new nuint[Pool];
     private readonly void* _hook;
     private GCHandle _self;
     private nint _stream;
@@ -1083,11 +1081,11 @@ internal sealed unsafe class PipeWireStream : IDisposable, ICameraFrameOwner
         frame.Rotation = _rotation;
         frame.Mirrored = _mirrored;
         frame.Colorimetry = _colorimetry;
-        frame.Memory = CameraFrameMemory.Nv12;
         byte* plane0 = data0 + *(uint*)(chunk0 + PW.ChunkOffset);
         int stride0 = *(int*)(chunk0 + PW.ChunkStride);
         if (_videoFormat == SpaPod.VideoFormatNv12)
         {
+            frame.Memory = CameraFrameMemory.Nv12;
             if (stride0 <= 0)
                 stride0 = _width;
             frame.Plane0 = (nint)plane0;
@@ -1109,20 +1107,12 @@ internal sealed unsafe class PipeWireStream : IDisposable, ICameraFrameOwner
         }
         else
         {
-            if (stride0 <= 0)
-                stride0 = _width * 2;
-            int lumaStride = (_width + 1) & ~1;
-            int chromaRows = (_height + 1) / 2;
-            _converted[slot] = NativeBuffer.Ensure(_converted[slot], ref _convertedCapacity[slot], (nuint)(lumaStride * (_height + chromaRows)));
-            byte* luma = (byte*)_converted[slot];
-            byte* chroma = luma + (lumaStride * _height);
-            PixelConversion.Yuy2ToNv12(new ReadOnlySpan<byte>(plane0, stride0 * _height), stride0, _width, _height,
-                new Span<byte>(luma, lumaStride * _height), lumaStride, new Span<byte>(chroma, lumaStride * chromaRows), lumaStride);
-            PW.StreamQueueBuffer(_stream, pwBuffer);
-            frame.Plane0 = (nint)luma;
-            frame.Stride0 = lumaStride;
-            frame.Plane1 = (nint)chroma;
-            frame.Stride1 = lumaStride;
+            // SPA_VIDEO_FORMAT_YUY2 is Y0 U0 Y1 V0 (spa/param/video/raw.h), VideoPixelFormat.Yuy2's layout: the buffer is
+            // held until the window has uploaded it.
+            frame.Memory = CameraFrameMemory.Yuy2;
+            frame.Plane0 = (nint)plane0;
+            frame.Stride0 = stride0 > 0 ? stride0 : _width * 2;
+            frame.Token = pwBuffer;
         }
 
         _mailbox.Publish(frame);
@@ -1205,7 +1195,5 @@ internal sealed unsafe class PipeWireStream : IDisposable, ICameraFrameOwner
         _cameras.Unlock();
         NativeMemory.Free(_hook);
         _self.Free();
-        for (int i = 0; i < Pool; i++)
-            NativeBuffer.Free(ref _converted[i], ref _convertedCapacity[i]);
     }
 }

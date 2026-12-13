@@ -72,6 +72,7 @@ internal sealed class SyntheticStream : IDisposable, ICameraFrameOwner
     private readonly CameraFrame[] _frames = new CameraFrame[Pool];
     private readonly bool[] _inUse = new bool[Pool];
     private readonly byte[][] _planes = new byte[Pool][]; // Pinned: frames carry their addresses.
+    private readonly byte[][] _solid = new byte[Pool][]; // Pinned: the pixels of PushSolid, room for packed 4:2:2.
     private readonly int _width;
     private readonly int _height;
 
@@ -89,6 +90,7 @@ internal sealed class SyntheticStream : IDisposable, ICameraFrameOwner
         {
             _frames[i] = new CameraFrame(this);
             _planes[i] = GC.AllocateArray<byte>(lumaBytes + chromaBytes, pinned: true);
+            _solid[i] = GC.AllocateArray<byte>(Math.Max(lumaBytes + chromaBytes, ((_width + 1) / 2) * 4 * _height), pinned: true);
             Fill(_planes[i].AsSpan(0, lumaBytes), _planes[i].AsSpan(lumaBytes));
         }
     }
@@ -124,6 +126,55 @@ internal sealed class SyntheticStream : IDisposable, ICameraFrameOwner
         frame.Colorimetry = new VideoColorimetry(VideoColorMatrix.Bt709, VideoColorRange.Full);
         frame.Rotation = rotation;
         frame.Mirrored = mirrored;
+        _mailbox.Publish(frame);
+    }
+
+    /// <summary>
+    /// Publishes a frame of one colour, as the samples (Y', Cb, Cr) say, in NV12 or packed YUY2 with the colorimetry
+    /// given: the pixels a camera's driver writes, for the preview to convert.
+    /// </summary>
+    public void PushSolid(CameraFrameMemory memory, byte luma, byte cb, byte cr, VideoColorimetry colorimetry)
+    {
+        CameraFrame frame = Next();
+        int i = Array.IndexOf(_frames, frame);
+        byte[] bytes = _solid[i];
+        frame.Width = _width;
+        frame.Height = _height;
+        frame.Memory = memory;
+        frame.Colorimetry = colorimetry;
+        frame.Plane0 = Marshal.UnsafeAddrOfPinnedArrayElement(bytes, 0);
+        if (memory == CameraFrameMemory.Yuy2)
+        {
+            int pairs = (_width + 1) / 2;
+            for (int y = 0; y < _height; y++)
+            {
+                for (int p = 0; p < pairs; p++)
+                {
+                    int at = (y * pairs * 4) + (p * 4);
+                    bytes[at] = luma;
+                    bytes[at + 1] = cb;
+                    bytes[at + 2] = luma;
+                    bytes[at + 3] = cr;
+                }
+            }
+
+            frame.Stride0 = pairs * 4;
+        }
+        else
+        {
+            int lumaBytes = _width * _height, chromaStride = ((_width + 1) / 2) * 2;
+            bytes.AsSpan(0, lumaBytes).Fill(luma);
+            for (int c = lumaBytes; c < lumaBytes + (chromaStride * ((_height + 1) / 2)); c += 2)
+            {
+                bytes[c] = cb;
+                bytes[c + 1] = cr;
+            }
+
+            frame.Stride0 = _width;
+            frame.Plane1 = Marshal.UnsafeAddrOfPinnedArrayElement(bytes, lumaBytes);
+            frame.Stride1 = chromaStride;
+        }
+
         _mailbox.Publish(frame);
     }
 

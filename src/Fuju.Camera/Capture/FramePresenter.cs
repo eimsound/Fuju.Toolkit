@@ -71,14 +71,20 @@ internal sealed class FramePresenter
             }
             else if (frame.HardwareBuffer != 0 && window.SupportsVideoHardwareBuffers)
             {
-                EnsureVideo(window, frame.Width, frame.Height);
+                EnsureVideo(window, frame.Width, frame.Height, VideoPixelFormat.Nv12);
                 frame.ReleaseFence = _video!.Update(frame.HardwareBuffer, new PixelRect(0, 0, frame.Width, frame.Height), frame.Colorimetry);
                 SetSink(Sink.Video, frame);
             }
             else if (frame.Memory == CameraFrameMemory.Nv12 && window.SupportsVideoTexture)
             {
-                EnsureVideo(window, frame.Width, frame.Height);
+                EnsureVideo(window, frame.Width, frame.Height, VideoPixelFormat.Nv12);
                 _video!.Update(frame.LumaSpan, frame.Stride0, frame.ChromaSpan, frame.Stride1, frame.Colorimetry);
+                SetSink(Sink.Video, frame);
+            }
+            else if (frame.Memory == CameraFrameMemory.Yuy2 && window.SupportsVideoTexture)
+            {
+                EnsureVideo(window, frame.Width, frame.Height, VideoPixelFormat.Yuy2);
+                _video!.Update(frame.PackedSpan, frame.Stride0, frame.Colorimetry);
                 SetSink(Sink.Video, frame);
             }
             else if (EnsureRgba(frame.Width, frame.Height) is { } rgba && PixelConversion.TryRead(frame, rgba))
@@ -298,12 +304,12 @@ internal sealed class FramePresenter
         }
     }
 
-    private void EnsureVideo(AppWindow window, int width, int height)
+    private void EnsureVideo(AppWindow window, int width, int height, VideoPixelFormat format)
     {
-        if (_video is { IsReset: false, IsDisposed: false } video && video.Width == width && video.Height == height)
+        if (_video is { IsReset: false, IsDisposed: false } video && video.Width == width && video.Height == height && video.Format == format)
             return;
         _video?.Dispose();
-        _video = window.CreateVideoTexture(width, height);
+        _video = window.CreateVideoTexture(width, height, format);
     }
 
     private byte[]? EnsureRgba(int width, int height)

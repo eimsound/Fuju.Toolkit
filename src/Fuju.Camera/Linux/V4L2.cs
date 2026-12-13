@@ -437,8 +437,6 @@ internal sealed unsafe class V4L2Stream : IDisposable, ICameraFrameOwner
     private readonly ICameraStreamListener _listener;
     private readonly CameraFrame[] _frames = new CameraFrame[Pool];
     private readonly int[] _inUse = new int[Pool];
-    private readonly nint[] _converted = new nint[Pool];
-    private readonly nuint[] _convertedCapacity = new nuint[Pool];
     private readonly nint[] _maps = new nint[Buffers];
     private readonly nuint[] _mapLengths = new nuint[Buffers];
     private readonly Lock _lock = new();
@@ -638,32 +636,21 @@ internal sealed unsafe class V4L2Stream : IDisposable, ICameraFrameOwner
         frame.Height = _height;
         frame.Mirrored = _mirrored;
         frame.Colorimetry = _colorimetry;
-        frame.Memory = CameraFrameMemory.Nv12;
         byte* data = (byte*)_maps[buffer.Index];
+        // The mapped buffer is held until the window has uploaded it, NV12 or YUY2 as the driver wrote it (no DMA-BUF
+        // import yet): V4L2_PIX_FMT_YUYV is Y0 U0 Y1 V0 (linux/videodev2.h), VideoPixelFormat.Yuy2's layout.
+        frame.Token = (nint)buffer.Index + 1; // Held: handed back to the driver on release.
+        frame.Plane0 = (nint)data;
+        frame.Stride0 = _stride;
         if (_fourcc == V4L2.Nv12)
         {
-            frame.Token = (nint)buffer.Index + 1; // Held: handed back to the driver on release.
-            frame.Plane0 = (nint)data;
-            frame.Stride0 = _stride;
+            frame.Memory = CameraFrameMemory.Nv12;
             frame.Plane1 = (nint)(data + (_stride * _height));
             frame.Stride1 = _stride;
         }
         else
         {
-            int lumaStride = (_width + 1) & ~1;
-            int chromaRows = (_height + 1) / 2;
-            nuint bytes = (nuint)(lumaStride * (_height + chromaRows));
-            _converted[slot] = NativeBuffer.Ensure(_converted[slot], ref _convertedCapacity[slot], bytes);
-            byte* luma = (byte*)_converted[slot];
-            byte* chroma = luma + (lumaStride * _height);
-            PixelConversion.Yuy2ToNv12(new ReadOnlySpan<byte>(data, (int)Math.Min(buffer.BytesUsed != 0 ? buffer.BytesUsed : _mapLengths[buffer.Index], _mapLengths[buffer.Index])),
-                _stride, _width, _height, new Span<byte>(luma, lumaStride * _height), lumaStride,
-                new Span<byte>(chroma, lumaStride * chromaRows), lumaStride);
-            Requeue(buffer.Index);
-            frame.Plane0 = (nint)luma;
-            frame.Stride0 = lumaStride;
-            frame.Plane1 = (nint)chroma;
-            frame.Stride1 = lumaStride;
+            frame.Memory = CameraFrameMemory.Yuy2;
         }
 
         _mailbox.Publish(frame);
@@ -760,9 +747,6 @@ internal sealed unsafe class V4L2Stream : IDisposable, ICameraFrameOwner
                     Libc.Munmap((void*)_maps[i], _mapLengths[i]);
                 _maps[i] = 0;
             }
-
-            for (int i = 0; i < Pool; i++)
-                NativeBuffer.Free(ref _converted[i], ref _convertedCapacity[i]);
         }
     }
 }

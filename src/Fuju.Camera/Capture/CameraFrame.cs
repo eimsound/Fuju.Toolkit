@@ -35,6 +35,9 @@ internal enum CameraFrameMemory : byte
 
     /// <summary><see cref="CameraFrame.Plane0"/> is B, G, R, A.</summary>
     Bgra = 2,
+
+    /// <summary><see cref="CameraFrame.Plane0"/> is Y0, Cb, Y1, Cr pairs.</summary>
+    Yuy2 = 3,
 }
 
 /// <summary>
@@ -125,6 +128,10 @@ internal sealed class CameraFrame
     /// <summary>The chroma plane as a span: half the rows, rounded up.</summary>
     public unsafe ReadOnlySpan<byte> ChromaSpan =>
         new((void*)Plane1, checked(Stride1 * (((Height + 1) / 2) - 1) + (((Width + 1) / 2) * 2)));
+
+    /// <summary>The packed YUY2 rows as a span: pairs of pixels, four bytes a pair.</summary>
+    public unsafe ReadOnlySpan<byte> PackedSpan =>
+        new((void*)Plane0, checked(Stride0 * (Height - 1) + (((Width + 1) / 2) * 4)));
 
     /// <summary>The B G R A plane as a span.</summary>
     public unsafe ReadOnlySpan<byte> BgraSpan =>
