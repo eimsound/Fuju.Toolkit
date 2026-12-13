@@ -2,6 +2,7 @@ using System.Numerics;
 using Fuju.Accessibility;
 using Fuju.Fluent;
 using Fuju.Input;
+using Fuju.Typography;
 
 namespace Fuju.Charts;
 
@@ -85,7 +86,9 @@ public sealed partial class ChartNode : Layout
         _animator = new Animator(this);
         _plot = new CanvasNode(PaintPlot);
         _overlay = new CanvasNode(PaintOverlay);
-        _plot.TextStyle(FluentTextStyles.Caption).AccessibilityHidden();
+        // Tabular figures: the axis's numbers stand in a column and the labels at bar ends line up, as the method sets
+        // numbers that align (proportional figures are for a number standing alone, which a chart does not draw).
+        _plot.TextStyle(FluentTextStyles.Caption).FontFeatures(FontFeatures.TabularFigures).AccessibilityHidden();
         _overlay.AccessibilityHidden();
 
         _legend = UI.Wrap(UI.For(() => _legendNames.Value, static name => name, BuildLegendEntry)).Gap(4);
@@ -550,7 +553,7 @@ public sealed partial class ChartNode : Layout
         public TooltipRow()
         {
             Key = new ChartKey();
-            Value = UI.Text("").FontWeight(600).AccessibilityHidden();
+            Value = UI.Text("").FontWeight(600).FontFeatures(FontFeatures.TabularFigures).AccessibilityHidden(); // A column of values.
             Name = UI.Text("").Foreground(ChartTokens.SecondaryText).AccessibilityHidden();
             Node = UI.Row(Key, Value, Name).Gap(6).AlignItems(Align.Baseline);
         }
@@ -955,6 +958,9 @@ public sealed partial class ChartNode : Layout
     internal string? ActiveText => _activeSeries >= 0 ? _model.PointTexts[_activeSeries][_activeIndex] : null;
 
     internal ChartModel Model => _model;
+
+    /// <summary>The canvas the axes, marks and labels are drawn on.</summary>
+    internal CanvasNode Plot => _plot;
 
     /// <summary>The readout's content while its popup is open, else <see langword="null"/>.</summary>
     internal Node? Tooltip => _tooltipOpen.Peek() ? _tooltip : null;

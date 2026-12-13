@@ -363,6 +363,24 @@ public sealed class ChartTests
     }
 
     [TestMethod]
+    public void NumbersThatStandInAColumnAreSetInTabularFigures()
+    {
+        using UITest ui = UITest.Mount(() => Column(ColumnChart(Sales()).AccessibleName("Chart").TestId("chart")).Padding(20),
+            new Size(520, 420), new TestOptions { PaintsIntoSink = true });
+        ui.RunUntilIdle();
+
+        // The value axis's ticks.
+        StringAssert.Contains(ui.Sink.Describe(Chart(ui).Plot), "text=\"600\" features=pnum=0,tnum=1");
+
+        // The table's values, and not its names.
+        ui.Click(ui.Within(Chart(ui)).FindByText("Table"));
+        ui.RunUntilIdle();
+        NodeQuery chart = ui.Within(Chart(ui));
+        StringAssert.Contains(ui.Sink.Describe(chart.FindByText("580")), "tnum=1");
+        Assert.IsFalse(ui.Sink.Describe(chart.FindByText("North")).Contains("tnum", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
     public void ADataTableStandsOnItsOwn()
     {
         using UITest ui = UITest.Mount(() => DataTable(() => ChartData.Parts(["Desktop", "Mobile"], [600, 400])), new Size(400, 300));
