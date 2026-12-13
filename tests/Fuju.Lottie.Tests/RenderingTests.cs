@@ -260,15 +260,25 @@ public sealed class RenderingTests
     }
 
     [TestMethod]
+    public void AHighlightMovesTheFocalPointOfARadialGradient()
+    {
+        // Red at the centre to blue at 40 out; the highlight (50) puts the focal point 20 to the right of the centre, so the
+        // pure red lies there, and on the left of the centre the gradient is spread over twice the distance it is on the right.
+        string focal = Gradient(2, "[50,50]", "[90,50]", ""","h":{"a":0,"k":50},"a":{"a":0,"k":0}""");
+        Image image = Draw(AnimationJson(ShapeLayer(Rect(50, 50, 100, 100) + "," + focal)), out LottieFallbacks fallbacks);
+        Assert.AreEqual(LottieFallbacks.None, fallbacks);
+        AssertRed(image, 70, 50);
+        Assert.IsTrue(Pixel.Distance(image[50, 50], Red) > 60, $"{image[50, 50]}"); // The centre is no longer pure red.
+        Pixel left = image[30, 50], right = image[86, 50];
+        Assert.IsTrue(left.B < right.B - 40, $"{left} {right}");
+    }
+
+    [TestMethod]
     public void WhatTheRendererLacksIsRecorded()
     {
         string blended = ShapeLayer(Rect(50, 50, 40, 40) + "," + Fill(1, 0, 0), extra: ""","bm":1""");
         Draw(AnimationJson(blended), out LottieFallbacks fallbacks);
         Assert.AreEqual(LottieFallbacks.BlendMode, fallbacks);
-
-        string focal = Gradient(2, "[50,50]", "[90,50]", ""","h":{"a":0,"k":50},"a":{"a":0,"k":0}""");
-        Draw(AnimationJson(ShapeLayer(Rect(50, 50, 100, 100) + "," + focal)), out fallbacks);
-        Assert.AreEqual(LottieFallbacks.FocalPoint, fallbacks);
 
         string matte = ShapeLayer(Rect(25, 25, 50, 50) + "," + Fill(0, 0, 1), extra: ""","td":1""", index: 1);
         string content = ShapeLayer(Rect(50, 50, 100, 100) + "," + Fill(1, 0, 0), extra: ""","tt":1""", index: 2);

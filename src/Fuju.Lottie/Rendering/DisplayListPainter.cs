@@ -18,9 +18,6 @@ internal enum LottieFallbacks
     /// <summary>A mask that path clips cannot express (see <see cref="DisplayListPainter"/>), left out.</summary>
     Mask = 1 << 2,
 
-    /// <summary>A radial gradient whose focal point is off its centre, drawn from the centre.</summary>
-    FocalPoint = 1 << 4,
-
     /// <summary>An image layer, not drawn.</summary>
     Image = 1 << 5,
 
@@ -47,7 +44,7 @@ internal enum LottieFallbacks
 /// </para>
 /// <para>
 /// What Fuju's renderer does not offer yet is drawn as <see cref="LottieFallbacks"/> says, all of it in the methods marked
-/// as the fallback seam, and recorded in <see cref="Fallbacks"/>: blend modes, track mattes, focal points, images,
+/// as the fallback seam, and recorded in <see cref="Fallbacks"/>: blend modes, track mattes, images,
 /// the stroke of system-font text, and masks other than one add or intersect mask followed by intersect masks, none
 /// inverted, translucent or feathered (those are exact as nested path clips).
 /// </para>
@@ -376,9 +373,17 @@ internal sealed class DisplayListPainter
             return true;
         }
 
-        if (paint.Focal != paint.Start)
-            FocalFallback();
         var unit = Matrix3x2.CreateScale(paint.Radius) * Matrix3x2.CreateTranslation(paint.Start);
+        if (paint.Focal != paint.Start)
+        {
+            // lottie-web 5.12.2 draws the highlight as a canvas radial gradient from a zero-radius circle at the focal point
+            // (the evaluator puts it inside the circle, at most 0.99 of its radius out): a focal circle of radius 0, whose
+            // centre in the unit circle's space is the offset from the centre in radii.
+            Vector2 focus = (paint.Focal - paint.Start) / paint.Radius;
+            brush = PaintBrush.FocalRadialGradient(Affine(unit * m), new Point(focus.X, focus.Y), 0, stops, alpha);
+            return true;
+        }
+
         brush = PaintBrush.RadialGradient(Affine(unit * m), stops, alpha);
         return true;
     }
@@ -587,9 +592,6 @@ internal sealed class DisplayListPainter
         Fallbacks |= LottieFallbacks.TrackMatte;
         return _content[push];
     }
-
-    /// <summary>A radial gradient's focal point: waits for one on Fuju's radial gradients; it is drawn from its centre.</summary>
-    private void FocalFallback() => Fallbacks |= LottieFallbacks.FocalPoint;
 
     /// <summary>An image layer: waits for a node's own access to decoded images in Fuju; it is not drawn.</summary>
     private void ImageFallback() => Fallbacks |= LottieFallbacks.Image;
