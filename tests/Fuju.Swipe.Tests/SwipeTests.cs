@@ -214,10 +214,9 @@ public sealed class SwipeTests
         // A fast release from the start side towards the end side closes at once.
         MouseDrag(ui, 60, release: false);
         Point at = new(UITest.CenterOf(SwipeOf(ui)).X + 100, UITest.CenterOf(SwipeOf(ui)).Y);
-        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+        ui.Window.Wait(TimeSpan.FromMilliseconds(16));
         ui.Window.Move(at with { X = at.X - 30 });
         ui.Window.Up(at with { X = at.X - 30 });
-        ui.Window.Frame(TimeSpan.FromMilliseconds(16));
         ui.RunUntilIdle();
         Assert.IsFalse(SwipeOf(ui).IsOpen);
         Assert.AreEqual(0, ContentOffset(ui), "Closed without animating.");
@@ -233,13 +232,35 @@ public sealed class SwipeTests
         ui.Window.Down(start);
         for (int i = 1; i <= 4; i++)
         {
-            ui.Window.Frame(TimeSpan.FromMilliseconds(16));
+            ui.Window.Wait(TimeSpan.FromMilliseconds(16));
             ui.Window.Move(start with { X = start.X + (i * 12) });
         }
 
         ui.Window.Up(start with { X = start.X + 48 });
         ui.RunAnimations();
         Assert.IsTrue(SwipeOf(ui).IsOpen);
+    }
+
+    [TestMethod]
+    public void APointerHeldStillBeforeTheReleaseDoesNotFlick()
+    {
+        Log log = new();
+        using UITest ui = Mount(s => s.StartItems(SwipeItems.Reveal(log.Item("Reply"), log.Item("Pin"))));
+        Point start = UITest.CenterOf(SwipeOf(ui)) with { X = UITest.CenterOf(SwipeOf(ui)).X + 40 };
+
+        // The distance of the flick above, with no frame drawn between the moves, and the pointer rested before the release.
+        ui.Window.Move(start);
+        ui.Window.Down(start);
+        for (int i = 1; i <= 4; i++)
+        {
+            ui.Window.Wait(TimeSpan.FromMilliseconds(16));
+            ui.Window.Move(start with { X = start.X + (i * 12) });
+        }
+
+        ui.Window.Wait(TimeSpan.FromMilliseconds(300));
+        ui.Window.Up(start with { X = start.X + 48 });
+        ui.RunAnimations();
+        Assert.IsFalse(SwipeOf(ui).IsOpen);
     }
 
     [TestMethod]

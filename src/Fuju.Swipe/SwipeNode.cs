@@ -74,8 +74,6 @@ public sealed class SwipeNode : Layout, IAnimator
     private Gesture _gesture;
     private float _gestureStart;
     private Side _openSideAtStart;
-    private SwipeVelocity _velocity;
-    private bool _releasePending;
     private float _scrollDistance;
     private ScrollClaim _scrollClaim;
 
@@ -280,7 +278,6 @@ public sealed class SwipeNode : Layout, IAnimator
         _track.Stop();
         _gesture = Gesture.None;
         _interacting = false;
-        _releasePending = false;
         SetOffset(0);
         Idle();
     }
@@ -424,14 +421,12 @@ public sealed class SwipeNode : Layout, IAnimator
         _interacting = true;
         _tweenPending = false;
         _track.Stop();
-        _releasePending = false;
         _gestureStart = _offset;
         _openSideAtStart = _isOpen ? _side : Side.None;
 
         // Source: SwipeControl.cpp:251-280, InteractingStateEntered.
         _lastActionWasClosing = false;
         _lastActionWasOpening = false;
-        _velocity.Reset();
         return true;
     }
 
@@ -439,29 +434,22 @@ public sealed class SwipeNode : Layout, IAnimator
     {
         (float low, float high) = Range(_openSideAtStart);
         SetOffset(Math.Clamp(_gestureStart + moved, low, high));
-
-        if (WindowHost is { } host && _velocity.Moved())
-            host.Clock.Add(this); // The speed is sampled at the frame (SwipeVelocity says why).
     }
 
-    private void EndGesture()
+    /// <summary>The gesture ended at a speed along the axis (towards the end edge positive, in logical pixels a second).</summary>
+    private void EndGesture(float velocity)
     {
         _gesture = Gesture.None;
-        _releasePending = true; // Decided at the next frame, whose time says whether the pointer was still moving.
-        if (WindowHost is { } host)
-            host.Clock.Add(this);
-        else
-            FinishGesture(default);
+        FinishGesture(velocity);
     }
 
     /// <summary>
     /// Where the released content goes (WinUI's inertia resting values): open if it would come to rest past the threshold
     /// on a side with items, else closed.
     /// </summary>
-    private void FinishGesture(TimeSpan now)
+    private void FinishGesture(float velocity)
     {
         _interacting = false;
-        float velocity = _velocity.At(now);
         float resting = MathF.Abs(velocity) >= FlickVelocity ? (velocity > 0 ? float.PositiveInfinity : float.NegativeInfinity) : _offset;
 
         // Source: SwipeControl.cpp:300-310: a flick from one side towards the other closes at once.
@@ -515,15 +503,6 @@ public sealed class SwipeNode : Layout, IAnimator
     /// <inheritdoc/>
     bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
     {
-        if (_velocity.IsPending)
-            _velocity.Sample(now, _offset);
-
-        if (_releasePending)
-        {
-            _releasePending = false;
-            FinishGesture(now);
-        }
-
         if (_tweenPending)
         {
             _tweenPending = false;
@@ -552,6 +531,9 @@ public sealed class SwipeNode : Layout, IAnimator
     /// <summary>The pointer's movement along the axis, towards the end edge (or down): x is physical, so mirrored in right-to-left layout.</summary>
     private float Along(Point total) => IsHorizontal ? (IsRightToLeft ? -total.X : total.X) : total.Y;
 
+    /// <summary>The pointer's speed along the axis, the same way: the drag's own estimate, zero once the pointer rested (DragEventArgs.Velocity).</summary>
+    private float SpeedAlong(Point velocity) => IsHorizontal ? (IsRightToLeft ? -velocity.X : velocity.X) : velocity.Y;
+
     private void OnDrag(DragEventArgs e)
     {
         switch (e.Phase)
@@ -564,11 +546,10 @@ public sealed class SwipeNode : Layout, IAnimator
                 TrackGesture(Along(e.Total));
                 break;
             case DragPhase.Ended when _gesture == Gesture.Drag:
-                EndGesture();
+                EndGesture(SpeedAlong(e.Velocity));
                 break;
             case DragPhase.Cancelled when _gesture == Gesture.Drag:
-                _velocity.Reset(); // A cancelled drag does not flick.
-                EndGesture();
+                EndGesture(0); // A cancelled drag does not flick.
                 break;
         }
     }
@@ -621,7 +602,7 @@ public sealed class SwipeNode : Layout, IAnimator
             default:
                 if (_gesture == Gesture.Scroll)
                 {
-                    EndGesture();
+                    EndGesture(0); // A pan's events carry no speed: it rests where it was let go.
                     e.Handled = true;
                 }
 
@@ -651,8 +632,7 @@ public sealed class SwipeNode : Layout, IAnimator
             SwipeDismissal.Get(host)?.Forget(this);
         }
 
-        _tweenPending = _releasePending = false;
-        _velocity.Reset();
+        _tweenPending = false;
         _track.Stop();
         _gesture = Gesture.None;
         base.OnUnmount();
