@@ -29,6 +29,8 @@ internal sealed unsafe class AppleCameraBackend : ICameraBackend
         public static readonly nint DefaultCenter = ObjC.Sel("defaultCenter"u8);
         public static readonly nint AddObserver = ObjC.Sel("addObserverForName:object:queue:usingBlock:"u8);
         public static readonly nint ArrayWithObjectsCount = ObjC.Sel("arrayWithObjects:count:"u8);
+        public static readonly nint MainBundle = ObjC.Sel("mainBundle"u8);
+        public static readonly nint ObjectForInfoDictionaryKey = ObjC.Sel("objectForInfoDictionaryKey:"u8);
     }
 
     private readonly nint _mediaTypeVideo;
@@ -85,10 +87,26 @@ internal sealed unsafe class AppleCameraBackend : ICameraBackend
 
     public nint MediaTypeVideo => _mediaTypeVideo;
 
+    /// <summary>
+    /// Whether the application's Info.plist says why it uses the camera (<c>NSCameraUsageDescription</c>). Without it the
+    /// system ends the process the moment it asks for the camera, so the backend never asks and reports the permission
+    /// denied.
+    /// </summary>
+    public bool HasUsageDescription { get; } = ReadUsageDescription();
+
+    private static bool ReadUsageDescription()
+    {
+        using var pool = ObjC.Pool();
+        nint bundle = Msg.Id(ObjC.Class("NSBundle"u8), Sel.MainBundle);
+        return bundle != 0 && Msg.Id(bundle, Sel.ObjectForInfoDictionaryKey, ObjC.String("NSCameraUsageDescription")) != 0;
+    }
+
     public CameraPermission Permission
     {
         get
         {
+            if (!HasUsageDescription)
+                return CameraPermission.Denied;
             long status = Msg.Long(ObjC.Class("AVCaptureDevice"u8), Sel.AuthorizationStatus, _mediaTypeVideo);
             return status switch
             {

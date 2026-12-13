@@ -68,8 +68,9 @@ bitmap.
 ## Packaging
 
 - **macOS**: the bundle's `Info.plist` needs `NSCameraUsageDescription` (with `FujuInfoPlist`), and the hardened
-  runtime the `com.apple.security.device.camera` entitlement (with `FujuCodesignEntitlements`). Without the first, the
-  system ends the application when it asks for the camera.
+  runtime the `com.apple.security.device.camera` entitlement (with `FujuCodesignEntitlements`). The system ends an
+  application that asks for the camera without the first, so without it Fuju.Camera never asks and reports the
+  permission `Denied` (as for a program run outside a bundle, with `dotnet run`).
 
   ```xml
   <key>NSCameraUsageDescription</key>
