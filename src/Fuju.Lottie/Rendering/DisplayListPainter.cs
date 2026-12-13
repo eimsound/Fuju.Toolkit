@@ -12,9 +12,6 @@ internal enum LottieFallbacks
     /// <summary>A layer with a blend mode Fuju has no layer for (add, hard mix), composited normally.</summary>
     BlendMode = 1 << 0,
 
-    /// <summary>A track matte: the matted layer drawn unmatted, the matte not drawn.</summary>
-    TrackMatte = 1 << 1,
-
     /// <summary>A mask that path clips cannot express (see <see cref="DisplayListPainter"/>), left out.</summary>
     Mask = 1 << 2,
 
@@ -28,7 +25,7 @@ internal enum LottieFallbacks
 /// <summary>
 /// Draws a <see cref="DisplayList"/> with a <see cref="PaintContext"/>: paths filled and stroked with colours and
 /// gradients (<see cref="PaintContext.DrawPath(PathBuilder, Point, float, in PaintBrush)"/>), layers and groups composited
-/// at their opacity, precompositions clipped to their size, masks as path clips, and text whose glyphs the file does not
+/// at their opacity and blend mode, track mattes as layer operators, precompositions clipped to their size, masks as path clips, and text whose glyphs the file does not
 /// carry shaped and drawn with a system font. Once its buffers have grown, a paint allocates nothing.
 /// </summary>
 /// <remarks>
@@ -44,7 +41,7 @@ internal enum LottieFallbacks
 /// </para>
 /// <para>
 /// What Fuju's renderer does not offer yet is drawn as <see cref="LottieFallbacks"/> says, all of it in the methods marked
-/// as the fallback seam, and recorded in <see cref="Fallbacks"/>: blend modes, track mattes, images,
+/// as the fallback seam, and recorded in <see cref="Fallbacks"/>: blend modes, images,
 /// the stroke of system-font text, and masks other than one add or intersect mask followed by intersect masks, none
 /// inverted, translucent or feathered (those are exact as nested path clips).
 /// </para>
@@ -58,7 +55,6 @@ internal sealed class DisplayListPainter
     private GradientStop[] _stops = new GradientStop[16];
     private int[] _end = new int[64];
     private int[] _draws = new int[64];
-    private int[] _content = new int[64];
     private int[] _open = new int[32];
     private Frame[] _frames = new Frame[32];
     private readonly Dictionary<int, DashPattern[]> _dashes = [];
@@ -68,7 +64,8 @@ internal sealed class DisplayListPainter
         public Matrix3x2 SavedToNode;
         public float SavedOpacity;
         public int Clips;
-        public bool Layer;
+        public int Layers;
+        public LayerOperator Matte;
     }
 
     /// <summary>A document's lines shaped with a system font, its tracking and justification applied.</summary>
@@ -128,17 +125,17 @@ internal sealed class DisplayListPainter
                     bool layer = blend != BlendMode.Normal || (c.Opacity < 1 && _draws[i] > 1);
                     if (layer)
                         context.PushLayer(bounds, blend, c.Opacity);
-                    _frames[depth++] = new Frame { SavedToNode = toNode, SavedOpacity = opacity, Clips = clips, Layer = layer };
+                    _frames[depth++] = new Frame { SavedToNode = toNode, SavedOpacity = opacity, Clips = clips, Layers = layer ? 1 : 0 };
                     toNode = m;
                     if (!layer)
                         opacity *= c.Opacity;
                     break;
                 }
 
-                case DisplayOp.PopLayer or DisplayOp.PopGroup:
+                case DisplayOp.PopLayer or DisplayOp.PopGroup or DisplayOp.PopMatte:
                 {
                     Frame frame = _frames[--depth];
-                    if (frame.Layer)
+                    for (int k = 0; k < frame.Layers; k++)
                         context.PopLayer();
                     for (int k = 0; k < frame.Clips; k++)
                         context.PopClip();
@@ -148,7 +145,37 @@ internal sealed class DisplayListPainter
                 }
 
                 case DisplayOp.PushMatte:
-                    i = MatteFallback(i);
+                {
+                    if (_draws[i] == 0)
+                    {
+                        i = _end[i]; // No content to show.
+                        continue;
+                    }
+
+                    // Lottie's track matte (tt 1 to 4) as LayerOperator describes it: an isolated group (at the opacity
+                    // the matte node inherits) in which the matte is drawn, then the content in a layer whose operator
+                    // reads the matte as its backdrop and replaces it.
+                    if (depth == _frames.Length)
+                        Array.Resize(ref _frames, depth * 2);
+                    context.PushLayer(bounds, BlendMode.Normal, opacity);
+                    _frames[depth++] = new Frame
+                    {
+                        SavedToNode = toNode, SavedOpacity = opacity, Layers = 1,
+                        Matte = c.Matte switch
+                        {
+                            MatteMode.InvertedAlpha => LayerOperator.SourceOut,
+                            MatteMode.Luma => LayerOperator.LumaIn,
+                            MatteMode.InvertedLuma => LayerOperator.LumaOut,
+                            _ => LayerOperator.SourceIn,
+                        },
+                    };
+                    opacity = 1;
+                    break;
+                }
+
+                case DisplayOp.MatteContent:
+                    context.PushLayer(bounds, _frames[depth - 1].Matte, 1);
+                    _frames[depth - 1].Layers++;
                     break;
                 case DisplayOp.FillPath:
                     Fill(context, list, c, toNode, opacity);
@@ -169,8 +196,7 @@ internal sealed class DisplayListPainter
     }
 
     /// <summary>
-    /// Finds each node's end, the draws inside it (those of a matte's own content left out, since it is not drawn) and, for
-    /// a matte, where its content starts.
+    /// Finds each node's end and the draws inside it (for a matte, those of its content: the matte itself is not seen).
     /// </summary>
     private void Scan(ReadOnlySpan<DisplayCommand> commands)
     {
@@ -179,7 +205,6 @@ internal sealed class DisplayListPainter
             int size = Math.Max(commands.Length, _end.Length * 2);
             _end = new int[size];
             _draws = new int[size];
-            _content = new int[size];
         }
 
         int top = 0;
@@ -195,7 +220,6 @@ internal sealed class DisplayListPainter
                     _end[i] = commands.Length - 1;
                     break;
                 case DisplayOp.MatteContent:
-                    _content[_open[top - 1]] = i;
                     _draws[_open[top - 1]] = 0;
                     break;
                 case DisplayOp.PopLayer or DisplayOp.PopGroup or DisplayOp.PopMatte:
@@ -591,16 +615,6 @@ internal sealed class DisplayListPainter
         if (kind != BlendKind.Normal)
             Fallbacks |= LottieFallbacks.BlendMode;
         return BlendMode.Normal;
-    }
-
-    /// <summary>
-    /// A track matte: waits for content masked by other content in Fuju's renderer. The matte (the commands before its
-    /// <see cref="DisplayOp.MatteContent"/>) is skipped and the content drawn unmatted. Returns where the content starts.
-    /// </summary>
-    private int MatteFallback(int push)
-    {
-        Fallbacks |= LottieFallbacks.TrackMatte;
-        return _content[push];
     }
 
     /// <summary>An image layer: waits for a node's own access to decoded images in Fuju; it is not drawn.</summary>

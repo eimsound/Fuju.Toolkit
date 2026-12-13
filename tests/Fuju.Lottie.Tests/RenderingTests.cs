@@ -279,6 +279,42 @@ public sealed class RenderingTests
         Assert.IsTrue(Pixel.Distance(image[50, 50], cyan) <= 24, $"{image[50, 50]}");
     }
 
+    private static Image Matted(int tt, string matteFill, out LottieFallbacks fallbacks)
+    {
+        // A matte square over the top left quarter (0 to 50) and red content over everything, as Lottie lays them out: the
+        // matte layer (td) is the one before the content (tt).
+        string matte = ShapeLayer(Rect(25, 25, 50, 50) + "," + matteFill, extra: ""","td":1""", index: 1);
+        string content = ShapeLayer(Rect(50, 50, 100, 100) + "," + Fill(1, 0, 0), extra: ""","tt":""" + tt, index: 2);
+        return Draw(AnimationJson(matte + "," + content), out fallbacks);
+    }
+
+    [TestMethod]
+    public void AnAlphaMatteShowsItsContentWhereTheMatteIsOpaque()
+    {
+        Image image = Matted(1, Fill(0, 0, 1), out LottieFallbacks fallbacks);
+        AssertRed(image, 25, 25);
+        AssertNotRed(image, 75, 75);
+        AssertNotRed(image, 75, 25);
+        Assert.AreEqual(LottieFallbacks.None, fallbacks); // And the matte itself is not drawn: no blue.
+        Assert.IsTrue(image[25, 25].B < 40, $"{image[25, 25]}");
+
+        image = Matted(2, Fill(0, 0, 1), out _);
+        AssertNotRed(image, 25, 25);
+        AssertRed(image, 75, 75);
+    }
+
+    [TestMethod]
+    public void ALumaMatteShowsItsContentWhereTheMatteIsLight()
+    {
+        // White over the top left quarter shows the content there; black does not; inverted, the other way round.
+        AssertRed(Matted(3, Fill(1, 1, 1), out _), 25, 25);
+        AssertNotRed(Matted(3, Fill(1, 1, 1), out _), 75, 75);
+        AssertNotRed(Matted(3, Fill(0, 0, 0), out _), 25, 25);
+        AssertNotRed(Matted(4, Fill(1, 1, 1), out _), 25, 25);
+        AssertRed(Matted(4, Fill(1, 1, 1), out _), 75, 75);
+        AssertRed(Matted(4, Fill(0, 0, 0), out _), 25, 25);
+    }
+
     [TestMethod]
     public void AHighlightMovesTheFocalPointOfARadialGradient()
     {
@@ -299,13 +335,6 @@ public sealed class RenderingTests
         string blended = ShapeLayer(Rect(50, 50, 40, 40) + "," + Fill(1, 0, 0), extra: ""","bm":16""");
         Draw(AnimationJson(blended), out LottieFallbacks fallbacks);
         Assert.AreEqual(LottieFallbacks.BlendMode, fallbacks);
-
-        string matte = ShapeLayer(Rect(25, 25, 50, 50) + "," + Fill(0, 0, 1), extra: ""","td":1""", index: 1);
-        string content = ShapeLayer(Rect(50, 50, 100, 100) + "," + Fill(1, 0, 0), extra: ""","tt":1""", index: 2);
-        Image image = Draw(AnimationJson(matte + "," + content), out fallbacks);
-        Assert.AreEqual(LottieFallbacks.TrackMatte, fallbacks);
-        AssertRed(image, 75, 75); // Unmatted for now; the matte itself is not drawn.
-        AssertRed(image, 25, 25);
 
         string json = """{"v":"5.7.4","fr":30,"ip":0,"op":60,"w":100,"h":100,"assets":[{"id":"i","w":10,"h":10,"u":"","p":"data:image/png;base64,iVBORw0KGgo=","e":1}],"layers":[{"ty":2,"ind":1,"refId":"i","ip":0,"op":60,"st":0,"ks":{}}]}""";
         Draw(json, out fallbacks);

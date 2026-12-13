@@ -124,7 +124,6 @@ Each waits for a capability of Fuju's renderer, and is drawn meanwhile as follow
 
 - **The add blend mode** (plus-lighter, `bm` 16) and hard mix (17): the layer is composited normally. Multiply to
   luminosity (1 to 15) are Fuju's layer blend modes.
-- **Track mattes**: the matted layer is drawn without its matte, and the matte layer is not drawn.
 - **Masks** other than an add or intersect mask followed by intersect masks, none inverted, translucent or feathered
   (those are drawn exactly, as clips): subtract, difference, a second add, an inverted, translucent or feathered mask
   is left out.
