@@ -410,8 +410,9 @@ internal static unsafe partial class Blocks
         descriptor->Size = (nuint)sizeof(Literal);
         descriptor->Copy = (delegate* unmanaged<Literal*, Literal*, void>)&Copy;
         descriptor->Dispose = (delegate* unmanaged<Literal*, void>)&Dispose;
-        byte* text = (byte*)NativeMemory.Alloc((nuint)signature.Length);
+        byte* text = (byte*)NativeMemory.Alloc((nuint)signature.Length + 1);
         signature.CopyTo(new Span<byte>(text, signature.Length));
+        text[signature.Length] = 0;
         descriptor->Signature = text;
         return descriptor;
     }
