@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <Description>A flip view for Fuju: one item of a collection at a time, flipped through with buttons, the keyboard, the wheel or a swipe, as WinUI's FlipView, in Fluent's style.</Description>
+    <PackageTags>ui;gui;native-aot;fuju;flipview;carousel;gallery</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Fuju.Fluent" Version="$(FujuVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Fuju.Graphics" />
+    <Using Include="Fuju.Styling" />
+    <Using Include="Fuju.Theming" />
+  </ItemGroup>
+
+</Project>
