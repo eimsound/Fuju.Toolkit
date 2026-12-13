@@ -16,8 +16,6 @@ internal enum LottieFallbacks
     /// <summary>An image layer, not drawn.</summary>
     Image = 1 << 5,
 
-    /// <summary>The stroke of text in a system font, not drawn (its fill is).</summary>
-    TextStroke = 1 << 6,
 }
 
 /// <summary>
@@ -39,8 +37,7 @@ internal enum LottieFallbacks
 /// </para>
 /// <para>
 /// What Fuju's renderer does not offer yet is drawn as <see cref="LottieFallbacks"/> says, all of it in the methods marked
-/// as the fallback seam, and recorded in <see cref="Fallbacks"/>: the add and hard mix blend modes, images, and the
-/// stroke of system-font text.
+/// as the fallback seam, and recorded in <see cref="Fallbacks"/>: the add and hard mix blend modes and images.
 /// </para>
 /// </remarks>
 internal sealed class DisplayListPainter
@@ -583,23 +580,29 @@ internal sealed class DisplayListPainter
             return;
         ShapedText shaped = Shape(document, text.Font, textSystem);
         bool stroked = document.StrokeWidth > 0 && document.StrokeColor is not null;
+        if (!stroked && document.FillColor is null)
+            return;
         PaintContext.TransformState saved = context.PushTransform(Affine(toNode));
-        // Later draws go over earlier ones: the stroke first unless it is over the fill, as the evaluator orders glyph shapes.
-        if (stroked && !document.StrokeOverFill)
-            StrokeText(context, shaped, document, opacity);
-        if (document.FillColor is { } fill)
+        // The fill, and the stroke under it unless it is over it, as the evaluator orders glyph shapes (later draws go over
+        // earlier ones): Fuju's stroked glyphs (an outline of each glyph, mitered as lottie-web's canvas draws them); a
+        // transparent fill draws the stroke alone.
+        Color fill = document.FillColor is { } f ? ColorOf(f, opacity) : default;
+        for (int line = 0; line + 1 < shaped.LineStarts.Length; line++)
         {
-            Color color = ColorOf(fill, opacity);
-            for (int line = 0; line + 1 < shaped.LineStarts.Length; line++)
+            int start = shaped.LineStarts[line];
+            Vector2 origin = shaped.LineOrigins[line];
+            ReadOnlySpan<ShapedGlyph> glyphs = shaped.Glyphs.AsSpan(start, shaped.LineStarts[line + 1] - start);
+            if (stroked)
             {
-                int start = shaped.LineStarts[line];
-                Vector2 origin = shaped.LineOrigins[line];
-                context.DrawGlyphs(shaped.Glyphs.AsSpan(start, shaped.LineStarts[line + 1] - start), new Point(origin.X, origin.Y), document.Size, color);
+                var stroke = new TextStroke(ColorOf(document.StrokeColor!.Value, opacity), document.StrokeWidth, document.StrokeOverFill, StrokeJoin.Miter);
+                context.DrawGlyphs(glyphs, new Point(origin.X, origin.Y), document.Size, fill, stroke);
+            }
+            else
+            {
+                context.DrawGlyphs(glyphs, new Point(origin.X, origin.Y), document.Size, fill);
             }
         }
 
-        if (stroked && document.StrokeOverFill)
-            StrokeText(context, shaped, document, opacity);
         context.PopTransform(saved);
     }
 
@@ -678,17 +681,6 @@ internal sealed class DisplayListPainter
     }
 
     // ---- The fallback seam: what Fuju's renderer does not offer yet ----
-
-    /// <summary>
-    /// Strokes text in a system font: waits for glyph outlines in Fuju (an outline of a shaped glyph to stroke with
-    /// <see cref="PaintContext.DrawPath(PathBuilder, Point, float, in PaintBrush)"/>, or glyphs drawn with a stroked
-    /// <see cref="PaintBrush"/>); either fills this one method, which has the shaped lines, the width and the colour.
-    /// </summary>
-    private void StrokeText(PaintContext context, ShapedText shaped, TextDocumentModel document, float opacity)
-    {
-        _ = (context, shaped, document, opacity);
-        Fallbacks |= LottieFallbacks.TextStroke;
-    }
 
     /// <summary>
     /// Fuju's blend mode for a layer's <c>bm</c>: 1 to 15 are Fuju's, in the same order (multiply to luminosity). Add (16,

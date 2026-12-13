@@ -14,10 +14,10 @@ namespace Fuju.Lottie;
 /// </para>
 /// <para>
 /// The display list is drawn with Fuju's paint context: paths filled and stroked with colours and linear and radial
-/// gradients, layers composited at their opacity, precompositions clipped, masks as path clips or layer operators, and text in a system
-/// font where the file does not carry its glyphs. What Fuju's renderer does not offer yet (add and hard mix blend modes,
-/// images, the stroke of text in
-/// a system font) is drawn the nearest way it can and listed in the component's README.
+/// gradients (with the highlight's focal point) and dashes, layers composited at their opacity and blend mode,
+/// precompositions clipped, track mattes and masks (as clips or layer operators), and text in a system font, stroked
+/// where the file says, where the file does not carry its glyphs. What Fuju's renderer does not offer yet (the add and
+/// hard mix blend modes, images) is drawn the nearest way it can and listed in the component's README.
 /// </para>
 /// </remarks>
 public sealed class LottieNode : Node, IAnimator

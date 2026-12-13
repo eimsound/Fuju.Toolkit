@@ -126,8 +126,6 @@ Each waits for a capability of Fuju's renderer, and is drawn meanwhile as follow
 - **The add blend mode** (plus-lighter, `bm` 16) and hard mix (17): the layer is composited normally. Multiply to
   luminosity (1 to 15) are Fuju's layer blend modes.
 - **Image layers** are not drawn.
-- **The stroke of text in a system font** is not drawn; its fill is. (Text whose glyphs the file carries is filled
-  and stroked as shapes.)
 
 ## What it does not play
 

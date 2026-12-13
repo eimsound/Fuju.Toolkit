@@ -289,8 +289,17 @@ public sealed class RenderingTests
         AssertNotRed(image, 20, 62);
         Assert.AreEqual(LottieFallbacks.None, fallbacks);
 
-        Draw(json.Replace("\"fc\":[1,0,0]", "\"fc\":[1,0,0],\"sc\":[0,0,1],\"sw\":2", StringComparison.Ordinal), out fallbacks);
-        Assert.AreEqual(LottieFallbacks.TextStroke, fallbacks);
+        // A blue stroke 6 wide about each box's outline (the first box's left side is at x 10): outside the box it shows
+        // beside the red fill, and the part inside it is under the fill unless the stroke is over it.
+        string stroked = json.Replace("\"fc\":[1,0,0]", "\"fc\":[1,0,0],\"sc\":[0,0,1],\"sw\":6", StringComparison.Ordinal);
+        image = Draw(stroked, out fallbacks);
+        Assert.AreEqual(LottieFallbacks.None, fallbacks);
+        AssertRed(image, 20, 45);
+        AssertRed(image, 12, 45);
+        Assert.IsTrue(Pixel.Distance(image[8, 45], new Pixel(0, 0, 255, 255)) <= 40, $"{image[8, 45]}");
+        image = Draw(stroked.Replace("\"sw\":6", "\"sw\":6,\"of\":true", StringComparison.Ordinal), out _);
+        Assert.IsTrue(Pixel.Distance(image[12, 45], new Pixel(0, 0, 255, 255)) <= 40, $"{image[12, 45]}");
+        AssertRed(image, 20, 45);
     }
 
     private static string Dashed(string intervals, float offset = 0) =>
