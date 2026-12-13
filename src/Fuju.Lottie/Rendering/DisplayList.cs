@@ -135,8 +135,9 @@ internal struct DisplayStroke
 /// 5.12.2's <c>MaskElement</c> (mask.js) composes them: the first mask's coverage is the path's, except that a first
 /// subtract or intersect starts from everything (a white rectangle) and takes the path from it; add paints the path over
 /// what is there, subtract cuts it out, intersect keeps only what lies inside it. <see cref="Inverted"/> masks use the
-/// rest of the plane instead of the path. Lighten and darken are drawn as add, as lottie-web draws them (Skottie's
-/// <c>Layer.cpp</c> skips them); difference as an exclusive or, as Skottie draws it (lottie-web draws it as add). Mode
+/// rest of the plane instead of the path. Lighten and darken keep the larger or the smaller of the mask and the masks before it
+/// (a first one is added), as After Effects does (lottie-web draws them as add, and Skottie's <c>Layer.cpp</c> skips them);
+/// difference is an exclusive or, as Skottie draws it (lottie-web draws it as add). Mode
 /// <c>n</c> masks are not written. The feather is Skottie's, a blur of the mask (lottie-web ignores it).
 /// </summary>
 internal struct DisplayMask

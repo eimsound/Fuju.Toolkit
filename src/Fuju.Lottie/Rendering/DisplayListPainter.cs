@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Fuju.Lottie.Model;
 using Fuju.Typography;
 
@@ -12,9 +13,6 @@ internal enum LottieFallbacks
     /// <summary>A layer with a blend mode Fuju has no layer for (add, hard mix), composited normally.</summary>
     BlendMode = 1 << 0,
 
-    /// <summary>A mask that path clips cannot express (see <see cref="DisplayListPainter"/>), left out.</summary>
-    Mask = 1 << 2,
-
     /// <summary>An image layer, not drawn.</summary>
     Image = 1 << 5,
 
@@ -25,7 +23,7 @@ internal enum LottieFallbacks
 /// <summary>
 /// Draws a <see cref="DisplayList"/> with a <see cref="PaintContext"/>: paths filled and stroked with colours and
 /// gradients (<see cref="PaintContext.DrawPath(PathBuilder, Point, float, in PaintBrush)"/>), layers and groups composited
-/// at their opacity and blend mode, track mattes as layer operators, precompositions clipped to their size, masks as path clips, and text whose glyphs the file does not
+/// at their opacity and blend mode, track mattes as layer operators, precompositions clipped to their size, masks as path clips where they are exactly that and as layer operators otherwise, and text whose glyphs the file does not
 /// carry shaped and drawn with a system font. Once its buffers have grown, a paint allocates nothing.
 /// </summary>
 /// <remarks>
@@ -41,9 +39,8 @@ internal enum LottieFallbacks
 /// </para>
 /// <para>
 /// What Fuju's renderer does not offer yet is drawn as <see cref="LottieFallbacks"/> says, all of it in the methods marked
-/// as the fallback seam, and recorded in <see cref="Fallbacks"/>: blend modes, images,
-/// the stroke of system-font text, and masks other than one add or intersect mask followed by intersect masks, none
-/// inverted, translucent or feathered (those are exact as nested path clips).
+/// as the fallback seam, and recorded in <see cref="Fallbacks"/>: the add and hard mix blend modes, images, and the
+/// stroke of system-font text.
 /// </para>
 /// </remarks>
 internal sealed class DisplayListPainter
@@ -110,9 +107,16 @@ internal sealed class DisplayListPainter
                     }
 
                     BlendMode blend = BlendOf(c.Blend);
+                    ReadOnlySpan<DisplayMask> masks = list.Masks.Slice(c.MaskStart, c.MaskCount);
+                    bool clipped = AreClips(masks);
                     int clips = 0;
-                    bool shown = PushMasks(context, list, c, m, ref clips) && (!c.Clips || PushBox(context, m, c.Size, ref clips));
-                    if (!shown)
+                    if (c.Clips && !PushBox(context, m, c.Size, ref clips))
+                    {
+                        i = _end[i];
+                        continue;
+                    }
+
+                    if (clipped && !PushClips(context, list, masks, m, ref clips))
                     {
                         for (; clips > 0; clips--)
                             context.PopClip();
@@ -122,10 +126,23 @@ internal sealed class DisplayListPainter
 
                     if (depth == _frames.Length)
                         Array.Resize(ref _frames, depth * 2);
-                    bool layer = blend != BlendMode.Normal || (c.Opacity < 1 && _draws[i] > 1);
+                    bool masked = !clipped && masks.Length > 0;
+                    bool layer = masked || blend != BlendMode.Normal || (c.Opacity < 1 && _draws[i] > 1);
+                    int layers = 0;
                     if (layer)
+                    {
                         context.PushLayer(bounds, blend, c.Opacity);
-                    _frames[depth++] = new Frame { SavedToNode = toNode, SavedOpacity = opacity, Clips = clips, Layers = layer ? 1 : 0 };
+                        layers++;
+                    }
+
+                    if (masked)
+                    {
+                        DrawMasks(context, list, masks, m, bounds);
+                        context.PushLayer(bounds, LayerOperator.SourceIn, 1); // The layer's content, where the masks are.
+                        layers++;
+                    }
+
+                    _frames[depth++] = new Frame { SavedToNode = toNode, SavedOpacity = opacity, Clips = clips, Layers = layers };
                     toNode = m;
                     if (!layer)
                         opacity *= c.Opacity;
@@ -460,32 +477,101 @@ internal sealed class DisplayListPainter
     }
 
     /// <summary>
-    /// Clips to a layer's masks as far as path clips express them; false when nothing of the layer shows. Part of the
-    /// fallback seam: what path clips cannot express waits for masks in Fuju's renderer.
+    /// Whether a layer's masks are exactly a clip: an add or intersect mask first (an intersect takes its path from
+    /// everything, an add is its path) and intersect masks after it, none inverted, translucent or feathered. Nested
+    /// clips draw those crisply and without a layer; any other masks are drawn by <see cref="DrawMasks"/>.
     /// </summary>
-    private bool PushMasks(PaintContext context, DisplayList list, in DisplayCommand c, in Matrix3x2 m, ref int clips)
+    private static bool AreClips(ReadOnlySpan<DisplayMask> masks)
     {
-        ReadOnlySpan<DisplayMask> masks = list.Masks.Slice(c.MaskStart, c.MaskCount);
         for (int k = 0; k < masks.Length; k++)
         {
             DisplayMask mask = masks[k];
-            // A first add or intersect mask is its path (a first intersect takes the path from everything); each later
-            // intersect keeps what lies inside its path too: nested clips, exactly, when no mask is inverted, translucent
-            // or feathered (DisplayMask).
-            bool exact = (mask.Mode == MaskMode.Intersect || (k == 0 && mask.Mode == MaskMode.Add))
-                && !mask.Inverted && mask.Opacity >= 1 && mask.Feather == Vector2.Zero;
-            if (!exact)
-            {
-                Fallbacks |= LottieFallbacks.Mask;
-                continue;
-            }
+            if (!((mask.Mode == MaskMode.Intersect || (k == 0 && mask.Mode == MaskMode.Add))
+                && !mask.Inverted && mask.Opacity >= 1 && mask.Feather == Vector2.Zero))
+                return false;
+        }
 
+        return true;
+    }
+
+    /// <summary>Clips to the masks <see cref="AreClips"/> accepts; false when nothing of the layer shows.</summary>
+    private bool PushClips(PaintContext context, DisplayList list, ReadOnlySpan<DisplayMask> masks, in Matrix3x2 m, ref int clips)
+    {
+        foreach (DisplayMask mask in masks)
+        {
             if (!Build(list, mask.Path, m) || !context.PushClip(_path))
                 return false;
             clips++;
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Draws the masks of a layer, in the layer's isolated group, as <see cref="LayerOperator"/> describes combined masks:
+    /// each in a layer whose operator combines it with those before it (add: a plain layer; subtract: destination out;
+    /// intersect: destination in; difference: xor; lighten: maximum; darken: minimum), at the mask's opacity. The group
+    /// then serves as the matte of the layer's content. As lottie-web's <c>MaskElement</c> (mask.js, 5.12.2) starts it,
+    /// a first subtract or intersect mask starts from everything. An inverted mask is everything but its path; a feather
+    /// blurs the mask by 0.38 of it in each direction, as Skottie does (<c>Layer.cpp</c>'s <c>kFeatherToSigma</c>), here
+    /// the mean of the two, since Fuju's blur is round.
+    /// </summary>
+    private void DrawMasks(PaintContext context, DisplayList list, ReadOnlySpan<DisplayMask> masks, in Matrix3x2 m, Rect bounds)
+    {
+        var white = PaintBrush.Solid(new Color(1, 1, 1, 1)); // Ours: a mask is coverage, which opaque white carries into the operators.
+        float scale = MathF.Sqrt(MathF.Abs(m.GetDeterminant()));
+        for (int k = 0; k < masks.Length; k++)
+        {
+            DisplayMask mask = masks[k];
+            if (k == 0 && mask.Mode is MaskMode.Subtract or MaskMode.Intersect)
+                context.FillRect(bounds, white);
+            // Against nothing, a darken is nothing: the first mask is added.
+            bool first = k == 0 && mask.Mode is not (MaskMode.Subtract or MaskMode.Intersect);
+            if (first || mask.Mode is MaskMode.Add)
+                context.PushLayer(bounds, BlendMode.Normal, 1);
+            else
+                context.PushLayer(bounds, mask.Mode switch
+                {
+                    MaskMode.Subtract => LayerOperator.DestinationOut,
+                    MaskMode.Difference => LayerOperator.Xor,
+                    MaskMode.Lighten => LayerOperator.Maximum,
+                    MaskMode.Darken => LayerOperator.Minimum,
+                    _ => LayerOperator.DestinationIn,
+                }, 1);
+            // The mask's opacity scales its coverage (which the operator then applies), not how far the result replaces.
+            float opacity = Math.Clamp(mask.Opacity, 0, 1);
+            bool faded = opacity < 1;
+            if (faded)
+                context.PushLayer(bounds, BlendMode.Normal, opacity);
+            float sigma = (mask.Feather.X + mask.Feather.Y) / 2 * 0.38f * scale;
+            bool blurred = sigma > 0.01f && float.IsFinite(sigma);
+            // A blur reads beyond the node's edge: what is blurred reaches three sigma past it, so that a mask which goes
+            // on past the node does not fade there.
+            float reach = blurred ? 3 * sigma : 0;
+            var wide = new Rect(bounds.X - reach, bounds.Y - reach, bounds.Width + (2 * reach), bounds.Height + (2 * reach));
+            if (blurred)
+            {
+                EffectPass blur = EffectPass.Blur(sigma, EffectSource.Content);
+                context.PushLayer(wide, default, MemoryMarshal.CreateReadOnlySpan(ref blur, 1), default, 1);
+            }
+
+            if (mask.Inverted)
+            {
+                // The rest of the plane: everything, less the path.
+                context.FillRect(wide, white);
+                context.PushLayer(wide, LayerOperator.DestinationOut, 1);
+            }
+
+            if (Build(list, mask.Path, m))
+                context.DrawPath(_path, default, 1, white);
+            if (mask.Inverted)
+                context.PopLayer();
+            if (blurred)
+                context.PopLayer();
+            if (faded)
+                context.PopLayer();
+            context.PopLayer();
+        }
     }
 
     // ---- Text ----

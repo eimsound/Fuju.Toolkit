@@ -14,9 +14,9 @@ namespace Fuju.Lottie;
 /// </para>
 /// <para>
 /// The display list is drawn with Fuju's paint context: paths filled and stroked with colours and linear and radial
-/// gradients, layers composited at their opacity, precompositions clipped, masks as path clips, and text in a system
+/// gradients, layers composited at their opacity, precompositions clipped, masks as path clips or layer operators, and text in a system
 /// font where the file does not carry its glyphs. What Fuju's renderer does not offer yet (add and hard mix blend modes,
-/// masks other than adds and intersects as clips, images, the stroke of text in
+/// images, the stroke of text in
 /// a system font) is drawn the nearest way it can and listed in the component's README.
 /// </para>
 /// </remarks>

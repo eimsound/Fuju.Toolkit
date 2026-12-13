@@ -106,7 +106,8 @@ lottie-spec, and Skottie where lottie-web has none or the two disagree. Where th
   the end point).
 - **Repeater** copies are lottie-web's, except that each copy takes its step when a negative whole offset reaches zero
   (lottie-web places two copies together there).
-- **Masks**: lighten and darken add, as in lottie-web; difference is an exclusive or, as in Skottie; a mask without a
+- **Masks**: lighten and darken keep the larger or the smaller of the masks, as After Effects does (lottie-web adds
+  them); difference is an exclusive or, as in Skottie; a feather blurs by 0.38 of it, as Skottie does, the mean of x and y; a mask without a
   mode intersects (lottie-spec's default); expansion has miter corners, as lottie-web's stroke.
 - **Twist** is defined by no reference: lottie-spec does not describe it, and neither lottie-web nor Skottie plays it.
   Here every point turns about the centre by the angle times `1 − d / R`, where `d` is its distance from the centre
@@ -124,9 +125,6 @@ Each waits for a capability of Fuju's renderer, and is drawn meanwhile as follow
 
 - **The add blend mode** (plus-lighter, `bm` 16) and hard mix (17): the layer is composited normally. Multiply to
   luminosity (1 to 15) are Fuju's layer blend modes.
-- **Masks** other than an add or intersect mask followed by intersect masks, none inverted, translucent or feathered
-  (those are drawn exactly, as clips): subtract, difference, a second add, an inverted, translucent or feathered mask
-  is left out.
 - **Image layers** are not drawn.
 - **The stroke of text in a system font** is not drawn; its fill is. (Text whose glyphs the file carries is filled
   and stroked as shapes.)

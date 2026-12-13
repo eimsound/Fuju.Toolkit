@@ -41,8 +41,10 @@ public sealed class AllocationTests
             {"ty":"rp","c":{"a":0,"k":3},"o":{"a":0,"k":0.5},"m":1,"tr":{"ty":"tr","p":{"a":0,"k":[5,0]},"r":{"a":0,"k":10},"s":{"a":0,"k":[90,90]},"so":{"a":0,"k":100},"eo":{"a":0,"k":30}}}
             """;
         string mask = """{"mode":"a","x":{"a":0,"k":2},"o":{"a":0,"k":80},"pt":{"a":0,"k":{"c":true,"v":[[0,0],[90,0],[90,90],[0,90]],"i":[[0,0],[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0],[0,0]]}}}""";
+        // Inverted, feathered and subtracted: drawn with layer operators and a blur.
+        string feathered = """{"mode":"s","inv":true,"x":{"a":0,"k":0},"o":{"a":0,"k":70},"f":{"a":0,"k":[6,4]},"pt":{"a":0,"k":{"c":true,"v":[[10,10],[80,10],[80,80],[10,80]],"i":[[0,0],[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0],[0,0]]}}}""";
         string inner = ShapeLayer(shapes, """{"p":""" + moving + ""","s":{"a":0,"k":[90,110]},"sk":{"a":0,"k":10},"sa":{"a":0,"k":30}}""",
-            $$""","ao":1,"hasMask":true,"masksProperties":[{{mask}}]""", index: 2);
+            $$""","ao":1,"hasMask":true,"masksProperties":[{{mask}},{{feathered}}]""", index: 2);
         string layers = """
             {"ty":4,"ind":1,"td":1,"ip":0,"op":60,"st":0,"ks":{},"shapes":[{"ty":"el","p":{"a":0,"k":[50,50]},"s":{"a":0,"k":[80,80]}},{"ty":"fl","c":{"a":0,"k":[1,1,1,1]},"o":{"a":0,"k":100}}]},
             {"ty":0,"ind":2,"tt":3,"refId":"inner","w":100,"h":100,"ip":0,"op":60,"st":0,"ks":{},"tm":{"a":1,"k":[{"t":0,"s":[0]},{"t":59,"s":[1.5]}]}},

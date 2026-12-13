@@ -174,13 +174,77 @@ public sealed class RenderingTests
         Assert.AreEqual(LottieFallbacks.None, fallbacks);
     }
 
+    private static string MaskJson(string mode, float x0, float y0, float x1, float y1, bool inverted = false, float opacity = 100, float feather = 0) =>
+        "{\"mode\":\"" + mode + "\",\"inv\":" + (inverted ? "true" : "false") + ",\"o\":{\"a\":0,\"k\":" + N(opacity) + "},\"f\":{\"a\":0,\"k\":["
+        + N(feather) + "," + N(feather) + "]},\"pt\":{\"a\":0,\"k\":{\"c\":true,\"v\":[[" + N(x0) + "," + N(y0) + "],[" + N(x1) + "," + N(y0) + "],["
+        + N(x1) + "," + N(y1) + "],[" + N(x0) + "," + N(y1) + "]],\"i\":[[0,0],[0,0],[0,0],[0,0]],\"o\":[[0,0],[0,0],[0,0],[0,0]]}}}";
+
+    private static Image MaskedBy(out LottieFallbacks fallbacks, params string[] masks) =>
+        Draw(AnimationJson(ShapeLayer(Rect(50, 50, 100, 100) + "," + Fill(1, 0, 0),
+            extra: ""","hasMask":true,"masksProperties":[""" + string.Join(",", masks) + "]")), out fallbacks);
+
     [TestMethod]
-    public void ASubtractMaskWaitsForTheRendererAndIsLeftOut()
+    public void ASubtractMaskCutsItsPathOutOfTheLayer()
     {
-        Image image = Draw(AnimationJson(Masked("s")), out LottieFallbacks fallbacks);
+        Image image = MaskedBy(out LottieFallbacks fallbacks, MaskJson("s", 0, 0, 50, 50));
+        AssertNotRed(image, 25, 25);
         AssertRed(image, 75, 75);
-        AssertRed(image, 25, 25);
-        Assert.AreEqual(LottieFallbacks.Mask, fallbacks);
+        AssertRed(image, 25, 75);
+        Assert.AreEqual(LottieFallbacks.None, fallbacks);
+    }
+
+    [TestMethod]
+    public void AnInvertedMaskShowsWhatIsOutsideItsPath()
+    {
+        Image image = MaskedBy(out _, MaskJson("a", 0, 0, 50, 50, inverted: true));
+        AssertNotRed(image, 25, 25);
+        AssertRed(image, 75, 75);
+        AssertRed(image, 75, 25);
+    }
+
+    [TestMethod]
+    public void MasksCombineInOrderByTheirModes()
+    {
+        // An add of the left half (0 to 60), then a subtract of the top half: what is left is the bottom left.
+        Image image = MaskedBy(out _, MaskJson("a", 0, 0, 60, 100), MaskJson("s", 0, 0, 100, 50));
+        AssertRed(image, 30, 75);
+        AssertNotRed(image, 30, 25);
+        AssertNotRed(image, 80, 75);
+
+        // Add two overlapping squares (0 to 60 and 40 to 100), then the difference with a third: exclusive or.
+        image = MaskedBy(out _, MaskJson("a", 0, 0, 60, 50), MaskJson("f", 40, 0, 100, 50));
+        AssertRed(image, 20, 25);
+        AssertRed(image, 80, 25);
+        AssertNotRed(image, 50, 25);
+
+        // Lighten keeps the larger: an add at half opacity and a lighten at full show the full one; darken the half.
+        Image lighter = MaskedBy(out _, MaskJson("a", 0, 0, 100, 100, opacity: 50), MaskJson("l", 0, 0, 100, 100));
+        Image darker = MaskedBy(out _, MaskJson("a", 0, 0, 100, 100), MaskJson("d", 0, 0, 100, 100, opacity: 50));
+        AssertRed(lighter, 50, 50);
+        Assert.IsTrue(Pixel.Distance(darker[50, 50], Red) > 40, $"{darker[50, 50]}");
+        Assert.IsTrue(Pixel.Distance(darker[50, 50], Draw(AnimationJson(ShapeLayer(Rect(50, 50, 100, 100) + "," + Fill(1, 0, 0), """{"o":{"a":0,"k":50}}"""))) [50, 50]) <= 12, $"{darker[50, 50]}");
+    }
+
+    [TestMethod]
+    public void AMaskAtHalfOpacityShowsItsLayerAtHalf()
+    {
+        Image image = MaskedBy(out _, MaskJson("a", 0, 0, 50, 50, opacity: 50));
+        Image half = Draw(AnimationJson(ShapeLayer(Rect(50, 50, 100, 100) + "," + Fill(1, 0, 0), """{"o":{"a":0,"k":50}}""")));
+        Assert.IsTrue(Pixel.Distance(image[25, 25], half[25, 25]) <= 12, $"{image[25, 25]} {half[25, 25]}");
+        AssertNotRed(image, 25, 25);
+        Assert.IsTrue(Pixel.Distance(image[75, 75], half[75, 75]) > 40);
+    }
+
+    [TestMethod]
+    public void AFeatheredMaskFadesAcrossItsEdge()
+    {
+        // A mask to x 50 feathered by 40 (a blur of sigma 15): solid well inside it, clear well outside, half on the edge.
+        // (Pixels within a sigma of the window's own edge fade too: Fuju's layers are not drawn beyond the window.)
+        Image image = MaskedBy(out LottieFallbacks fallbacks, MaskJson("a", -50, -50, 50, 150, feather: 40));
+        Assert.AreEqual(LottieFallbacks.None, fallbacks);
+        Pixel inside = image[28, 50], edge = image[50, 50], outside = image[95, 50];
+        Assert.IsTrue(inside.G < 60 && edge.G is > 90 and < 170 && outside.G > 230, $"{inside} {edge} {outside}");
+        Assert.IsTrue(image[40, 50].G < image[60, 50].G, "The ramp falls towards the outside.");
     }
 
     [TestMethod]
