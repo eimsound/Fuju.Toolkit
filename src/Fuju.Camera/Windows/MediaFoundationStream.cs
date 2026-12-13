@@ -238,6 +238,15 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
         return _width > 0 && _height > 0 ? 0 : WinConstants.MfEInvalidMediaType;
     }
 
+    // Why the reader's textures are rarely shared, and nothing here asks them to be: MF_SA_D3D11_SHARED and
+    // MF_SA_D3D11_SHARED_WITHOUT_MUTEX (mftransform.h) are documented, on Microsoft Learn (MicrosoftDocs/win32
+    // desktop-src/medfound/mf-sa-d3d11-shared.md and ...-shared-without-mutex.md), only as attributes of the video sample
+    // allocator, "in the IMFVideoSampleAllocatorEx::InitializeSampleAllocatorEx method". The sibling hints
+    // MF_SA_D3D11_BINDFLAGS and MF_SA_D3D11_USAGE are documented on an MFT's output stream attributes, which the pages
+    // of the two shared attributes do not say; an IMFSourceReader allocates through no allocator of ours, and no page
+    // gives a route to set either for its output. So a texture is published as it is only when it happens to be shared
+    // (MediaFoundationFrames.Classify), and otherwise copied NV12 to NV12.
+
     /// <summary>
     /// Creates the ring of NV12 textures the frames that cannot be published as they are are copied into, once, when the
     /// first needs it: shared with a keyed mutex (<c>D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX</c>, d3d11.h), which the window
@@ -549,8 +558,11 @@ internal sealed unsafe class MediaFoundationStream : IDisposable, ICameraFrameOw
                 return false;
             try
             {
-                // A mapped planar texture: the luma rows, then the chroma rows at the same pitch (d3d11.h: the
-                // D3D11_MAPPED_SUBRESOURCE of a video format; its chroma plane follows RowPitch times the height).
+                // Source: Microsoft Learn, DXGI_FORMAT enumeration (sdk-api dxgiformat/ne-dxgiformat-dxgi_format.md),
+                // DXGI_FORMAT_NV12: "Direct3D 11 staging resources and initData parameters for this format use
+                // (rowPitch * (height + (height / 2))) bytes. The first (SysMemPitch * height) bytes are the Y plane, the
+                // remaining (SysMemPitch * (height / 2)) bytes are the UV plane": the chroma plane follows RowPitch times
+                // the height, at the same pitch. Width and height are even there.
                 int pitch = (int)mapped.RowPitch;
                 var luma = new ReadOnlySpan<byte>(mapped.Data, (pitch * (_height - 1)) + _width);
                 var chroma = new ReadOnlySpan<byte>((byte*)mapped.Data + ((long)pitch * _height), (pitch * (((_height + 1) / 2) - 1)) + (((_width + 1) / 2) * 2));
