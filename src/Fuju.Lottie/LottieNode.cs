@@ -15,7 +15,7 @@ namespace Fuju.Lottie;
 /// <para>
 /// The display list is drawn with Fuju's paint context: paths filled and stroked with colours and linear and radial
 /// gradients, layers composited at their opacity, precompositions clipped, masks as path clips, and text in a system
-/// font where the file does not carry its glyphs. What Fuju's renderer does not offer yet (blend modes, track mattes,
+/// font where the file does not carry its glyphs. What Fuju's renderer does not offer yet (add and hard mix blend modes, track mattes,
 /// masks other than adds and intersects as clips, images, the stroke of text in
 /// a system font) is drawn the nearest way it can and listed in the component's README.
 /// </para>
@@ -417,7 +417,7 @@ public sealed class LottieNode : Node, IAnimator
         bool clips = _stretch is Fuju.Stretch.UniformToFill or Fuju.Stretch.None;
         if (clips && !context.PushClip(box, default))
             return;
-        _painter.Paint(context, _list, WindowHost?.TextSystem);
+        _painter.Paint(context, _list, WindowHost?.TextSystem, new Rect(0, 0, Bounds.Size.Width, Bounds.Size.Height));
         if (clips)
             context.PopClip();
     }

@@ -260,6 +260,26 @@ public sealed class RenderingTests
     }
 
     [TestMethod]
+    public void ABlendModeCombinesALayerWithWhatIsBehindIt()
+    {
+        // A cyan square (0, 1, 1) over a yellow one (1, 1, 0): multiply gives green where they overlap (x 40 to 60), screen
+        // white; outside the overlap each keeps its own colour, and normal covers the yellow with the cyan.
+        static Image Blended(int bm, out LottieFallbacks fallbacks) => Draw(AnimationJson(
+            ShapeLayer(Rect(65, 50, 60, 60) + "," + Fill(0, 1, 1), extra: ""","bm":""" + bm, index: 1) + ","
+            + ShapeLayer(Rect(35, 50, 60, 60) + "," + Fill(1, 1, 0), index: 2)), out fallbacks);
+        Pixel green = new(0, 255, 0, 255), white = new(255, 255, 255, 255), cyan = new(0, 255, 255, 255), yellow = new(255, 255, 0, 255);
+        Image image = Blended(1, out LottieFallbacks fallbacks);
+        Assert.IsTrue(Pixel.Distance(image[50, 50], green) <= 24, $"{image[50, 50]}");
+        Assert.IsTrue(Pixel.Distance(image[20, 50], yellow) <= 24, $"{image[20, 50]}");
+        Assert.IsTrue(Pixel.Distance(image[90, 50], cyan) <= 24, $"{image[90, 50]}");
+        Assert.AreEqual(LottieFallbacks.None, fallbacks);
+        image = Blended(2, out _);
+        Assert.IsTrue(Pixel.Distance(image[50, 50], white) <= 24, $"{image[50, 50]}");
+        image = Blended(0, out _);
+        Assert.IsTrue(Pixel.Distance(image[50, 50], cyan) <= 24, $"{image[50, 50]}");
+    }
+
+    [TestMethod]
     public void AHighlightMovesTheFocalPointOfARadialGradient()
     {
         // Red at the centre to blue at 40 out; the highlight (50) puts the focal point 20 to the right of the centre, so the
@@ -276,7 +296,7 @@ public sealed class RenderingTests
     [TestMethod]
     public void WhatTheRendererLacksIsRecorded()
     {
-        string blended = ShapeLayer(Rect(50, 50, 40, 40) + "," + Fill(1, 0, 0), extra: ""","bm":1""");
+        string blended = ShapeLayer(Rect(50, 50, 40, 40) + "," + Fill(1, 0, 0), extra: ""","bm":16""");
         Draw(AnimationJson(blended), out LottieFallbacks fallbacks);
         Assert.AreEqual(LottieFallbacks.BlendMode, fallbacks);
 

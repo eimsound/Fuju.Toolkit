@@ -9,7 +9,7 @@ internal enum LottieFallbacks
 {
     None = 0,
 
-    /// <summary>A layer with a blend mode other than normal, composited normally.</summary>
+    /// <summary>A layer with a blend mode Fuju has no layer for (add, hard mix), composited normally.</summary>
     BlendMode = 1 << 0,
 
     /// <summary>A track matte: the matted layer drawn unmatted, the matte not drawn.</summary>
@@ -87,7 +87,8 @@ internal sealed class DisplayListPainter
     /// <param name="context">The node's paint context.</param>
     /// <param name="list">The frame.</param>
     /// <param name="textSystem">The window's text system, for text in a system font; null draws no such text.</param>
-    public void Paint(PaintContext context, DisplayList list, ITextSystem? textSystem)
+    /// <param name="bounds">The node's rectangle, which the layers that blend or matte are confined to.</param>
+    public void Paint(PaintContext context, DisplayList list, ITextSystem? textSystem, Rect bounds)
     {
         Fallbacks = LottieFallbacks.None;
         ReadOnlySpan<DisplayCommand> commands = list.Commands;
@@ -111,8 +112,7 @@ internal sealed class DisplayListPainter
                         continue;
                     }
 
-                    if (c.Blend != BlendKind.Normal)
-                        BlendFallback();
+                    BlendMode blend = BlendOf(c.Blend);
                     int clips = 0;
                     bool shown = PushMasks(context, list, c, m, ref clips) && (!c.Clips || PushBox(context, m, c.Size, ref clips));
                     if (!shown)
@@ -125,9 +125,9 @@ internal sealed class DisplayListPainter
 
                     if (depth == _frames.Length)
                         Array.Resize(ref _frames, depth * 2);
-                    bool layer = c.Opacity < 1 && _draws[i] > 1;
+                    bool layer = blend != BlendMode.Normal || (c.Opacity < 1 && _draws[i] > 1);
                     if (layer)
-                        context.PushLayer(c.Opacity);
+                        context.PushLayer(bounds, blend, c.Opacity);
                     _frames[depth++] = new Frame { SavedToNode = toNode, SavedOpacity = opacity, Clips = clips, Layer = layer };
                     toNode = m;
                     if (!layer)
@@ -580,8 +580,18 @@ internal sealed class DisplayListPainter
         Fallbacks |= LottieFallbacks.TextStroke;
     }
 
-    /// <summary>A layer's blend mode: waits for blend modes on Fuju's layers; the layer is composited normally.</summary>
-    private void BlendFallback() => Fallbacks |= LottieFallbacks.BlendMode;
+    /// <summary>
+    /// Fuju's blend mode for a layer's <c>bm</c>: 1 to 15 are Fuju's, in the same order (multiply to luminosity). Add (16,
+    /// plus-lighter) and hard mix (17) wait for Fuju's renderer; the layer is composited normally.
+    /// </summary>
+    private BlendMode BlendOf(BlendKind kind)
+    {
+        if (kind is >= BlendKind.Multiply and <= BlendKind.Luminosity)
+            return (BlendMode)(int)kind;
+        if (kind != BlendKind.Normal)
+            Fallbacks |= LottieFallbacks.BlendMode;
+        return BlendMode.Normal;
+    }
 
     /// <summary>
     /// A track matte: waits for content masked by other content in Fuju's renderer. The matte (the commands before its
