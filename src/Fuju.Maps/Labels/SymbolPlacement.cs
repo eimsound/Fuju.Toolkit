@@ -47,7 +47,7 @@ internal sealed class SymbolPlacement
     private bool _hasLast;
 
     /// <summary>The labels shown or fading, bottom first, in the order they are drawn.</summary>
-    public IReadOnlyList<LabelState> Labels => _shown;
+    public List<LabelState> Labels => _shown;
 
     /// <summary>
     /// Places the labels of <paramref name="tiles"/> for the camera of <paramref name="transform"/>.
