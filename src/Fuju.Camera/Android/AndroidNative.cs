@@ -39,7 +39,7 @@ internal static unsafe class Ndk
     public const uint TagControlAeAvailableTargetFpsRanges = (1u << 16) + 20; // ACAMERA_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES, int32[2*n]
     public const uint TagLensFacing = (8u << 16) + 5; // ACAMERA_LENS_FACING, byte
     public const uint TagScalerAvailableStreamConfigurations = (13u << 16) + 10; // ACAMERA_SCALER_AVAILABLE_STREAM_CONFIGURATIONS, int32[n*4] (format, width, height, input?)
-    public const uint TagScalerAvailableMinFrameDurations = (13u << 16) + 11; // ACAMERA_SCALER_AVAILABLE_MIN_FRAME_DURATIONS, int64[4*n]; the tuple order (format, width, height, ns) is not in the NDK header: Source: AOSP system/media/camera/docs/metadata_definitions.xml, android.scaler.availableMinFrameDurations
+    public const uint TagScalerAvailableMinFrameDurations = (13u << 16) + 11; // ACAMERA_SCALER_AVAILABLE_MIN_FRAME_DURATIONS, int64[4*n]; the tuple order (format, width, height, ns) is not in the NDK header: Source: AOSP system/media camera/docs/metadata_definitions.xml (main), android.scaler.availableMinFrameDurations, units "(format, width, height, ns) x n"
     public const uint TagSensorOrientation = (14u << 16) + 14; // ACAMERA_SENSOR_ORIENTATION, int32
 
     // Source: NdkCameraMetadataTags.h acamera_metadata_enum_android_lens_facing_t (NDK r30).

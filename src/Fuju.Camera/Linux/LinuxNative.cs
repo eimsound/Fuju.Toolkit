@@ -52,7 +52,7 @@ internal static unsafe class Libc
     private static readonly delegate* unmanaged<uint, int, int> s_eventfd;
     private static readonly delegate* unmanaged<int, int> s_inotifyInit1;
     private static readonly delegate* unmanaged<int, byte*, uint, int> s_inotifyAddWatch;
-    private static readonly delegate* unmanaged<int*> s_errno; // Source: LSB Core 5.0, __errno_location
+    private static readonly delegate* unmanaged<int*> s_errno; // Source: glibc 2.40 stdlib/errno.h: extern int *__errno_location (void)
 
     static Libc()
     {

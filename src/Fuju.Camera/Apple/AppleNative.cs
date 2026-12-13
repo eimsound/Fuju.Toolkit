@@ -54,6 +54,8 @@ internal static unsafe partial class ObjC
     [LibraryImport(AppleLibraries.ObjC)]
     private static partial nint ivar_getOffset(nint ivar);
 
+    // The ARC runtime entry points, declared in clang's ARC specification ("Runtime support",
+    // https://clang.llvm.org/docs/AutomaticReferenceCounting.html), not in the SDK's public headers.
     [LibraryImport(AppleLibraries.ObjC)]
     public static partial nint objc_autoreleasePoolPush();
 
