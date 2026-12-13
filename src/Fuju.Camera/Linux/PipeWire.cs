@@ -4,20 +4,105 @@ namespace Fuju.Camera.Linux;
 
 /// <summary>
 /// libpipewire, opened at run time. Its interfaces (core, registry, node) are <c>spa_interface</c> method tables,
-/// called here through their documented layouts as the library's inline functions do.
+/// called here through their layouts as the library's inline functions do. Source of every value, layout and
+/// signature: PipeWire's headers at tag 0.3.64, the oldest release with everything used here (<c>target.object</c>
+/// first appears in it); the same layouts hold at 1.2.0, where <c>pw_core_events</c> and <c>pw_buffer</c> only grew
+/// at their ends. <c>tests/Fuju.Camera.Tests/LinuxInteropTests.cs</c> checks the numbers.
 /// </summary>
 internal static unsafe class PW
 {
-    public const uint IdCore = 0;
-    public const uint IdAny = 0xFFFFFFFF;
-    public const int DirectionInput = 0;
-    public const int StreamFlagAutoconnect = 1 << 0;
-    public const int StreamFlagMapBuffers = 1 << 2;
-    public const int StreamFlagDontReconnect = 1 << 7;
-    public const int StateError = -1;
-    public const int StateUnconnected = 0;
-    public const int StateStreaming = 3;
+    public const uint IdCore = 0; // Source: pipewire/core.h 0.3.64, PW_ID_CORE
+    public const uint IdAny = 0xFFFFFFFF; // Source: pipewire/core.h 0.3.64, PW_ID_ANY
+    public const int DirectionInput = 0; // Source: spa/utils/defs.h 0.3.64, SPA_DIRECTION_INPUT (PW_DIRECTION_INPUT)
+    public const int StreamFlagAutoconnect = 1 << 0; // Source: pipewire/stream.h 0.3.64, PW_STREAM_FLAG_AUTOCONNECT
+    public const int StreamFlagMapBuffers = 1 << 2; // Source: pipewire/stream.h 0.3.64, PW_STREAM_FLAG_MAP_BUFFERS
+    public const int StreamFlagDontReconnect = 1 << 7; // Source: pipewire/stream.h 0.3.64, PW_STREAM_FLAG_DONT_RECONNECT
+    public const int StateError = -1; // Source: pipewire/stream.h 0.3.64, PW_STREAM_STATE_ERROR
+    public const int StateUnconnected = 0; // Source: pipewire/stream.h 0.3.64, PW_STREAM_STATE_UNCONNECTED
+    public const int StateStreaming = 3; // Source: pipewire/stream.h 0.3.64, PW_STREAM_STATE_STREAMING
+    public const uint VersionRegistry = 3; // Source: pipewire/core.h 0.3.64, PW_VERSION_REGISTRY
+    public const uint VersionNode = 3; // Source: pipewire/node.h 0.3.64, PW_VERSION_NODE
+    public const uint VersionCoreEvents = 0; // Source: pipewire/core.h 0.3.64, PW_VERSION_CORE_EVENTS
+    public const uint VersionRegistryEvents = 0; // Source: pipewire/core.h 0.3.64, PW_VERSION_REGISTRY_EVENTS
+    public const uint VersionNodeEvents = 0; // Source: pipewire/node.h 0.3.64, PW_VERSION_NODE_EVENTS
+    public const uint VersionStreamEvents = 2; // Source: pipewire/stream.h 0.3.64, PW_VERSION_STREAM_EVENTS
+    public const string TypeInterfaceNode = "PipeWire:Interface:Node"; // Source: pipewire/node.h and pipewire/type.h 0.3.64, PW_TYPE_INTERFACE_Node
 
+    // Byte offsets of the methods in their tables: a uint32_t version, then one function pointer each, 8-aligned.
+    // Source: pipewire/core.h 0.3.64, struct pw_core_methods { version; add_listener; hello; sync; pong; error;
+    // get_registry; create_object; destroy }.
+    public const int CoreAddListener = 8;
+    public const int CoreSync = 24;
+    public const int CoreGetRegistry = 48;
+
+    // Source: pipewire/core.h 0.3.64, struct pw_registry_methods { version; add_listener; bind; destroy }.
+    public const int RegistryAddListener = 8;
+    public const int RegistryBind = 16;
+
+    // Source: pipewire/node.h 0.3.64, struct pw_node_methods { version; add_listener; subscribe_params; enum_params;
+    // set_param; send_command }.
+    public const int NodeAddListener = 8;
+    public const int NodeEnumParams = 24;
+
+    // Slots of the event tables, counting the version as slot 0.
+    // Source: pipewire/core.h 0.3.64, struct pw_core_events { version; info; done; ping; error; remove_id; bound_id;
+    // add_mem; remove_mem } (1.2.0 adds bound_props at the end).
+    public const int CoreEventsSlots = 10;
+    public const int CoreEventDone = 2;
+    public const int CoreEventError = 4;
+
+    // Source: pipewire/core.h 0.3.64, struct pw_registry_events { version; global; global_remove }.
+    public const int RegistryEventsSlots = 3;
+    public const int RegistryEventGlobal = 1;
+    public const int RegistryEventGlobalRemove = 2;
+
+    // Source: pipewire/node.h 0.3.64, struct pw_node_events { version; info; param }.
+    public const int NodeEventsSlots = 3;
+    public const int NodeEventParam = 2;
+
+    // Source: pipewire/stream.h 0.3.64, struct pw_stream_events { version; destroy; state_changed; control_info;
+    // io_changed; param_changed; add_buffer; remove_buffer; process; drained; command; trigger_done }.
+    public const int StreamEventsSlots = 12;
+    public const int StreamEventStateChanged = 2;
+    public const int StreamEventParamChanged = 5;
+    public const int StreamEventProcess = 8;
+
+    // Source: spa/utils/hook.h 0.3.64, struct spa_interface { const char *type; uint32_t version; struct spa_callbacks
+    // { const void *funcs; void *data; } cb; }.
+    public const int InterfaceFuncs = 16;
+    public const int InterfaceData = 24;
+
+    // Source: spa/utils/hook.h 0.3.64, struct spa_hook { struct spa_list link; struct spa_callbacks cb;
+    // void (*removed)(struct spa_hook *); void *priv; }: 48 bytes.
+    public const int HookSize = 48;
+
+    // Source: spa/utils/dict.h 0.3.64, struct spa_dict { uint32_t flags; uint32_t n_items; const struct spa_dict_item
+    // *items; } and struct spa_dict_item { const char *key; const char *value; }.
+    public const int DictItemCount = 4;
+    public const int DictItems = 8;
+    public const int DictItemSize = 16;
+
+    // Source: pipewire/stream.h 0.3.64, struct pw_buffer { struct spa_buffer *buffer; ... }; spa/buffer/buffer.h
+    // 0.3.64, struct spa_buffer { uint32_t n_metas; uint32_t n_datas; struct spa_meta *metas; struct spa_data *datas; },
+    // struct spa_data { uint32_t type; uint32_t flags; int64_t fd; uint32_t mapoffset; uint32_t maxsize; void *data;
+    // struct spa_chunk *chunk; } (40 bytes), struct spa_chunk { uint32_t offset; uint32_t size; int32_t stride;
+    // int32_t flags; }.
+    public const int BufferNDatas = 4;
+    public const int BufferDatas = 16;
+    public const int DataSize = 40;
+    public const int DataData = 24;
+    public const int DataChunk = 32;
+    public const int ChunkOffset = 0;
+    public const int ChunkStride = 8;
+    public const int ChunkFlags = 12;
+    public const int ChunkFlagCorrupted = 1 << 0; // Source: spa/buffer/buffer.h 0.3.64, SPA_CHUNK_FLAG_CORRUPTED
+
+    // Signatures: pipewire/pipewire.h, thread-loop.h, context.h, core.h, properties.h, proxy.h and stream.h 0.3.64
+    // (pw_init(int *, char ***); pw_thread_loop_new(const char *, const struct spa_dict *); pw_thread_loop_signal(loop,
+    // bool); pw_thread_loop_timed_wait(loop, int); pw_context_new(struct pw_loop *, struct pw_properties *, size_t);
+    // pw_context_connect(context, props, size_t); pw_context_connect_fd(context, int, props, size_t);
+    // pw_stream_connect(stream, enum pw_direction, uint32_t, enum pw_stream_flags, const struct spa_pod **, uint32_t);
+    // pw_stream_set_active(stream, bool); the rest take and return pointers or int).
     public static readonly delegate* unmanaged<int*, byte***, void> Init;
     public static readonly delegate* unmanaged<byte*, nint, nint> ThreadLoopNew;
     public static readonly delegate* unmanaged<nint, nint> ThreadLoopGetLoop;
@@ -87,8 +172,8 @@ internal static unsafe class PW
     /// </summary>
     public static void* Method(nint iface, int offset, out nint data)
     {
-        void* funcs = *(void**)(iface + 16);
-        data = *(nint*)(iface + 24);
+        void* funcs = *(void**)(iface + InterfaceFuncs);
+        data = *(nint*)(iface + InterfaceData);
         return funcs == null ? null : *(void**)((byte*)funcs + offset);
     }
 
@@ -97,11 +182,11 @@ internal static unsafe class PW
     {
         if (dict == null)
             return null;
-        uint count = *(uint*)((byte*)dict + 4);
-        byte* items = *(byte**)((byte*)dict + 8);
+        uint count = *(uint*)((byte*)dict + DictItemCount);
+        byte* items = *(byte**)((byte*)dict + DictItems);
         for (uint i = 0; i < count; i++)
         {
-            byte* item = items + (i * 16);
+            byte* item = items + (i * DictItemSize);
             if (RuntimeLibrary.String(*(byte**)item) == key)
                 return RuntimeLibrary.String(*(byte**)(item + 8));
         }
@@ -110,35 +195,63 @@ internal static unsafe class PW
     }
 
     /// <summary>A zeroed <c>spa_hook</c>, which must stay where it is until its object goes.</summary>
-    public static void* NewHook() => NativeMemory.AllocZeroed(64);
+    public static void* NewHook() => NativeMemory.AllocZeroed(HookSize);
 }
 
 /// <summary>Reads and writes the SPA pods of video formats.</summary>
+/// <remarks>
+/// The pod layouts are spa/pod/pod.h 0.3.64's: <c>struct spa_pod { uint32_t size; uint32_t type; }</c> (size of the
+/// body); <c>struct spa_pod_object</c> = pod + <c>{ uint32_t type; uint32_t id; }</c>, then its properties;
+/// <c>struct spa_pod_prop { uint32_t key; uint32_t flags; struct spa_pod value; }</c>, then the value's body, the next
+/// property at the size rounded up to 8 (spa/pod/iter.h, <c>spa_pod_prop_next</c>); <c>struct spa_pod_choice</c> = pod
+/// + <c>{ uint32_t type; uint32_t flags; struct spa_pod child; }</c>, then the values, each <c>child.size</c> bytes;
+/// <c>spa_rectangle { width; height }</c> and <c>spa_fraction { num; denom }</c>, two <c>uint32_t</c> each.
+/// </remarks>
 internal static unsafe class SpaPod
 {
-    public const uint TypeId = 3;
-    public const uint TypeRectangle = 10;
-    public const uint TypeFraction = 11;
-    public const uint TypeObject = 15;
-    public const uint TypeChoice = 19;
-    public const uint ChoiceNone = 0;
-    public const uint ChoiceRange = 1;
-    public const uint ChoiceStep = 2;
-    public const uint ChoiceEnum = 3;
-    public const uint ObjectFormat = 0x40003;
-    public const uint ParamEnumFormat = 3;
-    public const uint ParamFormat = 4;
-    public const uint KeyMediaType = 1;
-    public const uint KeyMediaSubtype = 2;
-    public const uint KeyVideoFormat = 0x20001;
-    public const uint KeyVideoSize = 0x20003;
-    public const uint KeyVideoFramerate = 0x20004;
-    public const uint KeyVideoMaxFramerate = 0x20005;
-    public const uint MediaTypeVideo = 2;
-    public const uint MediaSubtypeRaw = 1;
-    public const uint MediaSubtypeMjpg = 0x20002;
-    public const uint VideoFormatYuy2 = 4;
-    public const uint VideoFormatNv12 = 23;
+    public const uint TypeId = 3; // Source: spa/utils/type.h 0.3.64, SPA_TYPE_Id
+    public const uint TypeRectangle = 10; // Source: spa/utils/type.h 0.3.64, SPA_TYPE_Rectangle
+    public const uint TypeFraction = 11; // Source: spa/utils/type.h 0.3.64, SPA_TYPE_Fraction
+    public const uint TypeObject = 15; // Source: spa/utils/type.h 0.3.64, SPA_TYPE_Object
+    public const uint TypeChoice = 19; // Source: spa/utils/type.h 0.3.64, SPA_TYPE_Choice
+    public const uint ChoiceNone = 0; // Source: spa/pod/pod.h 0.3.64, SPA_CHOICE_None
+    public const uint ChoiceRange = 1; // Source: spa/pod/pod.h 0.3.64, SPA_CHOICE_Range (default, min, max)
+    public const uint ChoiceStep = 2; // Source: spa/pod/pod.h 0.3.64, SPA_CHOICE_Step (default, min, max, step)
+    public const uint ChoiceEnum = 3; // Source: spa/pod/pod.h 0.3.64, SPA_CHOICE_Enum (default, alternatives...)
+    public const uint ObjectFormat = 0x40003; // Source: spa/utils/type.h 0.3.64, SPA_TYPE_OBJECT_Format
+    public const uint ParamEnumFormat = 3; // Source: spa/param/param.h 0.3.64, SPA_PARAM_EnumFormat
+    public const uint ParamFormat = 4; // Source: spa/param/param.h 0.3.64, SPA_PARAM_Format
+    public const uint KeyMediaType = 1; // Source: spa/param/format.h 0.3.64, SPA_FORMAT_mediaType
+    public const uint KeyMediaSubtype = 2; // Source: spa/param/format.h 0.3.64, SPA_FORMAT_mediaSubtype
+    public const uint KeyVideoFormat = 0x20001; // Source: spa/param/format.h 0.3.64, SPA_FORMAT_VIDEO_format
+    public const uint KeyVideoSize = 0x20003; // Source: spa/param/format.h 0.3.64, SPA_FORMAT_VIDEO_size
+    public const uint KeyVideoFramerate = 0x20004; // Source: spa/param/format.h 0.3.64, SPA_FORMAT_VIDEO_framerate
+    public const uint KeyVideoMaxFramerate = 0x20005; // Source: spa/param/format.h 0.3.64, SPA_FORMAT_VIDEO_maxFramerate
+    public const uint MediaTypeVideo = 2; // Source: spa/param/format.h 0.3.64, SPA_MEDIA_TYPE_video
+    public const uint MediaSubtypeRaw = 1; // Source: spa/param/format.h 0.3.64, SPA_MEDIA_SUBTYPE_raw
+    public const uint MediaSubtypeMjpg = 0x20002; // Source: spa/param/format.h 0.3.64, SPA_MEDIA_SUBTYPE_mjpg
+    public const uint VideoFormatYuy2 = 4; // Source: spa/param/video/raw.h 0.3.64, SPA_VIDEO_FORMAT_YUY2
+    public const uint VideoFormatNv12 = 23; // Source: spa/param/video/raw.h 0.3.64, SPA_VIDEO_FORMAT_NV12
+
+    /// <summary>The camera formats of an <c>EnumFormat</c> object held in managed memory: see <see cref="ReadEnumFormat(byte*, List{CameraFormat})"/>.</summary>
+    public static void ReadEnumFormat(ReadOnlySpan<byte> pod, List<CameraFormat> into)
+    {
+        if (pod.Length < 16 || 8 + System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(pod) > (uint)pod.Length)
+            return;
+        fixed (byte* p = pod)
+            ReadEnumFormat(p, into);
+    }
+
+    /// <summary>The fixed format of a <c>Format</c> object held in managed memory: see <see cref="ReadFormat(byte*, out uint, out int, out int)"/>.</summary>
+    public static bool ReadFormat(ReadOnlySpan<byte> pod, out uint videoFormat, out int width, out int height)
+    {
+        videoFormat = 0;
+        width = height = 0;
+        if (pod.Length < 16 || 8 + System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(pod) > (uint)pod.Length)
+            return false;
+        fixed (byte* p = pod)
+            return ReadFormat(p, out videoFormat, out width, out height);
+    }
 
     /// <summary>The camera formats an <c>EnumFormat</c> object offers, added to <paramref name="into"/>.</summary>
     public static void ReadEnumFormat(byte* pod, List<CameraFormat> into)
@@ -151,7 +264,7 @@ internal static unsafe class SpaPod
         var sizes = new List<(int Width, int Height)>();
         double minRate = double.MaxValue, maxRate = 0, maxFramerate = 0;
         byte* end = pod + 8 + *(uint*)pod;
-        for (byte* prop = pod + 16; prop + 16 <= end; prop = Next(prop))
+        for (byte* prop = pod + 16; Inside(prop, end); prop = Next(prop))
         {
             uint key = *(uint*)prop;
             byte* value = prop + 8;
@@ -245,7 +358,7 @@ internal static unsafe class SpaPod
         if (pod == null || *(uint*)(pod + 4) != TypeObject)
             return false;
         byte* end = pod + 8 + *(uint*)pod;
-        for (byte* prop = pod + 16; prop + 16 <= end; prop = Next(prop))
+        for (byte* prop = pod + 16; Inside(prop, end); prop = Next(prop))
         {
             uint key = *(uint*)prop;
             Values(prop + 8, out _, out byte* first, out _, out int count, out uint childType);
@@ -262,6 +375,9 @@ internal static unsafe class SpaPod
 
         return videoFormat != 0 && width > 0 && height > 0;
     }
+
+    /// <summary>Whether a property and its whole value lie within the object, as spa/pod/iter.h's <c>spa_pod_prop_is_inside</c> checks.</summary>
+    private static bool Inside(byte* prop, byte* end) => prop + 16 <= end && prop + 16 + *(uint*)(prop + 8) <= end;
 
     private static byte* Next(byte* prop) => prop + 16 + Align(*(uint*)(prop + 8));
 
@@ -412,11 +528,11 @@ internal sealed unsafe class PipeWireCameras : IDisposable
         _coreHook = PW.NewHook();
         _registryHook = PW.NewHook();
 
-        var addCoreListener = (delegate* unmanaged<nint, void*, void*, void*, int>)PW.Method(core, 8, out nint coreData);
+        var addCoreListener = (delegate* unmanaged<nint, void*, void*, void*, int>)PW.Method(core, PW.CoreAddListener, out nint coreData);
         addCoreListener(coreData, _coreHook, s_coreEvents, (void*)GCHandle.ToIntPtr(_self));
-        var getRegistry = (delegate* unmanaged<nint, uint, nuint, nint>)PW.Method(core, 48, out _);
-        _registry = getRegistry(coreData, 3, 0);
-        var addRegistryListener = (delegate* unmanaged<nint, void*, void*, void*, int>)PW.Method(_registry, 8, out nint registryData);
+        var getRegistry = (delegate* unmanaged<nint, uint, nuint, nint>)PW.Method(core, PW.CoreGetRegistry, out _);
+        _registry = getRegistry(coreData, PW.VersionRegistry, 0);
+        var addRegistryListener = (delegate* unmanaged<nint, void*, void*, void*, int>)PW.Method(_registry, PW.RegistryAddListener, out nint registryData);
         addRegistryListener(registryData, _registryHook, s_registryEvents, (void*)GCHandle.ToIntPtr(_self));
         _initialSync = Sync();
     }
@@ -431,7 +547,7 @@ internal sealed unsafe class PipeWireCameras : IDisposable
             return null;
         PW.Init(null, null);
         nint loop;
-        fixed (byte* name = "fuju-camera"u8)
+        fixed (byte* name = "fuju-camera\0"u8)
             loop = PW.ThreadLoopNew(name, 0);
         if (loop == 0)
             return null;
@@ -563,7 +679,7 @@ internal sealed unsafe class PipeWireCameras : IDisposable
 
     private int Sync()
     {
-        var sync = (delegate* unmanaged<nint, uint, int, int>)PW.Method(_core, 24, out nint data);
+        var sync = (delegate* unmanaged<nint, uint, int, int>)PW.Method(_core, PW.CoreSync, out nint data);
         return sync(data, PW.IdCore, 0);
     }
 
@@ -571,17 +687,23 @@ internal sealed unsafe class PipeWireCameras : IDisposable
     {
         if (s_registryEvents != null)
             return;
-        // pw_registry_events { version; global; global_remove }
-        var registry = (nint*)NativeMemory.AllocZeroed(3 * 8);
-        registry[1] = (nint)(delegate* unmanaged<void*, uint, uint, byte*, uint, void*, void>)&OnGlobal;
-        registry[2] = (nint)(delegate* unmanaged<void*, uint, void>)&OnGlobalRemove;
-        // pw_node_events { version; info; param }
-        var node = (nint*)NativeMemory.AllocZeroed(3 * 8);
-        node[2] = (nint)(delegate* unmanaged<void*, int, uint, uint, uint, byte*, void>)&OnNodeParam;
-        // pw_core_events { version; info; done; ping; error; remove_id; bound_id; add_mem; remove_mem; bound_props }
-        var core = (nint*)NativeMemory.AllocZeroed(10 * 8);
-        core[2] = (nint)(delegate* unmanaged<void*, uint, int, void>)&OnCoreDone;
-        core[4] = (nint)(delegate* unmanaged<void*, uint, int, int, byte*, void>)&OnCoreError;
+        // Each table: a uint32_t version in the first 8-byte slot, then one function pointer a slot (see PW's slots).
+        var registry = (nint*)NativeMemory.AllocZeroed(PW.RegistryEventsSlots * 8);
+        *(uint*)registry = PW.VersionRegistryEvents;
+        // global(void *data, uint32_t id, uint32_t permissions, const char *type, uint32_t version, const struct spa_dict *props)
+        registry[PW.RegistryEventGlobal] = (nint)(delegate* unmanaged<void*, uint, uint, byte*, uint, void*, void>)&OnGlobal;
+        // global_remove(void *data, uint32_t id)
+        registry[PW.RegistryEventGlobalRemove] = (nint)(delegate* unmanaged<void*, uint, void>)&OnGlobalRemove;
+        var node = (nint*)NativeMemory.AllocZeroed(PW.NodeEventsSlots * 8);
+        *(uint*)node = PW.VersionNodeEvents;
+        // param(void *data, int seq, uint32_t id, uint32_t index, uint32_t next, const struct spa_pod *param)
+        node[PW.NodeEventParam] = (nint)(delegate* unmanaged<void*, int, uint, uint, uint, byte*, void>)&OnNodeParam;
+        var core = (nint*)NativeMemory.AllocZeroed(PW.CoreEventsSlots * 8);
+        *(uint*)core = PW.VersionCoreEvents;
+        // done(void *data, uint32_t id, int seq)
+        core[PW.CoreEventDone] = (nint)(delegate* unmanaged<void*, uint, int, void>)&OnCoreDone;
+        // error(void *data, uint32_t id, int seq, int res, const char *message)
+        core[PW.CoreEventError] = (nint)(delegate* unmanaged<void*, uint, int, int, byte*, void>)&OnCoreError;
         s_nodeEvents = node;
         s_coreEvents = core;
         s_registryEvents = registry;
@@ -604,7 +726,11 @@ internal sealed unsafe class PipeWireCameras : IDisposable
 
     private void AddNode(uint id, string? type, void* props)
     {
-        if (type != "PipeWire:Interface:Node" || PW.Lookup(props, "media.class") != "Video/Source")
+        // Keys: pipewire/keys.h 0.3.64 (PW_KEY_MEDIA_CLASS, PW_KEY_DEVICE_API, PW_KEY_MEDIA_ROLE, PW_KEY_OBJECT_SERIAL,
+        // PW_KEY_NODE_DESCRIPTION, PW_KEY_NODE_NICK, PW_KEY_NODE_NAME, PW_KEY_PRIORITY_SESSION) and spa/utils/keys.h
+        // (SPA_KEY_API_LIBCAMERA_LOCATION "front", "back" or "external" since 0.3.64; SPA_KEY_API_LIBCAMERA_ROTATION
+        // "0", "90", "180" or "270" by 1.2.0, absent before).
+        if (type != PW.TypeInterfaceNode || PW.Lookup(props, "media.class") != "Video/Source")
             return;
         string? api = PW.Lookup(props, "device.api");
         if (PW.Lookup(props, "media.role") != "Camera" && api is not ("v4l2" or "libcamera"))
@@ -623,16 +749,18 @@ internal sealed unsafe class PipeWireCameras : IDisposable
         _ = int.TryParse(PW.Lookup(props, "api.libcamera.rotation"), out int rotation);
 
         var node = new Node(id, serial, name, priority, position, ((rotation % 360) + 360) % 360);
-        var bind = (delegate* unmanaged<nint, uint, byte*, uint, nuint, nint>)PW.Method(_registry, 16, out nint registryData);
-        fixed (byte* nodeType = "PipeWire:Interface:Node"u8)
-            node.Proxy = bind(registryData, id, nodeType, 3, 0);
+        // bind(void *object, uint32_t id, const char *type, uint32_t version, size_t user_data_size)
+        var bind = (delegate* unmanaged<nint, uint, byte*, uint, nuint, nint>)PW.Method(_registry, PW.RegistryBind, out nint registryData);
+        fixed (byte* nodeType = "PipeWire:Interface:Node\0"u8)
+            node.Proxy = bind(registryData, id, nodeType, PW.VersionNode, 0);
         if (node.Proxy == 0)
             return;
         node.Hook = PW.NewHook();
         node.Handle = GCHandle.Alloc(node);
-        var addListener = (delegate* unmanaged<nint, void*, void*, void*, int>)PW.Method(node.Proxy, 8, out nint nodeData);
+        var addListener = (delegate* unmanaged<nint, void*, void*, void*, int>)PW.Method(node.Proxy, PW.NodeAddListener, out nint nodeData);
         addListener(nodeData, node.Hook, s_nodeEvents, (void*)GCHandle.ToIntPtr(node.Handle));
-        var enumParams = (delegate* unmanaged<nint, int, uint, uint, uint, void*, int>)PW.Method(node.Proxy, 24, out nodeData);
+        // enum_params(void *object, int seq, uint32_t id, uint32_t start, uint32_t num, const struct spa_pod *filter)
+        var enumParams = (delegate* unmanaged<nint, int, uint, uint, uint, void*, int>)PW.Method(node.Proxy, PW.NodeEnumParams, out nodeData);
         enumParams(nodeData, 0, SpaPod.ParamEnumFormat, 0, uint.MaxValue, null);
         node.Sync = Sync();
         _nodes[id] = node;
@@ -816,11 +944,13 @@ internal sealed unsafe class PipeWireStream : IDisposable, ICameraFrameOwner
         _hook = PW.NewHook();
         EnsureEvents();
 
+        // Keys: pipewire/keys.h 0.3.64, PW_KEY_MEDIA_TYPE, PW_KEY_MEDIA_CATEGORY, PW_KEY_MEDIA_ROLE and
+        // PW_KEY_TARGET_OBJECT (a node's object.serial or node.name); pw_properties_new_string parses this syntax.
         byte* properties = RuntimeLibrary.Utf8(
             $"{{ media.type = Video media.category = Capture media.role = Camera target.object = \"{node.Serial}\" }}");
         nint props = PW.PropertiesNewString(properties);
         NativeMemory.Free(properties);
-        fixed (byte* name = "Fuju camera"u8)
+        fixed (byte* name = "Fuju camera\0"u8)
             _stream = PW.StreamNew(cameras.Core, name, props);
         if (_stream == 0)
             return;
@@ -844,12 +974,14 @@ internal sealed unsafe class PipeWireStream : IDisposable, ICameraFrameOwner
     {
         if (s_events != null)
             return;
-        // pw_stream_events { version; destroy; state_changed; control_info; io_changed; param_changed; add_buffer;
-        // remove_buffer; process; drained; command; trigger_done }
-        var events = (nint*)NativeMemory.AllocZeroed(12 * 8);
-        events[2] = (nint)(delegate* unmanaged<void*, int, int, byte*, void>)&OnStateChanged;
-        events[5] = (nint)(delegate* unmanaged<void*, uint, byte*, void>)&OnParamChanged;
-        events[8] = (nint)(delegate* unmanaged<void*, void>)&OnProcess;
+        var events = (nint*)NativeMemory.AllocZeroed(PW.StreamEventsSlots * 8);
+        *(uint*)events = PW.VersionStreamEvents;
+        // state_changed(void *data, enum pw_stream_state old, enum pw_stream_state state, const char *error)
+        events[PW.StreamEventStateChanged] = (nint)(delegate* unmanaged<void*, int, int, byte*, void>)&OnStateChanged;
+        // param_changed(void *data, uint32_t id, const struct spa_pod *param)
+        events[PW.StreamEventParamChanged] = (nint)(delegate* unmanaged<void*, uint, byte*, void>)&OnParamChanged;
+        // process(void *data)
+        events[PW.StreamEventProcess] = (nint)(delegate* unmanaged<void*, void>)&OnProcess;
         s_events = events;
     }
 
@@ -931,16 +1063,15 @@ internal sealed unsafe class PipeWireStream : IDisposable, ICameraFrameOwner
 
     private bool Deliver(nint pwBuffer)
     {
-        // pw_buffer { spa_buffer *buffer; ... }; spa_buffer { n_metas; n_datas; metas; datas };
-        // spa_data { type; flags; fd; mapoffset; maxsize; data; chunk } (40 bytes); spa_chunk { offset; size; stride; flags }.
+        // The layouts of pw_buffer, spa_buffer, spa_data and spa_chunk: see PW's offsets.
         byte* spaBuffer = *(byte**)pwBuffer;
-        uint dataCount = *(uint*)(spaBuffer + 4);
-        byte* datas = *(byte**)(spaBuffer + 16);
+        uint dataCount = *(uint*)(spaBuffer + PW.BufferNDatas);
+        byte* datas = *(byte**)(spaBuffer + PW.BufferDatas);
         if (dataCount == 0 || datas == null)
             return false;
-        byte* data0 = *(byte**)(datas + 24);
-        byte* chunk0 = *(byte**)(datas + 32);
-        if (data0 == null || chunk0 == null || (*(int*)(chunk0 + 12) & 1) != 0) // Unmapped, or SPA_CHUNK_FLAG_CORRUPTED.
+        byte* data0 = *(byte**)(datas + PW.DataData);
+        byte* chunk0 = *(byte**)(datas + PW.DataChunk);
+        if (data0 == null || chunk0 == null || (*(int*)(chunk0 + PW.ChunkFlags) & PW.ChunkFlagCorrupted) != 0) // Unmapped, or corrupted.
             return false;
         int slot = Rent();
         if (slot < 0)
@@ -953,20 +1084,20 @@ internal sealed unsafe class PipeWireStream : IDisposable, ICameraFrameOwner
         frame.Mirrored = _mirrored;
         frame.Colorimetry = _colorimetry;
         frame.Memory = CameraFrameMemory.Nv12;
-        byte* plane0 = data0 + *(uint*)chunk0;
-        int stride0 = *(int*)(chunk0 + 8);
+        byte* plane0 = data0 + *(uint*)(chunk0 + PW.ChunkOffset);
+        int stride0 = *(int*)(chunk0 + PW.ChunkStride);
         if (_videoFormat == SpaPod.VideoFormatNv12)
         {
             if (stride0 <= 0)
                 stride0 = _width;
             frame.Plane0 = (nint)plane0;
             frame.Stride0 = stride0;
-            byte* data1 = dataCount >= 2 ? *(byte**)(datas + 40 + 24) : null;
-            if (data1 != null)
+            byte* data1 = dataCount >= 2 ? *(byte**)(datas + PW.DataSize + PW.DataData) : null;
+            byte* chunk1 = dataCount >= 2 ? *(byte**)(datas + PW.DataSize + PW.DataChunk) : null;
+            if (data1 != null && chunk1 != null)
             {
-                byte* chunk1 = *(byte**)(datas + 40 + 32);
-                frame.Plane1 = (nint)(data1 + *(uint*)chunk1);
-                frame.Stride1 = *(int*)(chunk1 + 8) > 0 ? *(int*)(chunk1 + 8) : stride0;
+                frame.Plane1 = (nint)(data1 + *(uint*)(chunk1 + PW.ChunkOffset));
+                frame.Stride1 = *(int*)(chunk1 + PW.ChunkStride) > 0 ? *(int*)(chunk1 + PW.ChunkStride) : stride0;
             }
             else
             {

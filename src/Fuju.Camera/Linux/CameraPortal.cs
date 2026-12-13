@@ -5,21 +5,38 @@ namespace Fuju.Camera.Linux;
 /// <summary>
 /// The desktop portal's camera interface (<c>org.freedesktop.portal.Camera</c>) through libdbus, opened at run time:
 /// what a sandboxed application asks for access with, and receives its PipeWire remote from. Every call blocks, so
-/// the backend makes them on a thread of its own.
+/// the backend makes them on a thread of its own. Sources: libdbus's headers at tag dbus-1.14.10 for the functions,
+/// types and constants, and xdg-desktop-portal 1.18.0's <c>data/org.freedesktop.portal.Camera.xml</c> and
+/// <c>org.freedesktop.portal.Request.xml</c> for the interface.
 /// </summary>
 internal static unsafe class CameraPortal
 {
-    private const int BusSession = 0;
-    private const int TypeArray = 'a';
-    private const int TypeDictEntry = 'e';
-    private const int TypeVariant = 'v';
-    private const int TypeString = 's';
-    private const int TypeUInt32 = 'u';
-    private const int TypeBoolean = 'b';
-    private const int TypeUnixFd = 'h';
-    private const int IterSize = 128;
-    private const int ErrorSize = 64;
+    internal const int BusSession = 0; // Source: dbus/dbus-shared.h 1.14.10, DBUS_BUS_SESSION (first of enum DBusBusType)
+    internal const int TypeArray = 'a'; // Source: dbus/dbus-protocol.h 1.14.10, DBUS_TYPE_ARRAY
+    internal const int TypeDictEntry = 'e'; // Source: dbus/dbus-protocol.h 1.14.10, DBUS_TYPE_DICT_ENTRY
+    internal const int TypeVariant = 'v'; // Source: dbus/dbus-protocol.h 1.14.10, DBUS_TYPE_VARIANT
+    internal const int TypeString = 's'; // Source: dbus/dbus-protocol.h 1.14.10, DBUS_TYPE_STRING
+    internal const int TypeObjectPath = 'o'; // Source: dbus/dbus-protocol.h 1.14.10, DBUS_TYPE_OBJECT_PATH
+    internal const int TypeUInt32 = 'u'; // Source: dbus/dbus-protocol.h 1.14.10, DBUS_TYPE_UINT32
+    internal const int TypeBoolean = 'b'; // Source: dbus/dbus-protocol.h 1.14.10, DBUS_TYPE_BOOLEAN (read as a 4-byte dbus_bool_t)
+    internal const int TypeUnixFd = 'h'; // Source: dbus/dbus-protocol.h 1.14.10, DBUS_TYPE_UNIX_FD
 
+    // Source: dbus/dbus-message.h 1.14.10, struct DBusMessageIter { void *dummy1, *dummy2; dbus_uint32_t dummy3;
+    // int dummy4..dummy11; int pad1; void *pad2, *pad3; }: 72 bytes on 64-bit Linux, 8-aligned. Room for 128.
+    internal const int IterWords = 16;
+
+    // Source: dbus/dbus-errors.h 1.14.10, struct DBusError { const char *name, *message; unsigned int dummy1:1 ..
+    // dummy5:1; void *padding1; }: 32 bytes on 64-bit Linux, 8-aligned. Room for 64.
+    internal const int ErrorWords = 8;
+
+    // Source: org.freedesktop.portal.Request.xml 1.18.0, Response's response: 0 success, 1 the user cancelled, 2 the
+    // interaction ended in some other way.
+    internal const int ResponseSuccess = 0;
+    internal const int ResponseCancelled = 1;
+    internal const int ResponseOther = 2;
+
+    // Signatures: dbus/dbus-errors.h, dbus-bus.h, dbus-connection.h and dbus-message.h 1.14.10 (dbus_bool_t is
+    // dbus_uint32_t; DBusBusType is an enum, passed as int).
     private static readonly delegate* unmanaged<void*, void> s_errorInit;
     private static readonly delegate* unmanaged<void*, void> s_errorFree;
     private static readonly delegate* unmanaged<int, void*, nint> s_busGetPrivate;
@@ -99,8 +116,9 @@ internal static unsafe class CameraPortal
     }
 
     /// <summary>
-    /// Asks for the camera (<c>AccessCamera</c>) and waits for the answer: 0 granted, 1 denied, 2 dismissed, -1 when
-    /// there is no portal. When granted, <paramref name="remote"/> is the PipeWire remote's descriptor, else -1.
+    /// Asks for the camera (<c>AccessCamera</c>) and waits for the answer: 0 granted, 1 cancelled by the user, 2 ended
+    /// another way, -1 when there is no portal. When granted, <paramref name="remote"/> is the PipeWire remote's
+    /// descriptor, else -1.
     /// </summary>
     public static int RequestAccess(out int remote)
     {
@@ -112,30 +130,42 @@ internal static unsafe class CameraPortal
             return -1;
         try
         {
-            string token = "fuju_camera_" + Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            // Request.xml 1.18.0: the request's path is /org/freedesktop/portal/desktop/request/SENDER/TOKEN, SENDER the
+            // caller's unique name without its ':' and with '_' for '.', TOKEN the handle_token option, which is to be
+            // unique and not guessable.
+            string token = "fuju_camera_" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8));
             string sender = (RuntimeLibrary.String(s_uniqueName(connection)) ?? "").TrimStart(':').Replace('.', '_');
             string requestPath = $"/org/freedesktop/portal/desktop/request/{sender}/{token}";
 
             // Subscribed before the call: the answer may come before the call returns.
-            byte* rule = RuntimeLibrary.Utf8($"type='signal',interface='org.freedesktop.portal.Request',member='Response',path='{requestPath}'");
-            byte* error = stackalloc byte[ErrorSize];
-            s_errorInit(error);
-            s_addMatch(connection, rule, error);
-            s_errorFree(error);
-            NativeMemory.Free(rule);
-
+            Subscribe(connection, requestPath);
             nint reply = Call(connection, "AccessCamera", token);
             if (reply == 0)
                 return -1;
+
+            // Request.xml advises checking the handle returned (a portal older than 0.9 makes its own path) and
+            // following it where it differs.
+            ulong* replyIter = stackalloc ulong[IterWords];
+            if (s_iterInit(reply, replyIter) != 0 && s_iterGetArgType(replyIter) == TypeObjectPath)
+            {
+                byte* handle;
+                s_iterGetBasic(replyIter, &handle);
+                if (RuntimeLibrary.String(handle) is { Length: > 0 } returned && returned != requestPath)
+                {
+                    requestPath = returned;
+                    Subscribe(connection, requestPath);
+                }
+            }
+
             s_messageUnref(reply);
 
             int response = WaitForResponse(connection, requestPath);
-            if (response == 0)
+            if (response == ResponseSuccess)
             {
                 nint fdReply = Call(connection, "OpenPipeWireRemote", null);
                 if (fdReply != 0)
                 {
-                    byte* iter = stackalloc byte[IterSize];
+                    ulong* iter = stackalloc ulong[IterWords];
                     if (s_iterInit(fdReply, iter) != 0 && s_iterGetArgType(iter) == TypeUnixFd)
                     {
                         int fd;
@@ -155,9 +185,19 @@ internal static unsafe class CameraPortal
         }
     }
 
+    private static void Subscribe(nint connection, string requestPath)
+    {
+        byte* rule = RuntimeLibrary.Utf8($"type='signal',interface='org.freedesktop.portal.Request',member='Response',path='{requestPath}'");
+        ulong* error = stackalloc ulong[ErrorWords];
+        s_errorInit(error);
+        s_addMatch(connection, rule, error);
+        s_errorFree(error);
+        NativeMemory.Free(rule);
+    }
+
     private static nint Connect()
     {
-        byte* error = stackalloc byte[ErrorSize];
+        ulong* error = stackalloc ulong[ErrorWords];
         s_errorInit(error);
         nint connection = s_busGetPrivate(BusSession, error);
         s_errorFree(error);
@@ -183,7 +223,7 @@ internal static unsafe class CameraPortal
             message = s_newMethodCall(destination, path, iface, method);
         if (message == 0)
             return null;
-        byte* iter = stackalloc byte[IterSize];
+        ulong* iter = stackalloc ulong[IterWords];
         s_iterInitAppend(message, iter);
         AppendString(iter, "org.freedesktop.portal.Camera");
         AppendString(iter, "IsCameraPresent");
@@ -192,7 +232,7 @@ internal static unsafe class CameraPortal
             return null;
         try
         {
-            byte* variant = stackalloc byte[IterSize];
+            ulong* variant = stackalloc ulong[IterWords];
             if (s_iterInit(reply, iter) == 0 || s_iterGetArgType(iter) != TypeVariant)
                 return null;
             s_iterRecurse(iter, variant);
@@ -221,15 +261,15 @@ internal static unsafe class CameraPortal
         if (message == 0)
             return 0;
 
-        byte* iter = stackalloc byte[IterSize];
-        byte* dict = stackalloc byte[IterSize];
+        ulong* iter = stackalloc ulong[IterWords];
+        ulong* dict = stackalloc ulong[IterWords];
         s_iterInitAppend(message, iter);
         fixed (byte* signature = "{sv}\0"u8)
             s_iterOpenContainer(iter, TypeArray, signature, dict);
         if (handleToken is not null)
         {
-            byte* entry = stackalloc byte[IterSize];
-            byte* variant = stackalloc byte[IterSize];
+            ulong* entry = stackalloc ulong[IterWords];
+            ulong* variant = stackalloc ulong[IterWords];
             s_iterOpenContainer(dict, TypeDictEntry, null, entry);
             AppendString(entry, "handle_token");
             fixed (byte* signature = "s\0"u8)
@@ -245,7 +285,7 @@ internal static unsafe class CameraPortal
 
     private static nint Send(nint connection, nint message)
     {
-        byte* error = stackalloc byte[ErrorSize];
+        ulong* error = stackalloc ulong[ErrorWords];
         s_errorInit(error);
         nint reply = s_sendWithReplyAndBlock(connection, message, 30_000, error);
         s_errorFree(error);
@@ -253,7 +293,7 @@ internal static unsafe class CameraPortal
         return reply;
     }
 
-    private static void AppendString(byte* iter, string text)
+    private static void AppendString(ulong* iter, string text)
     {
         byte* value = RuntimeLibrary.Utf8(text);
         s_iterAppendBasic(iter, TypeString, &value);
@@ -263,7 +303,7 @@ internal static unsafe class CameraPortal
     /// <summary>Reads the bus until the request's <c>Response</c> signal comes; its response code, or 2 if the bus closes.</summary>
     private static int WaitForResponse(nint connection, string requestPath)
     {
-        byte* iter = stackalloc byte[IterSize];
+        ulong* iter = stackalloc ulong[IterWords];
         while (s_readWrite(connection, -1) != 0)
         {
             for (nint message; (message = s_popMessage(connection)) != 0;)
@@ -277,7 +317,7 @@ internal static unsafe class CameraPortal
                     if (isResponse == 0 || RuntimeLibrary.String(s_getPath(message)) != requestPath)
                         continue;
                     if (s_iterInit(message, iter) == 0 || s_iterGetArgType(iter) != TypeUInt32)
-                        return 2;
+                        return ResponseOther;
                     uint response;
                     s_iterGetBasic(iter, &response);
                     return (int)response;
@@ -289,6 +329,6 @@ internal static unsafe class CameraPortal
             }
         }
 
-        return 2;
+        return ResponseOther;
     }
 }

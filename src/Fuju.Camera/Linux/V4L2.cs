@@ -2,45 +2,53 @@ using System.Runtime.InteropServices;
 
 namespace Fuju.Camera.Linux;
 
-/// <summary>The parts of <c>linux/videodev2.h</c> the V4L2 capture uses, laid out for 64-bit Linux.</summary>
+/// <summary>
+/// The parts of <c>linux/videodev2.h</c> the V4L2 capture uses, laid out for 64-bit Linux (x86_64 and aarch64).
+/// Source of every value and layout here: the kernel's <c>include/uapi/linux/videodev2.h</c> at tag v6.12, and
+/// <c>include/uapi/asm-generic/ioctl.h</c> for the request numbers (x86_64 and arm64 both use the generic one).
+/// <c>tests/Fuju.Camera.Tests/LinuxInteropTests.cs</c> checks them against the header's numbers.
+/// </summary>
 internal static unsafe class V4L2
 {
-    public const uint CapVideoCapture = 0x1;
-    public const uint CapStreaming = 0x04000000;
-    public const uint CapDeviceCaps = 0x80000000;
-    public const uint BufTypeVideoCapture = 1;
-    public const uint MemoryMmap = 1;
-    public const uint FieldAny = 0;
-    public const uint FrameSizeDiscrete = 1;
-    public const uint FrameIntervalDiscrete = 1; // Source: linux/videodev2.h, V4L2_FRMIVAL_TYPE_DISCRETE
-    public const uint CapTimePerFrame = 0x1000;
-    public const uint ColorspaceSrgb = 8;
-    public const uint YCbCr601 = 1;
-    public const uint YCbCr709 = 2;
-    public const uint YCbCrBt2020 = 4;
-    public const uint QuantizationFull = 1;
-    public const uint QuantizationLimited = 2;
+    public const uint CapVideoCapture = 0x00000001; // Source: videodev2.h v6.12, V4L2_CAP_VIDEO_CAPTURE
+    public const uint CapStreaming = 0x04000000; // Source: videodev2.h v6.12, V4L2_CAP_STREAMING
+    public const uint CapDeviceCaps = 0x80000000; // Source: videodev2.h v6.12, V4L2_CAP_DEVICE_CAPS
+    public const uint BufTypeVideoCapture = 1; // Source: videodev2.h v6.12, V4L2_BUF_TYPE_VIDEO_CAPTURE
+    public const uint MemoryMmap = 1; // Source: videodev2.h v6.12, V4L2_MEMORY_MMAP
+    public const uint FieldAny = 0; // Source: videodev2.h v6.12, V4L2_FIELD_ANY
+    public const uint FrameSizeDiscrete = 1; // Source: videodev2.h v6.12, V4L2_FRMSIZE_TYPE_DISCRETE
+    public const uint FrameIntervalDiscrete = 1; // Source: videodev2.h v6.12, V4L2_FRMIVAL_TYPE_DISCRETE
+    public const uint CapTimePerFrame = 0x1000; // Source: videodev2.h v6.12, V4L2_CAP_TIMEPERFRAME
+    public const uint ColorspaceSrgb = 8; // Source: videodev2.h v6.12, V4L2_COLORSPACE_SRGB
+    public const uint YCbCr601 = 1; // Source: videodev2.h v6.12, V4L2_YCBCR_ENC_601
+    public const uint YCbCr709 = 2; // Source: videodev2.h v6.12, V4L2_YCBCR_ENC_709
+    public const uint YCbCrBt2020 = 6; // Source: videodev2.h v6.12, V4L2_YCBCR_ENC_BT2020
+    public const uint QuantizationFull = 1; // Source: videodev2.h v6.12, V4L2_QUANTIZATION_FULL_RANGE
+    public const uint QuantizationLimited = 2; // Source: videodev2.h v6.12, V4L2_QUANTIZATION_LIM_RANGE
 
-    public static readonly uint Nv12 = FourCC('N', 'V', '1', '2');
-    public static readonly uint Yuyv = FourCC('Y', 'U', 'Y', 'V');
-    public static readonly uint Mjpeg = FourCC('M', 'J', 'P', 'G');
+    // Source: videodev2.h v6.12, v4l2_fourcc(a, b, c, d) = a | b << 8 | c << 16 | d << 24.
+    public static readonly uint Nv12 = FourCC('N', 'V', '1', '2'); // V4L2_PIX_FMT_NV12
+    public static readonly uint Yuyv = FourCC('Y', 'U', 'Y', 'V'); // V4L2_PIX_FMT_YUYV
+    public static readonly uint Mjpeg = FourCC('M', 'J', 'P', 'G'); // V4L2_PIX_FMT_MJPEG
 
-    public static readonly nuint QueryCap = Ior(0, sizeof(Capability));
-    public static readonly nuint EnumFmt = Iowr(2, sizeof(FmtDesc));
-    public static readonly nuint SFmt = Iowr(5, sizeof(Format));
-    public static readonly nuint ReqBufs = Iowr(8, sizeof(RequestBuffers));
-    public static readonly nuint QueryBuf = Iowr(9, sizeof(Buffer));
-    public static readonly nuint QBuf = Iowr(15, sizeof(Buffer));
-    public static readonly nuint DqBuf = Iowr(17, sizeof(Buffer));
-    public static readonly nuint StreamOn = Iow(18, sizeof(int));
-    public static readonly nuint StreamOff = Iow(19, sizeof(int));
-    public static readonly nuint SParm = Iowr(22, sizeof(StreamParm));
-    public static readonly nuint EnumFrameSizes = Iowr(74, sizeof(FrameSizeEnum));
-    public static readonly nuint EnumFrameIntervals = Iowr(75, sizeof(FrameIntervalEnum));
+    // Source: videodev2.h v6.12, the VIDIOC_* definitions: their direction, number and argument type.
+    public static readonly nuint QueryCap = Ior(0, sizeof(Capability)); // VIDIOC_QUERYCAP _IOR('V', 0, struct v4l2_capability)
+    public static readonly nuint EnumFmt = Iowr(2, sizeof(FmtDesc)); // VIDIOC_ENUM_FMT _IOWR('V', 2, struct v4l2_fmtdesc)
+    public static readonly nuint SFmt = Iowr(5, sizeof(Format)); // VIDIOC_S_FMT _IOWR('V', 5, struct v4l2_format)
+    public static readonly nuint ReqBufs = Iowr(8, sizeof(RequestBuffers)); // VIDIOC_REQBUFS _IOWR('V', 8, struct v4l2_requestbuffers)
+    public static readonly nuint QueryBuf = Iowr(9, sizeof(Buffer)); // VIDIOC_QUERYBUF _IOWR('V', 9, struct v4l2_buffer)
+    public static readonly nuint QBuf = Iowr(15, sizeof(Buffer)); // VIDIOC_QBUF _IOWR('V', 15, struct v4l2_buffer)
+    public static readonly nuint DqBuf = Iowr(17, sizeof(Buffer)); // VIDIOC_DQBUF _IOWR('V', 17, struct v4l2_buffer)
+    public static readonly nuint StreamOn = Iow(18, sizeof(int)); // VIDIOC_STREAMON _IOW('V', 18, int)
+    public static readonly nuint StreamOff = Iow(19, sizeof(int)); // VIDIOC_STREAMOFF _IOW('V', 19, int)
+    public static readonly nuint SParm = Iowr(22, sizeof(StreamParm)); // VIDIOC_S_PARM _IOWR('V', 22, struct v4l2_streamparm)
+    public static readonly nuint EnumFrameSizes = Iowr(74, sizeof(FrameSizeEnum)); // VIDIOC_ENUM_FRAMESIZES _IOWR('V', 74, struct v4l2_frmsizeenum)
+    public static readonly nuint EnumFrameIntervals = Iowr(75, sizeof(FrameIntervalEnum)); // VIDIOC_ENUM_FRAMEINTERVALS _IOWR('V', 75, struct v4l2_frmivalenum)
 
     private static uint FourCC(char a, char b, char c, char d) => a | ((uint)b << 8) | ((uint)c << 16) | ((uint)d << 24);
 
-    // _IOC(dir, 'V', nr, size): direction in bits 30-31 (1 write, 2 read), size in 16-29, type in 8-15.
+    // Source: asm-generic/ioctl.h v6.12: _IOC(dir, type, nr, size) = dir << 30 | size << 16 | type << 8 | nr, with
+    // _IOC_WRITE 1 and _IOC_READ 2 (_IOC_NRBITS 8, _IOC_TYPEBITS 8, _IOC_SIZEBITS 14, _IOC_DIRBITS 2).
     private static nuint Ioc(uint direction, uint number, int size) => (nuint)((direction << 30) | ((uint)size << 16) | ('V' << 8) | number);
 
     private static nuint Ior(uint number, int size) => Ioc(2, number, size);
@@ -60,7 +68,7 @@ internal static unsafe class V4L2
         _ => Mjpeg,
     };
 
-    /// <summary><c>struct v4l2_capability</c>.</summary>
+    /// <summary><c>struct v4l2_capability</c> (videodev2.h v6.12): 104 bytes.</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct Capability
     {
@@ -73,7 +81,7 @@ internal static unsafe class V4L2
         public fixed uint Reserved[3];
     }
 
-    /// <summary><c>struct v4l2_fmtdesc</c>.</summary>
+    /// <summary><c>struct v4l2_fmtdesc</c> (videodev2.h v6.12): 64 bytes.</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct FmtDesc
     {
@@ -86,41 +94,54 @@ internal static unsafe class V4L2
         public fixed uint Reserved[3];
     }
 
-    /// <summary><c>struct v4l2_frmsizeenum</c>: discrete width and height, or the stepwise bounds.</summary>
-    [StructLayout(LayoutKind.Sequential)]
+    /// <summary>
+    /// <c>struct v4l2_frmsizeenum</c> (videodev2.h v6.12): 44 bytes. Its union holds <c>v4l2_frmsize_discrete</c>
+    /// (width, height) or <c>v4l2_frmsize_stepwise</c> (min_width, max_width, step_width, min_height, max_height,
+    /// step_height) at 12.
+    /// </summary>
+    [StructLayout(LayoutKind.Explicit, Size = 44)]
     public struct FrameSizeEnum
     {
-        public uint Index;
-        public uint PixelFormat;
-        public uint Type;
-        public uint Width; // Discrete width, or the minimum width.
-        public uint Height; // Discrete height, or the maximum width.
-        public uint StepWidth;
-        public uint MinHeight;
-        public uint MaxHeight;
-        public uint StepHeight;
-        public fixed uint Reserved[2];
+        [FieldOffset(0)] public uint Index;
+        [FieldOffset(4)] public uint PixelFormat;
+        [FieldOffset(8)] public uint Type;
+        [FieldOffset(12)] public uint Width; // discrete.width
+        [FieldOffset(16)] public uint Height; // discrete.height
+        [FieldOffset(12)] public uint MinWidth; // stepwise.min_width
+        [FieldOffset(16)] public uint MaxWidth; // stepwise.max_width
+        [FieldOffset(20)] public uint StepWidth; // stepwise.step_width
+        [FieldOffset(24)] public uint MinHeight; // stepwise.min_height
+        [FieldOffset(28)] public uint MaxHeight; // stepwise.max_height
+        [FieldOffset(32)] public uint StepHeight; // stepwise.step_height
+        [FieldOffset(36)] public fixed uint Reserved[2];
     }
 
-    /// <summary><c>struct v4l2_frmivalenum</c>: a discrete interval, or the stepwise bounds.</summary>
-    [StructLayout(LayoutKind.Sequential)]
+    /// <summary>
+    /// <c>struct v4l2_frmivalenum</c> (videodev2.h v6.12): 52 bytes. Its union holds a discrete <c>v4l2_fract</c>, or
+    /// <c>v4l2_frmival_stepwise</c> (min, max, step fractions) at 20.
+    /// </summary>
+    [StructLayout(LayoutKind.Explicit, Size = 52)]
     public struct FrameIntervalEnum
     {
-        public uint Index;
-        public uint PixelFormat;
-        public uint Width;
-        public uint Height;
-        public uint Type;
-        public uint Numerator; // Discrete, or the minimum interval.
-        public uint Denominator;
-        public uint MaxNumerator;
-        public uint MaxDenominator;
-        public uint StepNumerator;
-        public uint StepDenominator;
-        public fixed uint Reserved[2];
+        [FieldOffset(0)] public uint Index;
+        [FieldOffset(4)] public uint PixelFormat;
+        [FieldOffset(8)] public uint Width;
+        [FieldOffset(12)] public uint Height;
+        [FieldOffset(16)] public uint Type;
+        [FieldOffset(20)] public uint Numerator; // discrete.numerator, or stepwise.min.numerator
+        [FieldOffset(24)] public uint Denominator; // discrete.denominator, or stepwise.min.denominator
+        [FieldOffset(28)] public uint MaxNumerator; // stepwise.max.numerator
+        [FieldOffset(32)] public uint MaxDenominator; // stepwise.max.denominator
+        [FieldOffset(36)] public uint StepNumerator; // stepwise.step.numerator
+        [FieldOffset(40)] public uint StepDenominator; // stepwise.step.denominator
+        [FieldOffset(44)] public fixed uint Reserved[2];
     }
 
-    /// <summary><c>struct v4l2_format</c> holding a <c>v4l2_pix_format</c>: its union is 8-aligned, 200 bytes.</summary>
+    /// <summary>
+    /// <c>struct v4l2_format</c> holding a <c>v4l2_pix_format</c> (videodev2.h v6.12): 208 bytes. Its union
+    /// <c>fmt</c> is 200 bytes (<c>raw_data[200]</c>) and 8-aligned at 8, as <c>struct v4l2_window</c> in it holds
+    /// pointers.
+    /// </summary>
     [StructLayout(LayoutKind.Explicit, Size = 208)]
     public struct Format
     {
@@ -134,23 +155,26 @@ internal static unsafe class V4L2
         [FieldOffset(32)] public uint Colorspace;
         [FieldOffset(36)] public uint Priv;
         [FieldOffset(40)] public uint Flags;
-        [FieldOffset(44)] public uint YCbCrEncoding;
+        [FieldOffset(44)] public uint YCbCrEncoding; // The union of ycbcr_enc and hsv_enc.
         [FieldOffset(48)] public uint Quantization;
         [FieldOffset(52)] public uint TransferFunction;
     }
 
-    /// <summary><c>struct v4l2_streamparm</c> holding a <c>v4l2_captureparm</c>.</summary>
+    /// <summary>
+    /// <c>struct v4l2_streamparm</c> holding a <c>v4l2_captureparm</c> (videodev2.h v6.12): 204 bytes. Its union
+    /// <c>parm</c> holds only 32-bit fields, so it is 4-aligned at 4.
+    /// </summary>
     [StructLayout(LayoutKind.Explicit, Size = 204)]
     public struct StreamParm
     {
         [FieldOffset(0)] public uint Type;
         [FieldOffset(4)] public uint Capability;
         [FieldOffset(8)] public uint CaptureMode;
-        [FieldOffset(12)] public uint Numerator;
-        [FieldOffset(16)] public uint Denominator;
+        [FieldOffset(12)] public uint Numerator; // timeperframe.numerator
+        [FieldOffset(16)] public uint Denominator; // timeperframe.denominator
     }
 
-    /// <summary><c>struct v4l2_requestbuffers</c>.</summary>
+    /// <summary><c>struct v4l2_requestbuffers</c> (videodev2.h v6.12): 20 bytes.</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct RequestBuffers
     {
@@ -158,10 +182,14 @@ internal static unsafe class V4L2
         public uint Type;
         public uint Memory;
         public uint Capabilities;
-        public uint Flags; // A byte of flags and three reserved.
+        public uint Flags; // __u8 flags and __u8 reserved[3], read as one little-endian word.
     }
 
-    /// <summary><c>struct v4l2_buffer</c> on 64-bit Linux: the timestamp is a 16-byte <c>timeval</c> at 24.</summary>
+    /// <summary>
+    /// <c>struct v4l2_buffer</c> (videodev2.h v6.12) on 64-bit Linux: 88 bytes. <c>timestamp</c> is a 16-byte
+    /// <c>struct timeval</c> at 24, <c>timecode</c> a 16-byte <c>struct v4l2_timecode</c> at 40, and the union <c>m</c>
+    /// (offset, userptr, planes, fd) 8 bytes at 64.
+    /// </summary>
     [StructLayout(LayoutKind.Explicit, Size = 88)]
     public struct Buffer
     {
@@ -172,7 +200,7 @@ internal static unsafe class V4L2
         [FieldOffset(16)] public uint Field;
         [FieldOffset(56)] public uint Sequence;
         [FieldOffset(60)] public uint Memory;
-        [FieldOffset(64)] public uint Offset;
+        [FieldOffset(64)] public uint Offset; // m.offset
         [FieldOffset(72)] public uint Length;
     }
 }
@@ -295,7 +323,7 @@ internal static unsafe class V4L2Devices
                 }
 
                 // Stepwise or continuous: the largest size, and the usual ones within the bounds.
-                uint minWidth = size.Width, maxWidth = size.Height, minHeight = size.MinHeight, maxHeight = size.MaxHeight;
+                uint minWidth = size.MinWidth, maxWidth = size.MaxWidth, minHeight = size.MinHeight, maxHeight = size.MaxHeight;
                 AddSize(fd, list, description.PixelFormat, pixelFormat, maxWidth, maxHeight);
                 foreach ((uint w, uint h) in (ReadOnlySpan<(uint, uint)>)[(1920, 1080), (1280, 720), (640, 480)])
                 {
@@ -373,7 +401,8 @@ internal static unsafe class V4L2Devices
                 return;
             }
 
-            // struct inotify_event: wd, mask, cookie, len, then the name padded to len.
+            // Source: linux/inotify.h v6.12, struct inotify_event { __s32 wd; __u32 mask; __u32 cookie; __u32 len;
+            // char name[]; }: 16 bytes, then len bytes of NUL-padded name.
             bool video = false;
             for (nint offset = 0; offset + 16 <= read;)
             {

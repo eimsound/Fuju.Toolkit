@@ -5,46 +5,54 @@ namespace Fuju.Camera.Linux;
 /// <summary>
 /// The C library, opened at run time like every library of the Linux backend: the backend binds nothing at build time,
 /// so an application that never runs on Linux, or a Linux system without these libraries, loads none of them.
+/// Constants are the kernel's UAPI values at tag v6.12 (the same on x86_64 and aarch64); signatures are those of the
+/// Linux man-pages 6.9 synopses for glibc.
 /// </summary>
 internal static unsafe class Libc
 {
-    public const int ORdWr = 2;
-    public const int ONonBlock = 0x800;
-    public const int OCloExec = 0x80000;
-    public const int ProtRead = 1;
-    public const int ProtWrite = 2;
-    public const int MapShared = 1;
-    public const short PollIn = 1;
-    public const short PollErr = 8;
-    public const short PollHup = 0x10;
-    public const int EPerm = 1;
-    public const int ENoEnt = 2;
-    public const int EIntr = 4;
-    public const int EIo = 5;
-    public const int ENxIo = 6;
-    public const int EAgain = 11;
-    public const int EAcces = 13;
-    public const int EBusy = 16;
-    public const int ENoDev = 19;
-    public const int EInval = 22;
-    public const uint InCreate = 0x100;
-    public const uint InDelete = 0x200;
-    public const uint InAttrib = 0x4;
-    public const int InCloExec = 0x80000;
+    public const int ORdWr = 2; // Source: asm-generic/fcntl.h v6.12, O_RDWR 00000002
+    public const int ONonBlock = 0x800; // Source: asm-generic/fcntl.h v6.12, O_NONBLOCK 00004000 (arm64's asm/fcntl.h keeps it)
+    public const int OCloExec = 0x80000; // Source: asm-generic/fcntl.h v6.12, O_CLOEXEC 02000000 (arm64's asm/fcntl.h keeps it)
+    public const int ProtRead = 1; // Source: asm-generic/mman-common.h v6.12, PROT_READ 0x1
+    public const int ProtWrite = 2; // Source: asm-generic/mman-common.h v6.12, PROT_WRITE 0x2
+    public const int MapShared = 1; // Source: linux/mman.h v6.12, MAP_SHARED 0x01
+    public const short PollIn = 1; // Source: asm-generic/poll.h v6.12, POLLIN 0x0001
+    public const short PollErr = 8; // Source: asm-generic/poll.h v6.12, POLLERR 0x0008
+    public const short PollHup = 0x10; // Source: asm-generic/poll.h v6.12, POLLHUP 0x0010
+    public const int EPerm = 1; // Source: asm-generic/errno-base.h v6.12
+    public const int ENoEnt = 2; // Source: asm-generic/errno-base.h v6.12
+    public const int EIntr = 4; // Source: asm-generic/errno-base.h v6.12
+    public const int EIo = 5; // Source: asm-generic/errno-base.h v6.12
+    public const int ENxIo = 6; // Source: asm-generic/errno-base.h v6.12
+    public const int EAgain = 11; // Source: asm-generic/errno-base.h v6.12
+    public const int EAcces = 13; // Source: asm-generic/errno-base.h v6.12
+    public const int EBusy = 16; // Source: asm-generic/errno-base.h v6.12
+    public const int ENoDev = 19; // Source: asm-generic/errno-base.h v6.12
+    public const int EInval = 22; // Source: asm-generic/errno-base.h v6.12
+    public const uint InCreate = 0x100; // Source: linux/inotify.h v6.12, IN_CREATE
+    public const uint InDelete = 0x200; // Source: linux/inotify.h v6.12, IN_DELETE
+    public const uint InAttrib = 0x4; // Source: linux/inotify.h v6.12, IN_ATTRIB
+    public const int InCloExec = OCloExec; // Source: linux/inotify.h v6.12, IN_CLOEXEC = O_CLOEXEC
+    public const int EfdCloExec = OCloExec; // Source: linux/eventfd.h v6.12, EFD_CLOEXEC = O_CLOEXEC
+    public const int EfdNonBlock = ONonBlock; // Source: linux/eventfd.h v6.12, EFD_NONBLOCK = O_NONBLOCK
 
     private static readonly nint s_library;
+
+    // Source: man-pages 6.9. open(2) and ioctl(2) are variadic in C ("int open(const char *, int, ...)", glibc's
+    // "int ioctl(int, unsigned long, ...)"); they are called here with their fixed arguments and one pointer, which the
+    // x86_64 and aarch64 Linux calling conventions pass in the same registers as a variadic call.
     private static readonly delegate* unmanaged<byte*, int, int> s_open;
     private static readonly delegate* unmanaged<int, int> s_close;
     private static readonly delegate* unmanaged<int, nuint, void*, int> s_ioctl;
     private static readonly delegate* unmanaged<void*, nuint, int, int, int, long, void*> s_mmap;
     private static readonly delegate* unmanaged<void*, nuint, int> s_munmap;
-    private static readonly delegate* unmanaged<PollFd*, nuint, int, int> s_poll;
+    private static readonly delegate* unmanaged<PollFd*, nuint, int, int> s_poll; // nfds_t: glibc's unsigned long
     private static readonly delegate* unmanaged<int, void*, nuint, nint> s_read;
     private static readonly delegate* unmanaged<int, void*, nuint, nint> s_write;
     private static readonly delegate* unmanaged<uint, int, int> s_eventfd;
     private static readonly delegate* unmanaged<int, int> s_inotifyInit1;
     private static readonly delegate* unmanaged<int, byte*, uint, int> s_inotifyAddWatch;
-    private static readonly delegate* unmanaged<int*> s_errno;
+    private static readonly delegate* unmanaged<int*> s_errno; // Source: LSB Core 5.0, __errno_location
 
     static Libc()
     {
@@ -109,7 +117,7 @@ internal static unsafe class Libc
     public static nint Write(int fd, void* buffer, nuint count) => s_write(fd, buffer, count);
 
     /// <summary>An event file descriptor, close-on-exec and non-blocking: what wakes a thread waiting in poll.</summary>
-    public static int EventFd() => s_eventfd(0, OCloExec | ONonBlock);
+    public static int EventFd() => s_eventfd(0, EfdCloExec | EfdNonBlock);
 
     /// <summary>Wakes the threads polling an event file descriptor.</summary>
     public static void Signal(int eventFd)
@@ -129,7 +137,7 @@ internal static unsafe class Libc
             return s_inotifyAddWatch(fd, p, mask);
     }
 
-    /// <summary><c>struct pollfd</c>.</summary>
+    /// <summary><c>struct pollfd</c> (poll(2), man-pages 6.9): <c>{ int fd; short events; short revents; }</c>, 8 bytes.</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct PollFd
     {
