@@ -65,7 +65,13 @@ public sealed class MapNode : Layout
     private Point _aroundScreen;
     private bool _easeStartPending;
 
+    // The touches down on the map, by PointerEvent.PointerId: with two the fingers pinch and the map does not also pan with
+    // one of them. A release outside the map is not reported to it; the id is then replaced by the next press that reuses it.
+    private readonly uint[] _touches = new uint[10];
+    private int _touchCount;
+
     private bool _pinching;
+    private double _pinchBearing;
     private double _pinchZoom, _pinchX, _pinchY;
     private bool _announcePending;
     private TimeSpan _announceAt;
@@ -89,6 +95,14 @@ public sealed class MapNode : Layout
             .OnScroll(OnScroll)
             .OnPinch(OnPinch)
             .OnPointerPressed(OnPointerPressed)
+            .OnPointerReleased(e => RemoveTouch(e.Event))
+            .OnPointerCanceled(e =>
+            {
+                if (e.Event.PointerId == 0)
+                    _touchCount = 0;
+                else
+                    RemoveTouch(e.Event);
+            })
             .OnKeyDown(OnKey)
             .AccessibleAction(MapStrings.Current.ZoomIn, () => StepZoom(1))
             .AccessibleAction(MapStrings.Current.ZoomOut, () => StepZoom(-1))
@@ -385,14 +399,14 @@ public sealed class MapNode : Layout
                 AddSample(now, 0, 0);
                 break;
             case DragPhase.Moved:
-                if (_pinching)
+                if (_pinching || _touchCount >= 2)
                     break;
                 PanBy(e.Delta.X, e.Delta.Y);
                 AddSample(now, e.Delta.X, e.Delta.Y);
                 CameraMoved(fromUser: true);
                 break;
             case DragPhase.Ended:
-                if (!_pinching)
+                if (!_pinching && _touchCount < 2)
                     StartInertia(now);
                 break;
         }
@@ -478,6 +492,7 @@ public sealed class MapNode : Layout
                 _easing = false;
                 _pinching = true;
                 _pinchZoom = _transform.Zoom;
+                _pinchBearing = _transform.Bearing;
                 (double wx, double wy) = _transform.ScreenToWorld(e.Centre.X, e.Centre.Y);
                 (_pinchX, _pinchY) = (wx / _transform.WorldSize, wy / _transform.WorldSize);
                 break;
@@ -485,7 +500,10 @@ public sealed class MapNode : Layout
                 if (e.Scale > 0)
                 {
                     double world = _transform.WorldSize;
-                    _transform.SetState(_transform.CenterWorld.X / world, _transform.CenterWorld.Y / world, _pinchZoom + Math.Log2(e.Scale), _transform.Bearing);
+                    // The fingers turn the map under them: PinchEventArgs.Rotation is clockwise on the screen and a bearing
+                    // turns the map counter-clockwise (north is bearing degrees anticlockwise of up), so it is subtracted.
+                    double bearing = RotateEnabled ? _pinchBearing - (e.Rotation * 180 / Math.PI) : _transform.Bearing;
+                    _transform.SetState(_transform.CenterWorld.X / world, _transform.CenterWorld.Y / world, _pinchZoom + Math.Log2(e.Scale), bearing);
                     PlaceAround(_pinchX, _pinchY, e.Centre); // The point under the fingers stays under them.
                     CameraMoved(fromUser: true);
                 }
@@ -498,8 +516,31 @@ public sealed class MapNode : Layout
         }
     }
 
+    private void RemoveTouch(in PointerEvent e)
+    {
+        if (e.PointerType != PointerType.Touch)
+            return;
+        for (int i = 0; i < _touchCount; i++)
+        {
+            if (_touches[i] == e.PointerId)
+            {
+                _touches[i] = _touches[--_touchCount];
+                return;
+            }
+        }
+    }
+
     private void OnPointerPressed(PointerEventArgs e)
     {
+        if (e.Event.PointerType == PointerType.Touch)
+        {
+            uint id = e.Event.PointerId;
+            if (Array.IndexOf(_touches, id, 0, _touchCount) < 0 && _touchCount < _touches.Length)
+                _touches[_touchCount++] = id;
+            if (_touchCount > 1)
+                return; // A second finger is a pinch, not a double tap.
+        }
+
         // click_zoom.ts: a double click zooms in by one level about the point, Shift zooms out.
         if (e.ClickCount != 2 || e.Button != PointerButton.Primary || !ZoomEnabled)
             return;
