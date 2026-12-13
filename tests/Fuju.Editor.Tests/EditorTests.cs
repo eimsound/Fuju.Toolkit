@@ -207,6 +207,86 @@ public sealed class EditorTests
         });
     }
 
+    private static CodeDocument Lines(int count)
+    {
+        var builder = new StringBuilder();
+        for (int i = 0; i < count; i++)
+            builder.Append("line ").Append(i).Append('\n');
+        return new CodeDocument(builder.ToString());
+    }
+
+    [TestMethod]
+    public void ADragHeldBelowTheViewScrollsOnAndSelectsWhatComesIntoView()
+    {
+        CodeDocument document = Lines(200);
+        Run(document, (ui, editor) =>
+        {
+            Rect view = editor.ScrollView.BoundsInWindow;
+            ui.Window.Down(At(1, 0));
+            ui.Window.Move(new Point(At(1, 0).X, view.Bottom + 40));
+            ui.RunUntilIdle();
+            float first = editor.ScrollView.ScrollOffset.Y;
+
+            // Held still beyond the edge: the view goes on scrolling, frame by frame, and the selection follows it.
+            for (int i = 0; i < 30; i++)
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            float later = editor.ScrollView.ScrollOffset.Y;
+            Assert.IsTrue(later > first + 100, $"scrolled from {first} to {later} while held");
+            int lastVisibleLine = (int)((later + view.Height - Top) / LineHeight);
+            Assert.AreEqual(document.Text.IndexOf("line 1\n", StringComparison.Ordinal), editor.Selection.Anchor);
+            Assert.IsTrue(document.Rope.LineOf(editor.Selection.Caret) >= lastVisibleLine - 1, $"selected to line {document.Rope.LineOf(editor.Selection.Caret)}, {lastVisibleLine} at the bottom");
+
+            // Released: it stops.
+            ui.Window.Up(new Point(At(1, 0).X, view.Bottom + 40));
+            ui.RunUntilIdle();
+            float released = editor.ScrollView.ScrollOffset.Y;
+            for (int i = 0; i < 10; i++)
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            Assert.AreEqual(released, editor.ScrollView.ScrollOffset.Y);
+        });
+    }
+
+    [TestMethod]
+    public void ADragOnTheLineNumbersHeldBelowTheViewSelectsLinesAsItScrolls()
+    {
+        CodeDocument document = Lines(200);
+        Run(document, (ui, editor) =>
+        {
+            Rect view = editor.ScrollView.BoundsInWindow;
+            Point number = new(20, At(1, 0).Y);
+            ui.Window.Down(number);
+            ui.Window.Move(new Point(20, view.Bottom + 60));
+            for (int i = 0; i < 30; i++)
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            ui.Window.Up(new Point(20, view.Bottom + 60));
+            ui.RunUntilIdle();
+            Assert.IsTrue(editor.ScrollView.ScrollOffset.Y > 100, $"scrolled to {editor.ScrollView.ScrollOffset.Y}");
+            Assert.AreEqual(document.GetLineStart(1), editor.Selection.Anchor);
+            Assert.IsTrue(document.Rope.LineOf(editor.Selection.Caret) > 25, $"lines selected to {document.Rope.LineOf(editor.Selection.Caret)}");
+        });
+    }
+
+    [TestMethod]
+    public void AFingersDragPansTheTextInsteadOfSelecting()
+    {
+        CodeDocument document = Lines(200);
+        Run(document, (ui, editor) =>
+        {
+            Point start = At(15, 3);
+            ui.Window.TouchDown(start);
+            for (int i = 1; i <= 10; i++)
+            {
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+                ui.Window.TouchMove(new Point(start.X, start.Y - (20 * i)));
+            }
+
+            ui.Window.TouchUp(new Point(start.X, start.Y - 200));
+            ui.RunAnimations();
+            Assert.IsTrue(editor.ScrollView.ScrollOffset.Y >= 150, $"panned to {editor.ScrollView.ScrollOffset.Y}");
+            Assert.IsTrue(editor.Selection.IsEmpty, $"{editor.Selection}");
+        });
+    }
+
     [TestMethod]
     public void APressInAPartlyVisibleEditorScrollsNothing()
     {

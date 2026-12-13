@@ -523,8 +523,12 @@ public sealed partial class CodeEditorNode : Layout
         _blinker.Restart();
         _findBar?.OnSelectionChanged();
         InvalidateSemantics();
-        RevealCaretLater();
+        if (!IsSelectingWithPointer)
+            RevealCaretLater(); // A drag that selects scrolls at the view's edge only (EdgeScroller).
     }
+
+    /// <summary>Whether a drag on the text or the gutter is selecting.</summary>
+    internal bool IsSelectingWithPointer => _pointerSelecting || _gutter.IsSelecting;
 
     private void OnFindChanged()
     {

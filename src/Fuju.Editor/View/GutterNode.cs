@@ -1,3 +1,4 @@
+using Fuju.Editing;
 using Fuju.Input;
 using Fuju.Platform;
 using Fuju.Typography;
@@ -20,8 +21,14 @@ internal sealed class GutterNode : Node
     public GutterNode(CodeEditorNode editor)
     {
         _editor = editor;
-        this.OnPointerPressed(OnPressed).Draggable(OnDrag);
+        this.OnPointerPressed(OnPressed).Draggable(OnDrag, pointers: DragPointers.Mouse | DragPointers.Pen);
+        _edge = new EdgeScroller(this, SelectToWindowPoint);
     }
+
+    private readonly EdgeScroller _edge;
+
+    /// <summary>Whether a press or a drag on the numbers is selecting lines.</summary>
+    public bool IsSelecting => _anchorLine >= 0;
 
     public void ShapeDigits(ITextSystem system, FontId font, float size)
     {
@@ -106,6 +113,7 @@ internal sealed class GutterNode : Node
 
     private int LineAt(float y)
     {
+        // y is the gutter's own: the text's view beside it scrolls the same rows.
         CodeDocument document = _editor.Model.Document;
         int row = (int)MathF.Floor((y + _editor.ScrollView.ScrollOffset.Y - CodeEditorNode.TopPadding) / _editor.LineHeight);
         int total = _editor.Rows.TotalRows(document.Rope.LineCount);
@@ -117,8 +125,9 @@ internal sealed class GutterNode : Node
         if (e.Button != PointerButton.Primary)
             return;
         int line = LineAt(e.Position.Y);
-        _anchorLine = (e.Modifiers & KeyModifiers.Shift) != 0 ? _editor.Model.LineOf(_editor.Model.Primary.Anchor) : line;
-        SelectLines(_anchorLine, line);
+        int anchor = (e.Modifiers & KeyModifiers.Shift) != 0 ? _editor.Model.LineOf(_editor.Model.Primary.Anchor) : line;
+        _anchorLine = e.PointerType == PointerType.Touch ? -1 : anchor; // A finger's press is a tap; its drag pans.
+        SelectLines(anchor, line);
         e.Handled = true;
     }
 
@@ -126,9 +135,21 @@ internal sealed class GutterNode : Node
     {
         if (_anchorLine < 0)
             return;
-        SelectLines(_anchorLine, LineAt(e.Position.Y));
-        if (e.Phase is not (DragPhase.Started or DragPhase.Moved))
-            _anchorLine = -1;
+        if (e.Phase is DragPhase.Started or DragPhase.Moved)
+        {
+            // Beyond the top or the bottom, the text's view scrolls on and the lines follow its edge.
+            SelectToWindowPoint(_edge.Track(e.WindowPosition, from: _editor.ScrollView));
+            return;
+        }
+
+        _edge.Stop();
+        _anchorLine = -1;
+    }
+
+    private void SelectToWindowPoint(Point window)
+    {
+        if (_anchorLine >= 0)
+            SelectLines(_anchorLine, LineAt(PointFromWindow(window).Y));
     }
 
     private void SelectLines(int anchorLine, int line)
@@ -139,8 +160,8 @@ internal sealed class GutterNode : Node
         int start = model.LineStart(first);
         int end = last + 1 < lineCount ? model.LineStart(last + 1) : model.Document.Rope.Length;
         if (line < anchorLine)
-            _editor.Select(end, start);
+            model.SetSelection(end, start);
         else
-            _editor.Select(start, end);
+            model.SetSelection(start, end);
     }
 }

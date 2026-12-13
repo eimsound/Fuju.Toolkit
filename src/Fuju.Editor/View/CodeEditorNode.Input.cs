@@ -1,3 +1,4 @@
+using Fuju.Editing;
 using Fuju.Input;
 using Fuju.Platform;
 
@@ -229,10 +230,16 @@ public sealed partial class CodeEditorNode : ITextInputTarget
     private int _clickUnit;
     private bool _pointerSelecting;
 
-    /// <summary>Listens to the pointer on the text.</summary>
+    private EdgeScroller? _edge;
+
+    /// <summary>
+    /// Listens to the pointer on the text: a press places the caret, and a drag of the mouse or a pen selects, scrolling
+    /// on while it is held beyond the view's edge. A finger's drag pans the view instead.
+    /// </summary>
     internal void AttachPointer(Node surface)
     {
-        surface.OnPointerPressed(OnPointerPressed).Draggable(OnDrag);
+        surface.OnPointerPressed(OnPointerPressed).Draggable(OnDrag, pointers: DragPointers.Mouse | DragPointers.Pen);
+        _edge = new EdgeScroller(surface, SelectToWindowPoint);
     }
 
     private void OnPointerPressed(PointerEventArgs e)
@@ -247,7 +254,7 @@ public sealed partial class CodeEditorNode : ITextInputTarget
         bool shift = (e.Modifiers & KeyModifiers.Shift) != 0;
         bool alt = (e.Modifiers & KeyModifiers.Alt) != 0;
         _clickUnit = Math.Clamp(e.ClickCount, 1, 3);
-        _pointerSelecting = true;
+        _pointerSelecting = e.PointerType != PointerType.Touch; // A finger's press is a tap; its drag pans.
         if (alt && !shift && _clickUnit == 1)
         {
             // Alt+click adds a caret.
@@ -278,15 +285,28 @@ public sealed partial class CodeEditorNode : ITextInputTarget
     {
         if (!_pointerSelecting || _clickAnchorStart < 0)
             return;
-        int offset = OffsetAt(e.Position);
+        if (e.Phase is DragPhase.Started or DragPhase.Moved)
+        {
+            // The pointer, or the edge while the pointer is held beyond it and the view scrolls.
+            SelectToWindowPoint(_edge!.Track(e.WindowPosition));
+            return;
+        }
+
+        _edge!.Stop();
+        _pointerSelecting = false;
+    }
+
+    /// <summary>Extends the selection made by the press to a point in window coordinates, by the unit the press selected.</summary>
+    private void SelectToWindowPoint(Point window)
+    {
+        if (!_pointerSelecting || _clickAnchorStart < 0)
+            return;
+        int offset = OffsetAt(_surface.PointFromWindow(window));
         (int start, int end) = UnitAt(offset, _clickUnit);
         if (start < _clickAnchorStart)
             _model.SetSelection(_clickAnchorEnd, start);
         else
             _model.SetSelection(_clickAnchorStart, Math.Max(end, _clickAnchorEnd));
-        RevealCaret();
-        if (e.Phase is not (DragPhase.Started or DragPhase.Moved))
-            _pointerSelecting = false;
     }
 
     /// <summary>The character position, word or line at an offset, as one, two or three clicks select.</summary>
