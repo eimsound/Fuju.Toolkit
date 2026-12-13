@@ -132,7 +132,7 @@ internal sealed unsafe class AndroidCameraBackend : ICameraBackend
         int rangeCount = (int)ranges.Count / 2;
         for (int i = 0; i + 3 < configurations.Count; i += 4)
         {
-            if (config[i] != Ndk.ImageFormatYuv420 || config[i + 3] != 0) // Outputs only.
+            if (config[i] != Ndk.ImageFormatYuv420 || config[i + 3] != Ndk.StreamConfigurationOutput) // Outputs only.
                 continue;
             int width = config[i + 1], height = config[i + 2];
             double sizeMax = MaxRate(durations, width, height);

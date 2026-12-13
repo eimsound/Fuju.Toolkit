@@ -6,42 +6,58 @@ namespace Fuju.Camera.Android;
 /// The NDK's Camera2 (<c>libcamera2ndk.so</c>) and image reader (<c>libmediandk.so</c>), opened at run time: the
 /// functions are read from the libraries once, as unmanaged function pointers.
 /// </summary>
+/// <remarks>
+/// Every declaration here was checked against the headers of NDK r30 (30.0.16248370), <c>sysroot/usr/include</c>:
+/// <c>camera/NdkCameraError.h</c>, <c>NdkCameraDevice.h</c>, <c>NdkCameraManager.h</c>, <c>NdkCameraMetadata.h</c>,
+/// <c>NdkCameraMetadataTags.h</c>, <c>NdkCameraCaptureSession.h</c>, <c>NdkCaptureRequest.h</c>,
+/// <c>media/NdkImage.h</c>, <c>media/NdkImageReader.h</c>, <c>media/NdkMediaError.h</c> and
+/// <c>android/hardware_buffer.h</c>. C enums (<c>camera_status_t</c>, <c>media_status_t</c>,
+/// <c>ACameraDevice_request_template</c>) are <c>int</c>. tests/Fuju.Camera.Tests/AndroidInteropTests.cs checks the
+/// values and the 64-bit layouts.
+/// </remarks>
 internal static unsafe class Ndk
 {
-    public const int Ok = 0;
+    public const int Ok = 0; // Source: NdkCameraError.h ACAMERA_OK, NdkMediaError.h AMEDIA_OK (NDK r30)
 
-    // camera_status_t
-    public const int ErrorCameraDisconnected = -10002;
-    public const int ErrorCameraInUse = -10010;
-    public const int ErrorMaxCameraInUse = -10011;
-    public const int ErrorCameraDisabled = -10012;
-    public const int ErrorPermissionDenied = -10013;
+    // camera_status_t. Source: NdkCameraError.h (NDK r30), ACAMERA_ERROR_BASE (-10000) minus 2, 10, 11, 12, 13.
+    public const int ErrorCameraDisconnected = -10002; // ACAMERA_ERROR_CAMERA_DISCONNECTED
+    public const int ErrorCameraInUse = -10010; // ACAMERA_ERROR_CAMERA_IN_USE
+    public const int ErrorMaxCameraInUse = -10011; // ACAMERA_ERROR_MAX_CAMERA_IN_USE
+    public const int ErrorCameraDisabled = -10012; // ACAMERA_ERROR_CAMERA_DISABLED
+    public const int ErrorPermissionDenied = -10013; // ACAMERA_ERROR_PERMISSION_DENIED
 
-    // ACameraDevice_StateCallbacks.onError
-    public const int DeviceErrorCameraInUse = 1;
-    public const int DeviceErrorMaxCamerasInUse = 2;
-    public const int DeviceErrorCameraDisabled = 3;
+    // The error of ACameraDevice_StateCallbacks.onError. Source: NdkCameraDevice.h (NDK r30), the anonymous enum of ERROR_CAMERA_*.
+    public const int DeviceErrorCameraInUse = 1; // ERROR_CAMERA_IN_USE
+    public const int DeviceErrorMaxCamerasInUse = 2; // ERROR_MAX_CAMERAS_IN_USE
+    public const int DeviceErrorCameraDisabled = 3; // ERROR_CAMERA_DISABLED
 
-    public const int TemplatePreview = 1;
+    public const int TemplatePreview = 1; // Source: NdkCameraDevice.h ACameraDevice_request_template TEMPLATE_PREVIEW (NDK r30)
 
-    // Metadata tags: section << 16 | index (NdkCameraMetadataTags.h).
-    public const uint TagControlAeTargetFpsRange = (1u << 16) + 5;
-    public const uint TagControlAeAvailableTargetFpsRanges = (1u << 16) + 20;
-    public const uint TagLensFacing = (8u << 16) + 5;
-    public const uint TagScalerAvailableStreamConfigurations = (13u << 16) + 10;
-    public const uint TagScalerAvailableMinFrameDurations = (13u << 16) + 11; // Source: NdkCameraMetadataTags.h, ACAMERA_SCALER_START + 11
-    public const uint TagSensorOrientation = (14u << 16) + 14;
+    // Metadata tags: section << 16 | index. Source: NdkCameraMetadataTags.h (NDK r30), acamera_metadata_section
+    // (ACAMERA_CONTROL 1, ACAMERA_LENS 8, ACAMERA_SCALER 13, ACAMERA_SENSOR 14) and acamera_metadata_tag.
+    public const uint TagControlAeTargetFpsRange = (1u << 16) + 5; // ACAMERA_CONTROL_AE_TARGET_FPS_RANGE, int32[2] (min, max)
+    public const uint TagControlAeAvailableTargetFpsRanges = (1u << 16) + 20; // ACAMERA_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES, int32[2*n]
+    public const uint TagLensFacing = (8u << 16) + 5; // ACAMERA_LENS_FACING, byte
+    public const uint TagScalerAvailableStreamConfigurations = (13u << 16) + 10; // ACAMERA_SCALER_AVAILABLE_STREAM_CONFIGURATIONS, int32[n*4] (format, width, height, input?)
+    public const uint TagScalerAvailableMinFrameDurations = (13u << 16) + 11; // ACAMERA_SCALER_AVAILABLE_MIN_FRAME_DURATIONS, int64[4*n]; the tuple order (format, width, height, ns) is not in the NDK header: Source: AOSP system/media/camera/docs/metadata_definitions.xml, android.scaler.availableMinFrameDurations
+    public const uint TagSensorOrientation = (14u << 16) + 14; // ACAMERA_SENSOR_ORIENTATION, int32
 
-    public const byte LensFacingFront = 0;
-    public const byte LensFacingBack = 1;
-    public const byte LensFacingExternal = 2;
+    // Source: NdkCameraMetadataTags.h acamera_metadata_enum_android_lens_facing_t (NDK r30).
+    public const byte LensFacingFront = 0; // ACAMERA_LENS_FACING_FRONT
+    public const byte LensFacingBack = 1; // ACAMERA_LENS_FACING_BACK
+    public const byte LensFacingExternal = 2; // ACAMERA_LENS_FACING_EXTERNAL
 
-    public const int ImageFormatYuv420 = 0x23; // AIMAGE_FORMAT_YUV_420_888
-    public const ulong UsageCpuReadRarely = 2;
-    public const ulong UsageCpuReadOften = 3;
-    public const ulong UsageGpuSampledImage = 1ul << 8;
+    // Source: NdkCameraMetadataTags.h ACAMERA_SCALER_AVAILABLE_STREAM_CONFIGURATIONS_OUTPUT (NDK r30).
+    public const int StreamConfigurationOutput = 0;
 
-    /// <summary><c>ACameraMetadata_const_entry</c>.</summary>
+    public const int ImageFormatYuv420 = 0x23; // Source: media/NdkImage.h AIMAGE_FORMAT_YUV_420_888 (NDK r30)
+
+    // Source: android/hardware_buffer.h AHardwareBuffer_UsageFlags (NDK r30).
+    public const ulong UsageCpuReadRarely = 2; // AHARDWAREBUFFER_USAGE_CPU_READ_RARELY
+    public const ulong UsageCpuReadOften = 3; // AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN
+    public const ulong UsageGpuSampledImage = 1ul << 8; // AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE
+
+    /// <summary><c>ACameraMetadata_const_entry</c>: uint32_t tag, uint8_t type, uint32_t count, a union of const pointers. Source: camera/NdkCameraMetadata.h (NDK r30).</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct MetadataEntry
     {
@@ -51,7 +67,7 @@ internal static unsafe class Ndk
         public void* Data;
     }
 
-    /// <summary><c>ACameraIdList</c>.</summary>
+    /// <summary><c>ACameraIdList</c>: int numCameras, const char** cameraIds. Source: camera/NdkCameraDevice.h (NDK r30).</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct IdList
     {
@@ -59,7 +75,7 @@ internal static unsafe class Ndk
         public byte** Ids;
     }
 
-    /// <summary><c>ACameraManager_AvailabilityCallbacks</c>.</summary>
+    /// <summary><c>ACameraManager_AvailabilityCallbacks</c>: context, then two <c>void (*)(void* context, const char* cameraId)</c>. Source: camera/NdkCameraManager.h (NDK r30).</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct AvailabilityCallbacks
     {
@@ -68,7 +84,7 @@ internal static unsafe class Ndk
         public delegate* unmanaged<nint, byte*, void> OnUnavailable;
     }
 
-    /// <summary><c>ACameraDevice_StateCallbacks</c>.</summary>
+    /// <summary><c>ACameraDevice_StateCallbacks</c>: context, <c>onDisconnected(void*, ACameraDevice*)</c>, <c>onError(void*, ACameraDevice*, int)</c>. Source: camera/NdkCameraDevice.h (NDK r30).</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct DeviceCallbacks
     {
@@ -77,7 +93,7 @@ internal static unsafe class Ndk
         public delegate* unmanaged<nint, nint, int, void> OnError;
     }
 
-    /// <summary><c>ACameraCaptureSession_stateCallbacks</c>.</summary>
+    /// <summary><c>ACameraCaptureSession_stateCallbacks</c>: context, <c>onClosed</c>, <c>onReady</c>, <c>onActive</c>, each <c>void (*)(void*, ACameraCaptureSession*)</c>. Source: camera/NdkCameraCaptureSession.h (NDK r30).</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct SessionCallbacks
     {
@@ -87,7 +103,7 @@ internal static unsafe class Ndk
         public delegate* unmanaged<nint, nint, void> OnActive;
     }
 
-    /// <summary><c>AImageReader_ImageListener</c>.</summary>
+    /// <summary><c>AImageReader_ImageListener</c>: context, <c>onImageAvailable(void*, AImageReader*)</c>. Source: media/NdkImageReader.h (NDK r30).</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct ImageListener
     {
@@ -95,6 +111,9 @@ internal static unsafe class Ndk
         public delegate* unmanaged<nint, nint, void> OnImageAvailable;
     }
 
+    // The functions, in the order of their headers' declarations; each signature as there (pointers as nint, int32_t
+    // and int as int, uint32_t as uint, uint64_t as ulong). Source: camera/NdkCameraManager.h, NdkCameraMetadata.h,
+    // NdkCameraDevice.h, NdkCaptureRequest.h, NdkCameraCaptureSession.h, media/NdkImageReader.h, media/NdkImage.h (NDK r30).
     public static delegate* unmanaged<nint> ACameraManager_create;
     public static delegate* unmanaged<nint, IdList**, int> ACameraManager_getCameraIdList;
     public static delegate* unmanaged<IdList*, void> ACameraManager_deleteCameraIdList;

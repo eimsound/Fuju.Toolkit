@@ -23,6 +23,8 @@
 
   <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'android'">
     <Compile Remove="Android/**" />
+    <!-- The NDK declarations use no Android bindings: compiled everywhere, so that the tests check them. -->
+    <Compile Include="Android/AndroidNative.cs" />
   </ItemGroup>
 
   <!-- The libraries bound directly, which FUJU0202 checks the native imports against. -->
