@@ -4,6 +4,7 @@
     <Project Path="src/Fuju.Editor/Fuju.Editor.csproj" />
     <Project Path="src/Fuju.Glass/Fuju.Glass.csproj" />
     <Project Path="src/Fuju.Markdown/Fuju.Markdown.csproj" />
+    <Project Path="src/Fuju.PullToRefresh/Fuju.PullToRefresh.csproj" />
     <Project Path="src/Fuju.Rating/Fuju.Rating.csproj" />
   </Folder>
   <Folder Name="/tests/">
@@ -11,6 +12,7 @@
     <Project Path="tests/Fuju.Editor.Tests/Fuju.Editor.Tests.csproj" />
     <Project Path="tests/Fuju.Glass.Tests/Fuju.Glass.Tests.csproj" />
     <Project Path="tests/Fuju.Markdown.Tests/Fuju.Markdown.Tests.csproj" />
+    <Project Path="tests/Fuju.PullToRefresh.Tests/Fuju.PullToRefresh.Tests.csproj" />
     <Project Path="tests/Fuju.Rating.Tests/Fuju.Rating.Tests.csproj" />
     <Project Path="tests/Gallery.Tests/Gallery.Tests.csproj" />
   </Folder>
