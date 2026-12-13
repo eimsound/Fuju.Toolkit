@@ -13,16 +13,18 @@ namespace Fuju.Lottie;
 /// masks, mattes and painted paths, every shape modifier applied.
 /// </para>
 /// <para>
-/// This version does not draw the display list yet: drawing it needs what Fuju's renderer does not offer today (blend
-/// modes, track mattes and masks combined by their modes, dashed strokes, radial gradients with a focal point, and, in
-/// the published package, transforms that turn, skew or scale unevenly and gradients on paths). It plays the timing,
-/// measures, describes itself and evaluates every frame, so that the renderer slots in without changing any of it.
+/// The display list is drawn with Fuju's paint context: paths filled and stroked with colours and linear and radial
+/// gradients, layers composited at their opacity, precompositions clipped, masks as path clips, and text in a system
+/// font where the file does not carry its glyphs. What Fuju's renderer does not offer yet (blend modes, track mattes,
+/// masks other than adds and intersects as clips, dashes, a radial gradient's focal point, images, the stroke of text in
+/// a system font) is drawn the nearest way it can and listed in the component's README.
 /// </para>
 /// </remarks>
 public sealed class LottieNode : Node, IAnimator
 {
     private readonly LottiePlayback _playback = new();
     private readonly DisplayList _list = new();
+    private readonly DisplayListPainter _painter = new();
     private LottieSource? _source;
     private LottieComposition? _composition;
     private LottieEvaluator? _evaluator;
@@ -72,6 +74,9 @@ public sealed class LottieNode : Node, IAnimator
 
     /// <summary>The display list of the last paint, for tests.</summary>
     internal DisplayList DisplayList => _list;
+
+    /// <summary>What the last paint could not draw as the file asks, for tests.</summary>
+    internal LottieFallbacks Fallbacks => _painter.Fallbacks;
 
     // ---- Settings (the modifiers of LottieUI) ----
 
@@ -407,8 +412,8 @@ public sealed class LottieNode : Node, IAnimator
         Matrix3x2 view = Place(new Size(composition.Width, composition.Height), box, _stretch);
 
         // The frame, in the node's coordinates, its curves flattened (where they must be) within a quarter of a device pixel.
-        // Drawing it waits for the renderer (see the remarks of the type).
         _evaluator.Evaluate(_playback.Frame, _list, view, 0.25f / MathF.Max(context.Scale, 1e-3f));
+        _painter.Paint(context, _list, WindowHost?.TextSystem);
     }
 
     /// <inheritdoc/>

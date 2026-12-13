@@ -1,3 +1,4 @@
+using Fuju.Testing;
 using static Fuju.Lottie.Tests.Fixtures;
 
 namespace Fuju.Lottie.Tests;
@@ -77,17 +78,19 @@ public sealed class AllocationTests
         var evaluator = new LottieEvaluator(Parse(Everything()));
         var list = new DisplayList();
         Matrix3x2 view = Matrix3x2.CreateScale(2) * Matrix3x2.CreateTranslation(5, 5);
-        for (double frame = 0; frame < 60; frame += 0.5)
-            evaluator.Evaluate(frame, list, view, 0.125f);
+        Allocations.AssertNone(120, i => evaluator.Evaluate(i * 0.5, list, view, 0.125f), "Evaluating 120 frames");
+    }
 
-        GC.Collect();
-        // FUJU0500: move to Fuju.Testing.Allocations when the Toolkit takes the next Fuju.
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (double frame = 0; frame < 60; frame += 0.5)
-            evaluator.Evaluate(frame, list, view, 0.125f);
-        GC.Collect();
-        // FUJU0500: move to Fuju.Testing.Allocations when the Toolkit takes the next Fuju.
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        Assert.AreEqual(0L, allocated, "Bytes allocated evaluating 120 frames.");
+    [TestMethod]
+    public void PlayingAndDrawingFramesAllocatesNothingOnceWarm()
+    {
+        using UITest ui = UITest.Mount(
+            () => Fuju.UI.Column(LottieUI.Lottie(LottieSource.FromString(Everything())).Loop().TestId("lottie")), new Size(200, 200));
+        LottieNode node = ui.FindByTestId<LottieNode>("lottie");
+        ui.AdvanceTime(TimeSpan.FromSeconds(2.5)); // Every frame of the animation once, so that its text is shaped.
+        Assert.IsTrue(node.IsRunning);
+        Allocations.AssertNone(32, _ => ui.AdvanceTime(TimeSpan.FromMilliseconds(16)), "Frames of a playing animation");
+        Assert.IsTrue(node.DisplayList.Commands.Length > 0);
+        Assert.AreNotEqual(LottieFallbacks.None, node.Fallbacks); // The frames were drawn: the fixture has dashes.
     }
 }
