@@ -51,10 +51,10 @@ public sealed partial class Scratch : Component
 - **Find and replace**: `Ctrl+F` (`Cmd+F`) finds, `Ctrl+H` (`Cmd+Alt+F`) replaces, matching case, whole words or a
   regular expression (`$1` in the replacement), within a line; `F3` and `Shift+F3` (`Cmd+G`, `Cmd+Shift+G`) step
   through the matches. `Ctrl+G` goes to a line.
-- **Movement keys**: on macOS the system's key bindings move and select (by character, word, line, page, document).
-  On Windows and Linux the arrows, `Home`, `End`, `Page Up`, `Page Down` and their word and selection forms do not yet
-  reach the editor: Fuju 0.1.0-preview.16 keeps its table from keys to editing commands internal. The pointer selects
-  everywhere (a click, a double click for a word, a triple click for a line, `Shift+click` to extend, a drag).
+- **Movement keys**: each system's own: on macOS the system's key bindings (the user's own included) move, select
+  and delete by character, word, line, page and document; on Windows and Linux the arrows, `Home`, `End`, `Page Up`,
+  `Page Down` and their word and selection forms do as in Windows' text boxes. The pointer selects (a click, a double
+  click for a word, a triple click for a line, `Shift+click` to extend, a drag).
 - **Options**: `.Language(...)`, `.TabSize(...)`, `.InsertSpaces(...)`, `.WordWrap()`, `.LineNumbers(...)`,
   `.HighlightCurrentLine(...)`, `.ReadOnly()`, each also taking a function to follow.
 - **Accessibility**: a multi-line text input with its text and selection, read-only when it is; give it a name with

@@ -20,7 +20,8 @@ public sealed class EditorTests
 
     private static Point At(int line, int column) => new(Left + (column * Advance) + 1, Top + (line * LineHeight) + (LineHeight / 2));
 
-    private static void Run(CodeDocument document, Action<UITest, CodeEditorNode> script, Func<CodeEditorNode, CodeEditorNode>? setup = null)
+    private static void Run(CodeDocument document, Action<UITest, CodeEditorNode> script, Func<CodeEditorNode, CodeEditorNode>? setup = null,
+        TestOptions? options = null)
     {
         CodeEditorNode? editor = null;
         TestApp.Run(() =>
@@ -31,7 +32,7 @@ public sealed class EditorTests
         {
             ui.Focus(editor!);
             script(ui, editor!);
-        });
+        }, options: options);
     }
 
     [TestMethod]
@@ -68,6 +69,59 @@ public sealed class EditorTests
             ui.Host.OnTextCommand(TextCommand.DeleteBackward, false);
             Assert.AreEqual("first line\n", document.Text);
         });
+    }
+
+    [TestMethod]
+    public void WindowsKeysMoveSelectAndEdit()
+    {
+        // Windows' text box keys, which Linux shares: from the convention's table.
+        var document = new CodeDocument("first line\nsecond");
+        Run(document, (ui, editor) =>
+        {
+            ui.Press(Key.ArrowDown);
+            ui.Press(Key.End, KeyModifiers.Shift);
+            Assert.AreEqual(new EditorSelection(11, 17), editor.Selection);
+            ui.Press(Key.Home);
+            ui.Press(Key.ArrowUp);
+            ui.Press(Key.ArrowRight, KeyModifiers.Control);
+            Assert.AreEqual(EditorSelection.At(6), editor.Selection);
+            ui.Press(Key.ArrowRight, KeyModifiers.Control | KeyModifiers.Shift);
+            Assert.AreEqual(new EditorSelection(6, 10), editor.Selection);
+            ui.Press(Key.End, KeyModifiers.Control);
+            Assert.AreEqual(EditorSelection.At(17), editor.Selection);
+            ui.Press(Key.Backspace, KeyModifiers.Control);
+            Assert.AreEqual("first line\n", document.Text);
+            ui.Press(Key.FromCodePoint('z'), KeyModifiers.Control);
+            Assert.AreEqual("first line\nsecond", document.Text);
+            ui.Press(Key.FromCodePoint('a'), KeyModifiers.Control);
+            Assert.AreEqual(new EditorSelection(0, 17), editor.Selection);
+        });
+    }
+
+    [TestMethod]
+    public void AMacsKeysMoveAsTheSystemsKeyBindingsSay()
+    {
+        // A Mac's: the system's key bindings decide; Option+Right goes to a word's end, Command+Left to the line's start.
+        var mac = new TestOptions { PrimaryModifier = KeyModifiers.Meta, InterpretsKeys = true };
+        var document = new CodeDocument("first line\nsecond");
+        Run(document, (ui, editor) =>
+        {
+            ui.Press(Key.ArrowRight, KeyModifiers.Alt);
+            Assert.AreEqual(EditorSelection.At(5), editor.Selection);
+            ui.Press(Key.ArrowRight, KeyModifiers.Meta | KeyModifiers.Shift);
+            Assert.AreEqual(new EditorSelection(5, 10), editor.Selection);
+            ui.Press(Key.ArrowDown, KeyModifiers.Meta);
+            Assert.AreEqual(EditorSelection.At(17), editor.Selection);
+            ui.Press(Key.ArrowLeft, KeyModifiers.Meta);
+            Assert.AreEqual(EditorSelection.At(11), editor.Selection);
+            ui.Press(Key.End, KeyModifiers.None);
+            Assert.AreEqual(EditorSelection.At(11), editor.Selection, "End scrolls on a Mac; the caret stays");
+            ui.Press(Key.ArrowRight, KeyModifiers.Meta);
+            ui.Press(Key.Backspace, KeyModifiers.Alt);
+            Assert.AreEqual("first line\n", document.Text);
+            ui.Press(Key.FromCodePoint('z'), KeyModifiers.Meta);
+            Assert.AreEqual("first line\nsecond", document.Text);
+        }, options: mac);
     }
 
     [TestMethod]
