@@ -8,8 +8,8 @@ clock, with loops, segments, markers, speed, scrubbing and reduced motion. Part 
 screen readers and works out every frame (each layer, mask, matte and shape with its modifiers) into a display list,
 but nothing is drawn: drawing a Lottie frame needs what Fuju's renderer does not offer yet (blend modes, track mattes
 and masks combined by their modes, dashed strokes, radial gradients with a focal point, and, in the published
-0.1.0-preview.16, transforms that turn, skew or scale unevenly), and the package waits for them rather than drawing
-part of a frame.
+0.1.0-preview.16, transforms that turn, skew or scale unevenly and gradients on paths), and the package waits for them
+rather than drawing part of a frame.
 
 ```sh
 dotnet add package Fuju.Lottie --prerelease

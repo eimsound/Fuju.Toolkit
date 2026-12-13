@@ -15,8 +15,8 @@ namespace Fuju.Lottie;
 /// <para>
 /// This version does not draw the display list yet: drawing it needs what Fuju's renderer does not offer today (blend
 /// modes, track mattes and masks combined by their modes, dashed strokes, radial gradients with a focal point, and, in
-/// the published package, transforms that turn, skew or scale unevenly). It plays the timing, measures, describes itself
-/// and evaluates every frame, so that the renderer slots in without changing any of it.
+/// the published package, transforms that turn, skew or scale unevenly and gradients on paths). It plays the timing,
+/// measures, describes itself and evaluates every frame, so that the renderer slots in without changing any of it.
 /// </para>
 /// </remarks>
 public sealed class LottieNode : Node, IAnimator
