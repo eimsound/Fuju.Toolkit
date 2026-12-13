@@ -18,6 +18,7 @@ public sealed class PageTests
             {
                 ui.Click(ui.FindByText(page.Name));
                 Assert.AreEqual(Array.IndexOf(Pages.All, page), ui.Find<Shell>().Selected);
+                ui.Expect("page:" + page.Name).IsVisible();
                 ui.Capture();
             }
         });

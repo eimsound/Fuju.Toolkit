@@ -15,7 +15,8 @@ public sealed partial class Shell : Component
 
         return SplitPanel(
             Column(RadioButtons(() => Selected, i => Selected = i, Pages.All.Select(p => p.Name).ToArray())).Padding(12),
-            ScrollView(Column(Pages.All[Selected].Content()).Padding(24).AlignItems(Align.Stretch)),
+            ScrollView(Column(Dynamic(() => Pages.All[Selected] is { } page ? page.Content().TestId("page:" + page.Name) : null))
+                .Padding(24).AlignItems(Align.Stretch)),
             startMinimum: 160, endMinimum: 320);
     }
 }
