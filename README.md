@@ -13,7 +13,9 @@ components it uses. The components, written and planned, are:
   Fluent's style, parsed incrementally so that text streamed in (an AI's answer) is shown as it arrives, with a reveal
   effect and pacing of the application's choosing; its text is selectable across the whole document and copied as
   text, HTML and Markdown.
-- **`Fuju.Rating`**: a row of stars to read or set a rating.
+- **`Fuju.Rating`**: a row of stars to read or set a rating, as WinUI's `RatingControl`: set with the pointer or the
+  keyboard, cleared by choosing the rating again, with a placeholder (such as others' average) while none is set, a
+  caption, fractional stars shown, and a read-only form.
 - **`Fuju.FlipView`**: one item of a collection at a time, flipped through with buttons, the keyboard or a swipe.
 - **`Fuju.PullToRefresh`**: pulling a scrolled list past its start to refresh it.
 - **`Fuju.Swipe`**: commands revealed by swiping an item sideways.
@@ -21,7 +23,7 @@ components it uses. The components, written and planned, are:
 - **`Fuju.Maps`**: an interactive map.
 - **`Fuju.Camera`**: a live camera preview.
 
-**Status:** `Fuju.Glass` and `Fuju.Markdown` have been added; the others are added here as they are written.
+**Status:** `Fuju.Glass`, `Fuju.Markdown` and `Fuju.Rating` have been added; the others are added here as they are written.
 
 ## Building and testing
 

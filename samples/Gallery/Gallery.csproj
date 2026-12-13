@@ -16,6 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Fuju.Glass/Fuju.Glass.csproj" />
     <ProjectReference Include="../../src/Fuju.Markdown/Fuju.Markdown.csproj" />
+    <ProjectReference Include="../../src/Fuju.Rating/Fuju.Rating.csproj" />
   </ItemGroup>
 
 </Project>
