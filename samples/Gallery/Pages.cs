@@ -13,6 +13,7 @@ public static class Pages
         new("Fuju.Charts", ChartsPage.Content),
         new("Fuju.Editor", EditorPage.Content),
         new("Fuju.Glass", GlassPage.Content),
+        new("Fuju.Maps", MapsPage.Content),
         new("Fuju.Markdown", MarkdownPage.Content),
         new("Fuju.Rating", RatingPage.Content),
     ];
