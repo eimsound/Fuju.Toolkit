@@ -112,7 +112,12 @@ internal struct DisplayStop
     public Vector4 Color;
 }
 
-/// <summary>A stroke, in the coordinates of its path: width, ends, corners and dashes (an even number of lengths, dash first).</summary>
+/// <summary>
+/// A stroke, in the coordinates of its path: width, ends, corners (a miter limit as SVG's <c>stroke-miterlimit</c>, which
+/// lottie-web sets from <c>ml</c>) and dashes: an even number of lengths, dash first, shifted by <see cref="DashOffset"/>
+/// as SVG's <c>stroke-dashoffset</c> and canvas's <c>lineDashOffset</c> shift theirs (lottie-web 5.12.2 sets both from the
+/// dash entry of type <c>o</c>).
+/// </summary>
 internal struct DisplayStroke
 {
     public float Width;
@@ -125,9 +130,14 @@ internal struct DisplayStroke
 }
 
 /// <summary>
-/// A layer mask: a path whose coverage, times <see cref="Opacity"/>, feathered by <see cref="Feather"/> (a blur's size
-/// in x and y) and inverted where <see cref="Inverted"/>, combines with the masks before it by <see cref="Mode"/>; the
-/// first mask combines with nothing (a subtracted first mask leaves the layer less the path).
+/// A layer mask, in its layer's coordinates: a path whose coverage, times <see cref="Opacity"/> and feathered by
+/// <see cref="Feather"/> (a blur's size in x and y), combines with the masks before it by <see cref="Mode"/>, as lottie-web
+/// 5.12.2's <c>MaskElement</c> (mask.js) composes them: the first mask's coverage is the path's, except that a first
+/// subtract or intersect starts from everything (a white rectangle) and takes the path from it; add paints the path over
+/// what is there, subtract cuts it out, intersect keeps only what lies inside it. <see cref="Inverted"/> masks use the
+/// rest of the plane instead of the path. Lighten and darken are drawn as add, as lottie-web draws them (Skottie's
+/// <c>Layer.cpp</c> skips them); difference as an exclusive or, as Skottie draws it (lottie-web draws it as add). Mode
+/// <c>n</c> masks are not written. The feather is Skottie's, a blur of the mask (lottie-web ignores it).
 /// </summary>
 internal struct DisplayMask
 {

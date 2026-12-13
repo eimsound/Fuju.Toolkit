@@ -1,8 +1,11 @@
 namespace Fuju.Lottie.Geometry;
 
 /// <summary>
-/// The paths of Lottie's parametric shapes, vertex for vertex as the format's rendering instructions and lottie-web draw
-/// them, so that trim paths and the other modifiers find the same start point and direction.
+/// The paths of Lottie's parametric shapes, vertex for vertex as lottie-spec's rendering instructions (shapes.md) and
+/// lottie-web 5.12.2 (<c>ShapeProperty.js</c>) draw them, so that trim paths and the other modifiers find the same start
+/// point and direction. Direction 3 (<c>d</c>) reverses a shape, keeping its first vertex; anything else, a missing
+/// <c>d</c> included, draws it clockwise, as Skottie's <c>Rectangle.cpp</c> and <c>Ellipse.cpp</c> do (lottie-web draws a
+/// rectangle without <c>d</c> reversed, and an ellipse or star without it clockwise).
 /// </summary>
 internal static class ShapeGeometry
 {
@@ -12,13 +15,16 @@ internal static class ShapeGeometry
     /// <summary>The control-point constant of rounded corners, as lottie-web's <c>roundCorner</c>.</summary>
     public const float RoundCorner = 0.5519f;
 
-    /// <summary>A rectangle from its top-right corner going clockwise, with corners of <paramref name="roundness"/>.</summary>
+    /// <summary>
+    /// A rectangle from its top-right corner going clockwise, with corners of <paramref name="roundness"/> held within
+    /// half of each side, <c>min(s.x/2, s.y/2, r)</c> as lottie-spec and lottie-web's <c>convertRectToPath</c> have it.
+    /// </summary>
     public static void Rectangle(PathBuffer path, Vector2 center, Vector2 size, float roundness, bool reversed)
     {
         float l = center.X - (size.X / 2), r = center.X + (size.X / 2);
         float t = center.Y - (size.Y / 2), b = center.Y + (size.Y / 2);
         int index = path.BeginContour();
-        float round = MathF.Min(MathF.Min(MathF.Abs(size.X) / 2, MathF.Abs(size.Y) / 2), roundness);
+        float round = MathF.Min(MathF.Min(size.X / 2, size.Y / 2), roundness);
         if (round <= 0)
         {
             path.Add(new Vector2(r, t));
@@ -61,8 +67,11 @@ internal static class ShapeGeometry
     }
 
     /// <summary>
-    /// A star (<paramref name="star"/>) or a polygon, as lottie-web draws it: the first outer point straight up from the
-    /// centre turned by <paramref name="rotation"/> degrees clockwise, then clockwise; roundness in percent.
+    /// A star (<paramref name="star"/>) or a polygon, as lottie-web 5.12.2 draws it (<c>convertStarToPath</c>,
+    /// <c>convertPolygonToPath</c>): <c>floor(pt)</c> points, the first outer point straight up from the centre turned by
+    /// <paramref name="rotation"/> degrees clockwise, then clockwise; roundness in percent. Skottie's
+    /// <c>Polystar.cpp</c> also goes clockwise but rounds <c>pt</c>; lottie-spec's algorithm rounds it and goes
+    /// anticlockwise, turning by −r, against its own schema, which calls <c>r</c> clockwise. We follow lottie-web.
     /// </summary>
     public static void Polystar(PathBuffer path, bool star, Vector2 center, float points, float rotation, float outerRadius,
         float outerRoundness, float innerRadius, float innerRoundness, bool reversed)

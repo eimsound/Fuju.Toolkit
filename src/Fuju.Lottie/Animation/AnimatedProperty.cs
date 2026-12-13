@@ -6,9 +6,20 @@ namespace Fuju.Lottie.Animation;
 /// evaluated without allocating.
 /// </summary>
 /// <remarks>
-/// Keyframe <c>i</c> runs to keyframe <c>i + 1</c>: from its start value to its end value (its legacy <c>e</c>, or the next
-/// keyframe's <c>s</c>), eased per dimension by its out handle and the in handle it carries for the next keyframe. Before
-/// the first keyframe the first value holds; after the last, the last.
+/// <para>
+/// Keyframe <c>i</c> runs to keyframe <c>i + 1</c>: from its start value to the next keyframe's <c>s</c> (or, when that
+/// has none, its own legacy <c>e</c>, as lottie-web 5.12.2's <c>interpolateValue</c> takes <c>nextKeyData.s || keyData.e</c>),
+/// eased per dimension by its out handle and the in handle it carries for the next keyframe, x held within 0..1 and y not
+/// (lottie-spec properties.md, "Keyframe Easing"). A hold keyframe keeps its value to the next. Before the first
+/// keyframe the first value holds; after the last, the last.
+/// </para>
+/// <para>
+/// A position with spatial tangents travels along the cubic from one value to the next at the eased fraction of its
+/// arc length, and an easing past 0 or 1 carries on along the end's tangent, as Skottie's
+/// <c>Vec2KeyframeAnimator.cpp</c> does. (lottie-web 5.12.2 holds the end point for both overshoots, and straightens
+/// tangents that lie on the line between 2D values; Skottie straightens them only when both lie on the segment, which
+/// the arc length makes the same motion.)
+/// </para>
 /// </remarks>
 internal sealed class AnimatedProperty
 {

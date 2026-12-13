@@ -25,6 +25,12 @@ internal sealed class LottieParser
     private bool _shapeClosed;
     private double _frameRate = 30;
 
+    // The older forms lottie-web 5.12.2 converts by the file's version (utils/DataManager.js, checkVersion): fill and
+    // stroke colours in 0..255 before 4.1.9 (checkColors), a text layer's document given bare before 4.4.14
+    // (checkText), and a path's closing given on its shape (closed) or mask (cl) before 4.4.18 (checkShapes). A file
+    // without a version is taken as current.
+    private bool _legacyColors, _legacyText, _legacyClosing;
+
     private LottieParser(ReadOnlyMemory<byte> json) => _json = json;
 
     private enum ValueKind : byte
@@ -68,6 +74,13 @@ internal sealed class LottieParser
         if (!r.Read() || r.TokenType != JsonTokenType.StartObject)
             throw new LottieFormatException("A Lottie animation is a JSON object.");
         ScanSlots(r);
+        if (ParseVersion(JsonValues.Peek(r, "v"u8)) is { } v)
+        {
+            _legacyColors = v < new Version(4, 1, 9);
+            _legacyText = v < new Version(4, 4, 14);
+            _legacyClosing = v < new Version(4, 4, 18);
+        }
+
         if (JsonValues.Peek(r, "fr"u8) is { } fr && double.TryParse(fr, System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out double rate) && rate > 0)
             _frameRate = rate;
@@ -178,6 +191,22 @@ internal sealed class LottieParser
         }
     }
 
+    /// <summary>A version such as <c>"5.7.4"</c>, its missing parts 0; null for none or one that is not one.</summary>
+    internal static Version? ParseVersion(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return null;
+        string[] parts = text.Split('.');
+        int[] numbers = new int[3];
+        for (int i = 0; i < Math.Min(3, parts.Length); i++)
+        {
+            if (!int.TryParse(parts[i], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out numbers[i]))
+                return null;
+        }
+
+        return new Version(numbers[0], numbers[1], numbers[2]);
+    }
+
     private MarkerModel[] ReadMarkers(ref Utf8JsonReader r)
     {
         if (r.TokenType != JsonTokenType.StartArray)
@@ -199,7 +228,7 @@ internal sealed class LottieParser
             double time = 0, duration = 0;
             while (r.Read() && r.TokenType != JsonTokenType.EndObject)
             {
-                if (r.ValueTextEquals("cm"u8)) { JsonValues.Value(ref r); name = ReadMarkerName(ref r); }
+                if (r.ValueTextEquals("cm"u8)) { JsonValues.Value(ref r); name = ReadMarkerName(JsonValues.String(ref r)); }
                 else if (r.ValueTextEquals("tm"u8)) { JsonValues.Value(ref r); time = JsonValues.Number(ref r); }
                 else if (r.ValueTextEquals("dr"u8)) { JsonValues.Value(ref r); duration = JsonValues.Number(ref r); }
                 else { JsonValues.Value(ref r); JsonValues.Skip(ref r); }
@@ -211,25 +240,44 @@ internal sealed class LottieParser
         return [.. markers];
     }
 
-    /// <summary>A marker's comment: its name, or, from some exporters, a JSON object whose <c>name</c> member is.</summary>
-    private static string ReadMarkerName(ref Utf8JsonReader r)
+    /// <summary>
+    /// A marker's name from its comment, as lottie-web 5.12.2 reads it (utils/markers/markerParser.js): the <c>name</c> of
+    /// a JSON object; else the <c>name</c> of lines of <c>key:value</c> separated by CR LF (a line with exactly one colon,
+    /// the value trimmed); else the comment itself. A comment that is JSON or such lines without a name keeps the comment
+    /// as its name (lottie-web's marker then has none and no name finds it).
+    /// </summary>
+    internal static string ReadMarkerName(string text)
     {
-        string text = JsonValues.String(ref r);
-        if (text.StartsWith('{'))
+        try
         {
-            try
+            Utf8JsonReader inner = new(System.Text.Encoding.UTF8.GetBytes(text), s_options);
+            if (inner.Read())
             {
-                Utf8JsonReader inner = new(System.Text.Encoding.UTF8.GetBytes(text), s_options);
-                if (inner.Read() && JsonValues.Peek(inner, "name"u8) is { } named)
+                if (inner.TokenType == JsonTokenType.StartObject && JsonValues.Peek(inner, "name"u8) is { } named)
                     return named;
-            }
-            catch (JsonException)
-            {
-                // Not JSON after all: the comment is the name.
+                inner.Skip();
+                if (!inner.Read())
+                    return text; // Valid JSON without a name.
             }
         }
+        catch (JsonException)
+        {
+            // Not JSON: perhaps lines of key:value.
+        }
 
-        return text;
+        string? name = null;
+        int keys = 0;
+        foreach (string line in text.Split("\r\n"))
+        {
+            string[] pair = line.Split(':');
+            if (pair.Length != 2)
+                continue;
+            keys++;
+            if (pair[0] == "name")
+                name = pair[1].Trim();
+        }
+
+        return keys > 0 ? name ?? text : text;
     }
 
     // ---- Assets, fonts and glyphs ----
@@ -632,14 +680,16 @@ internal sealed class LottieParser
             }
 
             string name = "";
-            MaskMode mode = MaskMode.Add;
+            MaskMode mode = MaskMode.Intersect; // lottie-spec helpers/mask.json: "mode" defaults to "i".
             bool inverted = false;
+            bool? closing = null;
             ShapePath path = ShapePath.Empty;
             AnimatedProperty? opacity = null, expansion = null, feather = null;
             while (r.Read() && r.TokenType != JsonTokenType.EndObject)
             {
                 if (r.ValueTextEquals("nm"u8)) { JsonValues.Value(ref r); name = JsonValues.String(ref r); }
                 else if (r.ValueTextEquals("inv"u8)) { JsonValues.Value(ref r); inverted = JsonValues.Boolean(ref r); }
+                else if (r.ValueTextEquals("cl"u8)) { JsonValues.Value(ref r); closing = JsonValues.Boolean(ref r); }
                 else if (r.ValueTextEquals("mode"u8))
                 {
                     JsonValues.Value(ref r);
@@ -662,6 +712,8 @@ internal sealed class LottieParser
                 else { JsonValues.Value(ref r); JsonValues.Skip(ref r); }
             }
 
+            if (_legacyClosing)
+                path = new ShapePath { Closed = closing ?? false, VertexCount = path.VertexCount, Data = path.Data };
             masks.Add(new MaskModel
             {
                 Name = name,
@@ -762,6 +814,14 @@ internal sealed class LottieParser
                 if (r.TokenType != JsonTokenType.StartObject)
                 {
                     r.Skip();
+                    continue;
+                }
+
+                if (_legacyText)
+                {
+                    // Before 4.4.14 the document is given bare (lottie-web DataManager checkText).
+                    documents.Add(ReadTextDocumentModel(ref r));
+                    times.Add(0);
                     continue;
                 }
 
@@ -893,7 +953,6 @@ internal sealed class LottieParser
         {
             if (c.Length < 3)
                 return null;
-            NormalizeColor(c);
             return new Vector4(c[0], c[1], c[2], c.Length > 3 ? c[3] : 1);
         }
 
@@ -979,6 +1038,7 @@ internal sealed class LottieParser
     {
         string name = "";
         bool hidden = false, reversed = false;
+        bool? closing = null;
         int starType = 1;
         AnimatedProperty? p = null, s = null, rd = null, pt = null, ir = null, or = null, isr = null, os = null;
         ShapePath path = ShapePath.Empty;
@@ -997,9 +1057,12 @@ internal sealed class LottieParser
             else if (r.ValueTextEquals("os"u8)) { JsonValues.Value(ref r); os = ReadProperty(ref r); }
             else if (r.ValueTextEquals("sy"u8)) { JsonValues.Value(ref r); starType = JsonValues.Integer(ref r, 1); }
             else if (r.ValueTextEquals("ks"u8)) { JsonValues.Value(ref r); path = ReadShapePath(ref r); }
+            else if (r.ValueTextEquals("closed"u8)) { JsonValues.Value(ref r); closing = JsonValues.Boolean(ref r); }
             else { JsonValues.Value(ref r); JsonValues.Skip(ref r); }
         }
 
+        if (_legacyClosing && type == "sh")
+            path = new ShapePath { Closed = closing ?? false, VertexCount = path.VertexCount, Data = path.Data };
         AnimatedProperty zero2 = new([0, 0]);
         AnimatedProperty zero1 = new([0]);
         return type switch
@@ -1310,22 +1373,14 @@ internal sealed class LottieParser
         }
 
         float[] values = JsonValues.Floats(ref r);
-        if (kind == ValueKind.Color)
-            NormalizeColor(values);
-        return values;
-    }
+        if (kind == ValueKind.Color && _legacyColors)
+        {
+            // A fill's or stroke's colour before 4.1.9 is in 0..255 (lottie-web DataManager checkColors).
+            for (int i = 0; i < Math.Min(values.Length, 4); i++)
+                values[i] /= 255f;
+        }
 
-    /// <summary>Colours are 0..1; the old 0..255 form is recognised by a component above 1.</summary>
-    private static void NormalizeColor(float[] c)
-    {
-        int n = Math.Min(c.Length, 4);
-        bool bytes = false;
-        for (int i = 0; i < n; i++)
-            bytes |= c[i] > 1;
-        if (!bytes)
-            return;
-        for (int i = 0; i < n; i++)
-            c[i] /= 255f;
+        return values;
     }
 
     /// <summary>A Bézier path (<c>{"c", "v", "i", "o"}</c>) as six floats per vertex: the vertex, its in tangent, its out tangent.</summary>

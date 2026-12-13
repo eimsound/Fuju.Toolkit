@@ -1,9 +1,11 @@
 namespace Fuju.Lottie.Geometry;
 
 /// <summary>
-/// Trim paths, as lottie-web trims: the start and end (fractions) are offset by the offset (turns), ordered, rounded to
-/// 1/10000, and a range past the end wraps round to the start. Lengths are arc lengths. A range that wraps on a closed
-/// contour joins up across its start.
+/// Trim paths, as lottie-web 5.12.2 trims (<c>TrimModifier.processShapes</c> and <c>addShapes</c>): the start and end
+/// (fractions, held within 0..1) are offset by the offset (turns, brought into 0..1), ordered, rounded to 1/10000, and a
+/// range past the end wraps round to the start; a shape's contours are trimmed as one length. Lengths are arc lengths
+/// (lottie-web samples 150 points a segment; lottie-spec allows approximations). A range that wraps on a shape whose
+/// last contour is closed joins up across its start.
 /// </summary>
 internal static class Trim
 {

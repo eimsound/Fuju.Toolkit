@@ -3,14 +3,17 @@ namespace Fuju.Lottie.Geometry;
 /// <summary>
 /// The modifiers that change each contour on its own: rounded corners, pucker and bloat, twist and zig zag. Each reads a
 /// contour of the buffer and writes the result as a new contour. Rounded corners, pucker and bloat and zig zag follow
-/// lottie-web's (and so After Effects') geometry vertex for vertex.
+/// lottie-web 5.12.2's geometry vertex for vertex (<c>RoundCornersModifier.processPath</c>,
+/// <c>PuckerAndBloatModifier.processPath</c>, <c>ZigZagModifier.processPath</c>).
 /// </summary>
 internal static class PathModifiers
 {
     /// <summary>
     /// Rounded corners: each corner (a vertex without tangents; not the ends of an open contour) becomes two vertices at
     /// most <paramref name="radius"/> along its segments (at most half their length), with tangents towards the corner of
-    /// <see cref="ShapeGeometry.RoundCorner"/> times that distance.
+    /// <see cref="ShapeGeometry.RoundCorner"/> times that distance (lottie-spec shapes.md, "Rounded Corners", asks for
+    /// <c>E_t</c>; lottie-web uses 0.5519, which we use). A corner is told within a small tolerance, as the spec asks
+    /// (lottie-web compares exactly).
     /// </summary>
     public static void RoundCorners(PathBuffer path, int index, float radius)
     {
@@ -48,7 +51,8 @@ internal static class PathModifiers
 
     /// <summary>
     /// Pucker and bloat: <paramref name="amount"/> percent of the way from each vertex towards the mean of the vertices,
-    /// and the tangents' control points the same amount the other way.
+    /// and the tangents' control points the same amount the other way (lottie-spec shapes.md, "Pucker / Bloat", and
+    /// lottie-web's, per contour).
     /// </summary>
     public static void PuckerBloat(PathBuffer path, int index, float amount)
     {
@@ -71,8 +75,8 @@ internal static class PathModifiers
 
     /// <summary>
     /// Twist: every point (vertices and control points) turns about <paramref name="center"/> by <paramref name="angle"/>
-    /// degrees (clockwise positive) at the centre, less with distance, and not at all at the farthest vertex. No published
-    /// renderer defines After Effects' Twist; this is the rotation it describes, "more sharply in the center than at the edges".
+    /// degrees (clockwise positive) at the centre, less with distance, and not at all at the farthest vertex. Our own
+    /// definition: lottie-spec does not define Twist, and neither lottie-web 5.12.2 nor Skottie implements it.
     /// </summary>
     public static void Twist(PathBuffer path, int first, int count, float angle, Vector2 center)
     {
@@ -110,26 +114,22 @@ internal static class PathModifiers
     /// <summary>
     /// Zig zag, as lottie-web's: each segment gets <paramref name="frequency"/> ridges between its ends, alternately
     /// <paramref name="amplitude"/> either side along the normal, and each vertex one too; smooth points
-    /// (<paramref name="smooth"/>) get tangents along the path.
+    /// (<paramref name="smooth"/>, point type 2) get tangents along the path. Segments are taken as lottie-web's
+    /// <c>PolynomialBezier.shapeSegment</c> takes them, linearised; a contour without a segment gives nothing.
     /// </summary>
     public static void ZigZag(PathBuffer path, int index, float amplitude, int frequency, bool smooth)
     {
         Contour c = path.Contour(index);
         int count = c.Closed ? c.Count : c.Count - 1;
-        path.BeginContour();
         if (count <= 0)
-        {
-            for (int i = 0; i < c.Count; i++)
-                path.Add(path.Vertex(c.Start + i));
-            path.EndContour(c.Closed);
             return;
-        }
+        path.BeginContour();
 
         float direction = -1;
         Corner(path, c, 0, amplitude, frequency, smooth, direction);
         for (int i = 0; i < count; i++)
         {
-            Cubic segment = path.Segment(c, i);
+            Cubic segment = OffsetPath.Linearized(path.Segment(c, i));
             direction = SegmentRidges(path, segment, amplitude, frequency, smooth, -direction);
             Corner(path, c, i + 1, amplitude, frequency, smooth, direction);
         }

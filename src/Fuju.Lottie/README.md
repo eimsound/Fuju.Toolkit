@@ -93,17 +93,29 @@ the older files that carry end values in their keyframes:
   left to the renderer with its font, size, colours, tracking, line height and justification.
 - **Slots** (`sid`) and embedded images.
 
-Where the format leaves room, these choices were made:
+Each behaviour follows a reference, named in the code where it is implemented: lottie-web 5.12.2 first, then
+lottie-spec, and Skottie where lottie-web has none or the two disagree. Where they differ, these choices were made:
 
-- **Twist** has no published definition (After Effects' own is closed, and lottie-web, Skottie, ThorVG and
-  python-lottie do not play it). Here every point turns about the centre by the angle times `1 − d / R`, where `d` is
-  its distance from the centre and `R` that of the farthest vertex: the full angle at the centre, none at the edge.
-- **Merge paths** other than *merge* combine the shapes as polygons flattened within a quarter of a device pixel, as
-  the format allows ("visually indistinguishable"), so the merged outline is made of straight segments.
-- **Offset path**'s miter limit is a ratio of the offset, as a stroke's is in After Effects, and its round joins are
-  circular arcs about the corner they go round (lottie-web's are wider than the arc).
-- **Paints and merges**: merge paths takes the shapes before it out of the paints before it, as After Effects and
-  lottie-android do; a modifier changes each shape in the shape's own coordinates, as lottie-web does.
+- **Layer time**: a layer's own properties run on its composition's time, and a precomposition's layers on
+  `(t − st) / sr`, as lottie-web and Skottie do (lottie-spec writes `t / sr − st`).
+- **Transforms and polystars** follow lottie-web: the skew turns about its axis as lottie-web's `skewFromAxis` and is
+  not limited to ±85° (Skottie turns the other way and limits it); a star has `floor(pt)` points, clockwise (Skottie
+  and lottie-spec round `pt`, and lottie-spec's algorithm goes anticlockwise).
+- **Spatial tangents** follow Skottie: an easing past either end carries on along the end's tangent (lottie-web holds
+  the end point).
+- **Repeater** copies are lottie-web's, except that each copy takes its step when a negative whole offset reaches zero
+  (lottie-web places two copies together there).
+- **Masks**: lighten and darken add, as in lottie-web; difference is an exclusive or, as in Skottie; a mask without a
+  mode intersects (lottie-spec's default); expansion has miter corners, as lottie-web's stroke.
+- **Twist** is defined by no reference: lottie-spec does not describe it, and neither lottie-web nor Skottie plays it.
+  Here every point turns about the centre by the angle times `1 − d / R`, where `d` is its distance from the centre
+  and `R` that of the farthest vertex: the full angle at the centre, none at the edge.
+- **Merge paths** takes the shapes before it out of the paints before it, as Skottie does (`kSuppressDraws`; lottie-web
+  does not play merge paths). Modes other than *merge* combine the shapes as polygons flattened within a quarter of a
+  device pixel, as lottie-spec allows for shapes ("visually indistinguishable"), so the outline is straight segments.
+- **Offset path** joins as Skottie's, which strokes the path: the miter limit is SVG's ratio and round joins are
+  circular arcs (lottie-web compares the limit with a distance and draws wider round joins).
+- **Playback** forwards is lottie-web's; backwards mirrors it from the last frame, and `Loop(n)` plays n times.
 
 ## What it does not play
 

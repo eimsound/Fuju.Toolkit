@@ -5,10 +5,13 @@ namespace Fuju.Lottie.Playback;
 /// on by frame counts. It knows no clock, so its arithmetic is tested on its own.
 /// </summary>
 /// <remarks>
-/// As lottie-web: a segment <c>[From, To)</c> runs from <see cref="From"/> to its last frame <c>To − 1</c>
-/// (<see cref="End"/>), where a play that does not repeat stops; a repeating play wraps round by the segment's length
-/// <c>To − From</c>, so that every frame of a loop shows for as long. Backwards, the same from the end to the start.
-/// Progress is the position between <see cref="From"/> (0) and <see cref="End"/> (1).
+/// Forwards as lottie-web 5.12.2's <c>AnimationItem.advanceTime</c>: a segment <c>[From, To)</c> runs from
+/// <see cref="From"/> to its last frame <c>To − 1</c> (<see cref="End"/>), where a play that does not repeat stops once it
+/// reaches it; a repeating play wraps round by the segment's length <c>To − From</c> once it reaches <c>To</c>, so that
+/// every frame of a loop shows for as long. Backwards is the mirror of that, from <see cref="End"/> down to
+/// <see cref="From"/>: our choice, as lottie-web plays backwards from <c>To − 0.001</c> (<c>adjustSegment</c>) and stops
+/// only past <c>From</c>. <see cref="Loops"/> counts plays (lottie-web's <c>loop: n</c> plays n + 1 times), and
+/// progress, the position between <see cref="From"/> (0) and <see cref="End"/> (1), is ours.
 /// </remarks>
 internal sealed class LottiePlayback
 {

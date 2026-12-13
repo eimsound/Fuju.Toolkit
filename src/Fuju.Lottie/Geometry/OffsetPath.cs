@@ -4,8 +4,16 @@ namespace Fuju.Lottie.Geometry;
 /// Offset path, as lottie-web's <c>OffsetPathModifier</c> (by Mattia Basaglia, after glaxnimate) builds it: each segment,
 /// split at its inflection points so that its control polygon is convex, is moved out along its normals; consecutive
 /// pieces are cut where they cross; and the gaps between them are joined with a miter, round or bevel join. An open
-/// contour is offset along both sides, out and back. The miter limit is a ratio to the offset, as a stroke's is in After
-/// Effects. The scratch arrays grow and are kept, so a warm instance allocates nothing.
+/// contour is offset along both sides, out and back. The scratch arrays grow and are kept, so a warm instance allocates
+/// nothing.
+/// <para>
+/// Two joins differ from lottie-web's (5.12.2, <c>OffsetPathModifier.joinLines</c>), and follow Skottie's, which offsets
+/// by stroking the path 2·|a| wide with Skia's joins (<c>SkSGGeometryEffect.cpp</c> <c>OffsetEffect</c>): the miter limit
+/// is a ratio, as SVG's <c>stroke-miterlimit</c> (the miter's length from the corner over the offset), where lottie-web
+/// compares it with the distance from the piece's end to the miter point; and a round join is a circular arc about the
+/// corner, where lottie-web takes both normals along the first piece's, so that they rarely meet, and sizes its tangents
+/// from half the gap, which bulges past the arc.
+/// </para>
 /// </summary>
 internal sealed class OffsetPath
 {
@@ -38,7 +46,9 @@ internal sealed class OffsetPath
         bool hasLast = false;
         Vector2 lastPoint = default;
         Cubic lastSegment = default;
-        float limit = miterLimit * MathF.Abs(amount);
+        // SVG's miter limit: the corner-to-tip length over the offset, at most the limit. The tip is the offset |a| from
+        // the corner and d from the piece's end, so the test is |a|² + d² ≤ (limit·|a|)².
+        float limit = MathF.Max(0, (miterLimit * miterLimit) - 1) * amount * amount;
         for (int g = 0; g < _groupCountTotal; g++)
         {
             int start = _groupStart[g], n = _groupCount[g];
@@ -75,8 +85,11 @@ internal sealed class OffsetPath
 
     private static bool PointEqual(Vector2 a, Vector2 b) => FloatEqual(a.X, b.X) && FloatEqual(a.Y, b.Y);
 
-    /// <summary>A segment whose control points sit on its ends gets them at a third and two thirds of the chord instead.</summary>
-    private static Cubic Linearized(in Cubic s)
+    /// <summary>
+    /// lottie-web's <c>PolynomialBezier</c> with <c>linearize</c>: a control point on its end moves to a third (or two
+    /// thirds) of the chord, each end on its own.
+    /// </summary>
+    internal static Cubic Linearized(in Cubic s)
     {
         Vector2 p1 = PointEqual(s.P0, s.P1) ? Vector2.Lerp(s.P0, s.P3, 1f / 3) : s.P1;
         Vector2 p2 = PointEqual(s.P2, s.P3) ? Vector2.Lerp(s.P0, s.P3, 2f / 3) : s.P2;
@@ -387,7 +400,6 @@ internal sealed class OffsetPath
         Intersections(a1, b1, depth + 1, tolerance, found, ref count);
     }
 
-    /// <summary>Joins the end of one piece to the start of the next; returns the point the output reached.</summary>
     /// <summary>The unit tangent of a piece at an end, from its nearest distinct control point.</summary>
     private static Vector2 Direction(in Cubic s, float t)
     {
@@ -400,7 +412,8 @@ internal sealed class OffsetPath
         return length > 0 ? d / length : Vector2.UnitX;
     }
 
-    private static Vector2 Join(PathBuffer path, in Cubic seg1, in Cubic seg2, Model.LineJoin join, float miterLimit)
+    /// <summary>Joins the end of one piece to the start of the next; returns the point the output reached.</summary>
+    private static Vector2 Join(PathBuffer path, in Cubic seg1, in Cubic seg2, Model.LineJoin join, float limitSquared)
     {
         Vector2 p0 = seg1.P3;
         Vector2 p1 = seg2.P0;
@@ -409,8 +422,7 @@ internal sealed class OffsetPath
         if (join == Model.LineJoin.Round)
         {
             // A circular arc from the end of one piece to the start of the next, about the point where their normals meet
-            // (the corner they were offset from). Our choice: lottie-web takes both normals along the first piece's, so
-            // they rarely meet, and its arc's tangents are then half the gap's circle long, which bulges past the arc.
+            // (the corner they were offset from), as a stroke's round join (see the class's remarks).
             Vector2 d0 = Direction(seg1, 1), d1 = Direction(seg2, 0);
             Vector2 n0 = new(-d0.Y, d0.X), n1 = new(-d1.Y, d1.X);
             float cross = (n0.X * n1.Y) - (n0.Y * n1.X);
@@ -437,7 +449,7 @@ internal sealed class OffsetPath
 
         Vector2 t0 = PointEqual(p0, seg1.P2) ? seg1.P0 : seg1.P2;
         Vector2 t1 = PointEqual(p1, seg2.P1) ? seg2.P3 : seg2.P1;
-        if (LineIntersection(t0, p0, p1, t1, out Vector2 intersection) && Vector2.Distance(intersection, p0) < miterLimit)
+        if (LineIntersection(t0, p0, p1, t1, out Vector2 intersection) && Vector2.DistanceSquared(intersection, p0) <= limitSquared)
         {
             path.Add(intersection);
             return intersection;

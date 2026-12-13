@@ -16,7 +16,10 @@ internal readonly struct Cubic
     /// <summary>Whether its control points lie on its ends: a straight line, as Lottie writes one.</summary>
     public bool IsLine => P1 == P0 && P2 == P3;
 
-    /// <summary>The point at <paramref name="t"/>; on a straight line, <paramref name="t"/> is the fraction of its length, as lottie-web linearises lines.</summary>
+    /// <summary>
+    /// The point at <paramref name="t"/>; on a straight line, <paramref name="t"/> is the fraction of its length, which is
+    /// what lottie-web's <c>PolynomialBezier</c> gives when it linearises a segment with both control points on its ends.
+    /// </summary>
     public Vector2 Point(float t)
     {
         if (IsLine)

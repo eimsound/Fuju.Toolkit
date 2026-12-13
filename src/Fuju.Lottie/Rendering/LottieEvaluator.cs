@@ -13,9 +13,13 @@ namespace Fuju.Lottie.Rendering;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A layer's local time is <c>(t − st) / sr</c> (After Effects' and lottie-web's), and a precomposition's time is its
-/// layer's local time, or its time remap's value in seconds times the frame rate. A layer shows while
-/// <c>ip ≤ t &lt; op</c>.
+/// A layer's own properties (its transform, masks, shapes and time remap) are evaluated at the time of the composition
+/// it is in: their keyframe times are that composition's (lottie-web 5.12.2 <c>PropertyFactory.getValueAtCurrentTime</c>
+/// subtracts <c>st</c> from both the time and the keyframes; Skottie's regular layers seek their animators unshifted).
+/// The layers inside a precomposition see <c>(t − st) / sr</c>, or with a time remap its value in seconds times the
+/// root frame rate (lottie-web <c>ICompElement.prepareFrame</c>; Skottie <c>PrecompLayer.cpp</c> <c>CompTimeMapper</c>).
+/// lottie-spec's <c>t / sr − st</c> (layers.md, "Time Stretch") agrees with neither when both are set; we follow the two
+/// players. A layer shows while <c>ip ≤ t &lt; op</c> (lottie-spec layers.md, "Visibility Range").
 /// </para>
 /// <para>
 /// Shapes follow the format's rendering model: a paint paints the shapes before it in its group and the groups inside
@@ -89,11 +93,14 @@ internal sealed class LottieEvaluator
             LayerModel model = layer.Model;
             if (model.IsMatte || model.Hidden || !InRange(model, t) || !Draws(model.Kind))
                 continue;
-            if (model.MatteMode != MatteMode.None)
+            // A matte whose source is missing (tp names no layer, or there is no layer above) is ignored and the layer drawn
+            // as it is, as lottie-web 5.12.2 does (SVGRendererBase.buildItem returns before setMatte). A source that is
+            // hidden still mattes (lottie-spec layers.md, "Hidden Layers"); one out of its range mattes with nothing.
+            if (model.MatteMode != MatteMode.None && layer.MatteSlot >= 0)
             {
                 ref DisplayCommand matte = ref _list.Add(DisplayOp.PushMatte);
                 matte.Matte = model.MatteMode;
-                if (layer.MatteSlot >= 0 && layers[layer.MatteSlot] is { } source && InRange(source.Model, t) && Draws(source.Model.Kind))
+                if (layers[layer.MatteSlot] is { } source && InRange(source.Model, t) && Draws(source.Model.Kind))
                     EmitLayer(composition, layer.MatteSlot, t, toDevice, depth);
                 _list.Add(DisplayOp.MatteContent);
                 EmitLayer(composition, i, t, toDevice, depth);
@@ -111,7 +118,10 @@ internal sealed class LottieEvaluator
     private static bool Draws(LayerKind kind) =>
         kind is LayerKind.Shape or LayerKind.Solid or LayerKind.Image or LayerKind.Precomposition or LayerKind.Text;
 
-    private static double LocalTime(LayerModel layer, double t) => (t - layer.StartTime) / layer.TimeStretch;
+    /// <summary>The time inside a precomposition layer at time <paramref name="t"/> of the composition it is in.</summary>
+    private double InnerTime(LayerModel layer, double t) =>
+        layer.TimeRemap is { } remap ? remap.EvaluateScalar(t) * _model.FrameRate
+        : layer.TimeStretch != 0 ? (t - layer.StartTime) / layer.TimeStretch : 0;
 
     /// <summary>A layer's transform within its composition at composition time <paramref name="t"/>: its own, then its parents'.</summary>
     internal static Matrix3x2 LayerMatrix(CompiledComposition composition, int slot, double t)
@@ -120,7 +130,7 @@ internal sealed class LottieEvaluator
         for (int guard = 0; slot >= 0 && guard < 64; guard++)
         {
             CompiledLayer layer = composition.Layers[slot];
-            m *= TransformMatrix(layer.Model.Transform, LocalTime(layer.Model, t), layer.Model.AutoOrient, out _);
+            m *= TransformMatrix(layer.Model.Transform, t, layer.Model.AutoOrient, out _);
             slot = layer.ParentSlot;
         }
 
@@ -131,7 +141,7 @@ internal sealed class LottieEvaluator
     {
         CompiledLayer layer = composition.Layers[slot];
         LayerModel model = layer.Model;
-        double local = LocalTime(model, t);
+        double local = t; // The layer's own properties run on its composition's time (see the class's remarks).
         Matrix3x2 matrix = LayerMatrix(composition, slot, t);
         float opacity = model.Transform.Opacity is { } o ? Math.Clamp(o.EvaluateScalar(local) / 100, 0, 1) : 1;
         Matrix3x2 layerToDevice = matrix * toDevice;
@@ -154,8 +164,7 @@ internal sealed class LottieEvaluator
                 push.Size = new Vector2(model.Width, model.Height);
                 if (layer.Precomposition is { } inner)
                 {
-                    double innerTime = model.TimeRemap is { } remap ? remap.EvaluateScalar(local) * _model.FrameRate : local;
-                    EmitComposition(inner, innerTime, layerToDevice, depth + 1);
+                    EmitComposition(inner, InnerTime(model, t), layerToDevice, depth + 1);
                 }
 
                 break;
@@ -218,8 +227,11 @@ internal sealed class LottieEvaluator
         if (expansion != 0 && count > 0)
         {
             int start = _geometry.ContourCount;
+            // lottie-web 5.12.2 (mask.js MaskElement) grows a mask by stroking it 2x wide with SVG's default joins: miter,
+            // with a miter limit of 4. It shrinks one with a raster erode, for which this is the geometric counterpart.
+            // Skottie does not read the expansion.
             for (int c = first; c < first + count; c++)
-                _offset.Apply(_geometry, c, expansion, LineJoin.Round, 4);
+                _offset.Apply(_geometry, c, expansion, LineJoin.Miter, 4);
             first = start;
             count = _geometry.ContourCount - start;
         }
@@ -239,8 +251,9 @@ internal sealed class LottieEvaluator
     // ---- Transforms ----
 
     /// <summary>
-    /// A transform's matrix: translate by minus the anchor, scale, skew along its axis, rotate clockwise, translate to the
-    /// position (lottie-spec's order; the skew as Skottie's, its angle held within After Effects' ±85°).
+    /// A transform's matrix, in the order of lottie-spec (helpers.md, "Transform") and lottie-web 5.12.2
+    /// (<c>TransformProperty.processKeys</c>): translate by minus the anchor, scale, skew, rotate clockwise (turned further
+    /// along the path when <paramref name="autoOrient"/>), translate to the position.
     /// </summary>
     internal static Matrix3x2 TransformMatrix(TransformModel transform, double t, bool autoOrient, out float opacity)
     {
@@ -249,29 +262,64 @@ internal sealed class LottieEvaluator
         Vector2 scale = transform.Scale is { } s ? s.EvaluateVector(t) / 100 : Vector2.One;
         if (transform.Scale is { Dimension: 1 })
             scale = new Vector2(scale.X, scale.X);
-        float rotation = transform.Rotation?.EvaluateScalar(t) ?? 0;
+        float rotation = (transform.Rotation?.EvaluateScalar(t) ?? 0) * MathF.PI / 180;
         opacity = transform.Opacity is { } o ? o.EvaluateScalar(t) / 100 : 1;
         if (autoOrient)
-        {
-            Vector2 ahead = Position(transform, t + 0.05);
-            Vector2 velocity = ahead - position;
-            if (velocity.LengthSquared() < 1e-12f)
-                velocity = position - Position(transform, t - 0.05);
-            if (velocity.LengthSquared() > 1e-12f)
-                rotation += MathF.Atan2(velocity.Y, velocity.X) * 180 / MathF.PI;
-        }
+            rotation += Orientation(transform, t);
 
         Matrix3x2 m = Matrix3x2.CreateTranslation(-anchor) * Matrix3x2.CreateScale(scale);
         float skew = transform.Skew?.EvaluateScalar(t) ?? 0;
         if (skew != 0)
         {
+            // lottie-web's mat.skewFromAxis(−sk, sa) (3rd_party/transformation-matrix.js): turn by sa, slant x by
+            // tan(−sk), turn back; lottie-spec's "rotate by −sa, skew x by tan(−sk), rotate by sa" in lottie-web's sense
+            // of rotate. lottie-web does not limit sk. (Skottie's Transform.cpp turns the other way about the axis and
+            // holds sk within ±85°; we follow lottie-web and the spec.)
             float axis = (transform.SkewAxis?.EvaluateScalar(t) ?? 0) * MathF.PI / 180;
-            float angle = -Math.Clamp(skew, -85, 85) * MathF.PI / 180;
-            // lottie-web's skewFromAxis (and Skottie's): turn the axis onto x, slant x by −tan(sk), turn back.
+            float angle = -skew * MathF.PI / 180;
             m *= Matrix3x2.CreateRotation(axis) * Matrix3x2.CreateSkew(angle, 0) * Matrix3x2.CreateRotation(-axis);
         }
 
-        return m * Matrix3x2.CreateRotation(rotation * MathF.PI / 180) * Matrix3x2.CreateTranslation(position);
+        return m * Matrix3x2.CreateRotation(rotation) * Matrix3x2.CreateTranslation(position);
+    }
+
+    /// <summary>
+    /// The auto-orient turn, in radians, as lottie-web 5.12.2 computes it (<c>TransformProperty.processKeys</c>): the
+    /// direction from the position 0.01 frame before to the position now; at or before the first keyframe, from it to
+    /// 0.01 frame after; at or after the last, from 0.05 frame before it (0.01 for a position split in x and y) to it. A
+    /// position that does not move turns nothing.
+    /// </summary>
+    private static float Orientation(TransformModel transform, double t)
+    {
+        Vector2 now, before;
+        if (transform.Position is { IsAnimated: true } p)
+        {
+            ReadOnlySpan<double> keys = p.Times;
+            if (t <= keys[0])
+                (now, before) = (p.EvaluateVector(keys[0] + 0.01), p.EvaluateVector(keys[0]));
+            else if (t >= keys[^1])
+                (now, before) = (p.EvaluateVector(keys[^1]), p.EvaluateVector(keys[^1] - 0.05));
+            else
+                (now, before) = (p.EvaluateVector(t), p.EvaluateVector(t - 0.01));
+        }
+        else if (transform.Position is null && transform.PositionX is { IsAnimated: true } px && transform.PositionY is { IsAnimated: true } py)
+        {
+            ReadOnlySpan<double> keys = px.Times;
+            if (t <= keys[0])
+                (now, before) = (Split(px.Times[0] + 0.01, py.Times[0] + 0.01), Split(px.Times[0], py.Times[0]));
+            else if (t >= keys[^1])
+                (now, before) = (Split(px.Times[^1], py.Times[^1]), Split(px.Times[^1] - 0.01, py.Times[^1] - 0.01));
+            else
+                (now, before) = (Split(t, t), Split(t - 0.01, t - 0.01));
+        }
+        else
+        {
+            return 0;
+        }
+
+        return MathF.Atan2(now.Y - before.Y, now.X - before.X);
+
+        Vector2 Split(double tx, double ty) => new(transform.PositionX!.EvaluateScalar(tx), transform.PositionY!.EvaluateScalar(ty));
     }
 
     private static Vector2 Position(TransformModel transform, double t)
@@ -283,8 +331,12 @@ internal sealed class LottieEvaluator
 
     /// <summary>
     /// The transform of a repeater's copy <paramref name="copy"/> with offset <paramref name="offset"/>, as lottie-web
-    /// builds it: turned about the anchor by the rotation times <c>copy + offset</c>, scaled about it by the scale to that
-    /// power (a fraction of the offset scaling part of one step), then moved by the position times <c>copy + offset</c>.
+    /// 5.12.2 builds it (<c>RepeaterModifier.processShapes</c> and <c>applyTransforms</c>): turned about the anchor by the
+    /// rotation times <c>copy + offset</c>, then scaled about it by the scale to that power (the offset's fraction scaling
+    /// by <c>1 + (s − 1)·fraction</c>, and a negative offset by the inverse), then moved by the position times
+    /// <c>copy + offset</c>. One difference: when a negative whole offset brings the step count to 0 at a later copy,
+    /// lottie-web skips that copy's step, so two copies land on one place; every copy here takes its step. (Skottie's
+    /// <c>Repeater.cpp</c> scales before it turns and also takes every step.)
     /// </summary>
     internal static Matrix3x2 RepeaterMatrix(TransformModel transform, double t, int copy, float offset)
     {
@@ -453,8 +505,10 @@ internal sealed class LottieEvaluator
         bool above = repeater.Composite == RepeaterComposite.Above;
         for (int i = 0; i < copies; i++)
         {
-            // The first copy linked is drawn on top: the first copy for "above", the last for "below". Each copy's opacity
-            // follows its place in that stack, as lottie-web's does.
+            // The first copy linked is drawn on top: the first copy for "above" (m 1), the last for "below". Each copy's
+            // opacity follows its place in that stack, so + (eo − so)·i/(copies − 1), as lottie-web 5.12.2's
+            // RepeaterModifier.processShapes sets its groups' (Skottie's Repeater.cpp steps by (eo − so)/copies instead,
+            // and counts from the first copy whichever is on top). The count is ceil(c), as lottie-web's.
             int copy = above ? i : copies - 1 - i;
             float opacity = copies == 1 ? startOpacity : startOpacity + ((endOpacity - startOpacity) * (i / (float)(copies - 1)));
             Matrix3x2 local = RepeaterMatrix(repeater.Transform, t, copy, offset);
@@ -530,7 +584,7 @@ internal sealed class LottieEvaluator
             {
                 float amplitude = zigzag.Amplitude.EvaluateScalar(t);
                 int frequency = Math.Max(0, (int)MathF.Round(zigzag.Frequency.EvaluateScalar(t)));
-                bool smooth = (zigzag.PointType?.EvaluateScalar(t) ?? 1) >= 1.5f;
+                bool smooth = (zigzag.PointType?.EvaluateScalar(t) ?? 1) == 2; // lottie-web: pointType === 2.
                 if (amplitude == 0)
                     break;
                 for (int e = from; e < to; e++)
@@ -931,8 +985,9 @@ internal sealed class LottieEvaluator
         if (style.Dashes.Length == 0)
             return stroke;
 
-        // Dashes and gaps in order (an odd number repeats once more with their roles swapped); any negative, or all
-        // zero, and the stroke is solid.
+        // Dashes and gaps in order, the offset ('o') apart, as lottie-web 5.12.2's DashProperty splits them for
+        // stroke-dasharray and stroke-dashoffset; an odd number repeats once more with their roles swapped, and any
+        // negative, or all zero, leaves the stroke solid (lottie-spec shapes.md, "Stroke Dashes").
         int count = 0;
         float sum = 0;
         bool valid = true;
@@ -967,8 +1022,9 @@ internal sealed class LottieEvaluator
 
     /// <summary>
     /// A gradient paint: the colour stops and opacity stops merged into stops of colour and alpha at every offset either
-    /// has; a radial gradient's focal point the highlight length (percent of the radius, within 99%) along the line from
-    /// the centre to the end, turned by the highlight angle, as lottie-web places it.
+    /// has, as Skottie's <c>Gradient.cpp</c> merges them; a radial gradient's focal point the highlight length (percent of
+    /// the radius; 1 or more is 0.99, −1 or less −0.99) along the line from the centre to the end, turned by the highlight
+    /// angle, as lottie-web 5.12.2 places it (<c>SVGElementsRenderer.renderGradient</c>, <c>CVShapeElement.renderGradientFill</c>).
     /// </summary>
     private void Gradient(GradientShape g, double t, ref DisplayPaint paint)
     {
@@ -981,7 +1037,8 @@ internal sealed class LottieEvaluator
             paint.Kind = PaintKind.RadialGradient;
             float radius = Vector2.Distance(start, end);
             paint.Radius = radius;
-            float highlight = Math.Clamp((g.HighlightLength?.EvaluateScalar(t) ?? 0) / 100, -0.99f, 0.99f);
+            float highlight = (g.HighlightLength?.EvaluateScalar(t) ?? 0) / 100;
+            highlight = highlight >= 1 ? 0.99f : highlight <= -1 ? -0.99f : highlight;
             float angle = MathF.Atan2(end.Y - start.Y, end.X - start.X) + ((g.HighlightAngle?.EvaluateScalar(t) ?? 0) * MathF.PI / 180);
             paint.Focal = start + (new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * radius * highlight);
         }

@@ -68,7 +68,8 @@ internal sealed class KeyframeBuilder
         {
             int o = i * dimension;
             Fit(starts[i]!, dimension, fallback).CopyTo(start, o);
-            float[] e = _end[i] ?? (i + 1 < n ? starts[i + 1]! : starts[i]!);
+            // The next keyframe's start, else this one's legacy end (lottie-web: nextKeyData.s || keyData.e).
+            float[] e = (i + 1 < n ? _start[i + 1] : null) ?? _end[i] ?? (i + 1 < n ? starts[i + 1]! : starts[i]!);
             Fit(e, dimension, fallback).CopyTo(end, o);
             for (int k = 0; k < dimension; k++)
             {

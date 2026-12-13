@@ -230,10 +230,16 @@ public sealed class LottieNode : Node, IAnimator
         StartIfDue();
     }
 
-    /// <summary>The segment's frames: the markers', or the frames given, held within the animation.</summary>
+    /// <summary>
+    /// The segment's frames: the markers', or the frames given, held within the animation. The whole animation runs from
+    /// <c>round(ip)</c> for <c>floor(op − ip)</c> frames, and a marker from <c>tm</c> for <c>dr</c> frames (to the end
+    /// without one), as lottie-web 5.12.2's <c>AnimationItem</c> sets them (<c>configAnimation</c>, <c>goToAndPlay</c>).
+    /// </summary>
     private (double From, double To) Segment(LottieComposition composition)
     {
-        double from = composition.InPoint, to = composition.OutPoint;
+        double start = Math.Floor(composition.InPoint + 0.5);
+        double stop = start + Math.Floor(composition.OutPoint - composition.InPoint);
+        double from = start, to = stop;
         if (_markerFrom is { } first && composition.FindMarker(first) is { } a)
         {
             from = a.Frame;
@@ -248,8 +254,8 @@ public sealed class LottieNode : Node, IAnimator
             to = _segmentTo ?? to;
         }
 
-        from = Math.Clamp(from, composition.InPoint, composition.OutPoint);
-        to = Math.Clamp(to, from, composition.OutPoint);
+        from = Math.Clamp(from, start, Math.Max(start, stop));
+        to = Math.Clamp(to, from, Math.Max(from, stop));
         return (from, to);
     }
 
