@@ -33,6 +33,20 @@ public sealed class MapStyleTests
     }
 
     [TestMethod]
+    public void AnArrayOfFontNamesIsAValueNotAnExpression()
+    {
+        // OpenFreeMap's "liberty" writes text-font as ["Noto Sans Regular"]: a string first, like an expression.
+        MapStyle style = MapStyle.Parse("""
+            { "version": 8, "sources": { "w": { "type": "vector", "tiles": ["t://{z}/{x}/{y}"] } },
+              "layers": [ { "id": "l", "type": "symbol", "source": "w", "source-layer": "p",
+                            "layout": { "text-field": "{name}", "text-font": ["Noto Sans Regular", "Noto Sans Bold"] } } ] }
+            """);
+        Assert.AreEqual(0, style.Diagnostics.Count(d => d.ToString().Contains("text-font")), string.Join("\n", style.Diagnostics));
+        var layer = (SymbolStyleLayer)style.Layers[0];
+        CollectionAssert.AreEqual(new[] { "Noto Sans Regular", "Noto Sans Bold" }, layer.TextFont.Constant);
+    }
+
+    [TestMethod]
     public void DefaultsComeFromTheSpec()
     {
         MapStyle style = FixtureStyle.Load();

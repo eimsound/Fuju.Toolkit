@@ -596,13 +596,26 @@ internal sealed class ExpressionParser(List<StyleDiagnostic> diagnostics)
             return ParseFunction(json, path, expectColor, interpolatable);
         if (tokens && json.Kind == JsonKind.String && json.String.Contains('{', StringComparison.Ordinal))
             return ParseTokens(json.String);
-        if (json.Kind == JsonKind.Array && json.Count > 0 && json[0].Kind != JsonKind.String)
+        if (json.Kind == JsonKind.Array && json.Count > 0 && (json[0].Kind != JsonKind.String || IsNotOperatorName(json[0].String)))
         {
-            // A literal array value (line-dasharray, text-offset, text-font) written without "literal".
+            // A literal array value (line-dasharray, text-offset, text-font) written without "literal". An array of font
+            // names (["Noto Sans Regular"]) begins with a string like an expression does; no operator of the spec's
+            // expression reference (v8.json "expression_name") has a capital or a space in its name, a font's has.
             return new LiteralExpression(ToValue(json));
         }
 
         return Parse(json, path, expectColor);
+    }
+
+    private static bool IsNotOperatorName(string name)
+    {
+        foreach (char c in name)
+        {
+            if (c == ' ' || char.IsUpper(c))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>
