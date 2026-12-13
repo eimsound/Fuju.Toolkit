@@ -84,6 +84,34 @@ public sealed class EditorTests
     }
 
     [TestMethod]
+    public void TheCaretBlinksAtTheSystemsRateAndStaysSolidWhereTheUserTurnedBlinkingOff()
+    {
+        static int Toggles(int? halfPeriod)
+        {
+            int toggles = 0;
+            Run(new CodeDocument("text"), (ui, editor) =>
+            {
+                bool on = editor.CaretVisible;
+                for (int i = 0; i < 60; i++)
+                {
+                    ui.AdvanceTime(TimeSpan.FromMilliseconds(50));
+                    if (editor.CaretVisible != on)
+                    {
+                        toggles++;
+                        on = editor.CaretVisible;
+                    }
+                }
+            }, options: new TestOptions { Appearance = new SystemAppearance { CaretBlinkMilliseconds = halfPeriod } });
+            return toggles;
+        }
+
+        int system = Toggles(250), unset = Toggles(null), off = Toggles(0);
+        Assert.IsTrue(system >= 10 && system <= 12, $"{system} toggles in 3 s at a 250 ms half period");
+        Assert.IsTrue(unset >= 5 && unset <= 6, $"{unset} toggles in 3 s at WinUI's 500 ms");
+        Assert.AreEqual(0, off, "a steady caret");
+    }
+
+    [TestMethod]
     public void WindowsKeysMoveSelectAndEdit()
     {
         // Windows' text box keys, which Linux shares: from the convention's table.

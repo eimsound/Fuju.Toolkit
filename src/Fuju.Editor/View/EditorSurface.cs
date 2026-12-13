@@ -53,6 +53,9 @@ internal sealed class EditorSurface : Layout
 
     public void InvalidateCarets() => _carets.InvalidatePaint();
 
+    /// <summary>The node that draws the carets alone, which their blinking repaints.</summary>
+    public Node CaretNode => _carets;
+
     /// <summary>Lays the surface out again: the chunks follow the rows in sight.</summary>
     public void Relayout() => InvalidateOwnLayout();
 

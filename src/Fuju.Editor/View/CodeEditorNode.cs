@@ -1,4 +1,4 @@
-using Fuju.Animation;
+using Fuju.Editing;
 using Fuju.Fluent;
 using Fuju.Input;
 using Fuju.Typography;
@@ -16,9 +16,6 @@ public sealed partial class CodeEditorNode : Layout
     internal const float TextPadding = 8;
     internal const float TopPadding = 4;
     private const float GutterPadding = 12;
-
-    /// <summary>The caret's half-period. Source: 500 ms, WinUI's <c>DEFAULT_TEXTBOX_BLINK_TIME</c> (<c>TextBoxHelpers.cpp</c>), as Fuju's text box.</summary>
-    private static readonly TimeSpan BlinkInterval = TimeSpan.FromMilliseconds(500);
 
     private static Style? s_style;
 
@@ -53,8 +50,10 @@ public sealed partial class CodeEditorNode : Layout
         _model.DocumentChanged = OnDocumentChanged;
         _model.EditCompleted = OnEditCompleted;
         _find = new FindModel(_model) { Changed = OnFindChanged };
-        _blinker = new CaretBlinker(this);
         _surface = new EditorSurface(this);
+        // The core's blink, as its text boxes': the system's period and setting, on the window's clock, the caret layer
+        // repainted alone at each toggle.
+        _blinker = new CaretBlinker(_surface.CaretNode, () => CaretShown);
         _scroll = UI.ScrollView(_surface, ScrollAxes.Both);
         _scroll.FlowDirection = LayoutDirection.LeftToRight; // Code reads left to right in any interface.
         _scroll.Focusable(false); // The editor takes focus, and the keys.
@@ -518,6 +517,8 @@ public sealed partial class CodeEditorNode : Layout
         UpdateBrackets();
         _surface.OnSelectionsChanged();
         _gutter.InvalidatePaint();
+        if (CaretShown)
+            _blinker.Start();
         _blinker.Restart();
         _findBar?.OnSelectionChanged();
         InvalidateSemantics();
@@ -685,7 +686,7 @@ public sealed partial class CodeEditorNode : Layout
     private void OnFocusChanged(bool focused)
     {
         if (focused)
-            _blinker.Restart();
+            _blinker.Start();
         else
         {
             _model.CommitCompositionAsItStands();
@@ -693,80 +694,6 @@ public sealed partial class CodeEditorNode : Layout
         }
 
         _surface.OnSelectionsChanged();
-    }
-
-    /// <summary>Blinks the carets: on and off every half-period, asleep between (no frames), solid with reduced motion.</summary>
-    private sealed class CaretBlinker(CodeEditorNode owner) : IAnimator
-    {
-        private TimeSpan _start;
-        private bool _restart = true;
-        private bool _running;
-
-        public bool IsOn { get; private set; } = true;
-
-        public void Restart()
-        {
-            _restart = true;
-            if (!IsOn)
-            {
-                IsOn = true;
-                owner._surface.InvalidateCarets();
-            }
-
-            if (owner.WindowHost is { } host && owner.CaretShown)
-            {
-                host.CancelWake(this);
-                if (!_running)
-                {
-                    _running = true;
-                    host.Clock.Add(this);
-                }
-            }
-        }
-
-        public void Stop()
-        {
-            if (owner.WindowHost is { } host)
-            {
-                host.CancelWake(this);
-                host.Clock.Remove(this);
-            }
-
-            _running = false;
-            if (!IsOn)
-            {
-                IsOn = true;
-                owner._surface.InvalidateCarets();
-            }
-        }
-
-        public bool Tick(TimeSpan now, bool reduceMotion)
-        {
-            _running = false;
-            if (_restart)
-            {
-                _start = now;
-                _restart = false;
-            }
-
-            if (!owner.CaretShown || owner.WindowHost is not { } host)
-            {
-                IsOn = true;
-                return false;
-            }
-
-            long period = BlinkInterval.Ticks;
-            long elapsed = (now - _start).Ticks;
-            bool on = reduceMotion || (elapsed / period) % 2 == 0;
-            if (on != IsOn)
-            {
-                IsOn = on;
-                owner._surface.InvalidateCarets();
-            }
-
-            host.WakeAt(this, TimeSpan.FromTicks(_start.Ticks + (((elapsed / period) + 1) * period)));
-            return false;
-        }
     }
 
     /// <summary>Vertical movement and rows for the model, as the view lays lines out.</summary>
