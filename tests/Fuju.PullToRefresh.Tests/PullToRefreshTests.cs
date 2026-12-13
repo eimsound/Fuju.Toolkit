@@ -363,6 +363,35 @@ public sealed class PullToRefreshTests
     }
 
     [TestMethod]
+    public void CompletingADeferralAfterTheContainerIsUnmountedDoesNothing()
+    {
+        Probe probe = new();
+        Signal<bool> shown = new(true);
+        using UITest ui = UITest.Mount(() => Column(Dynamic(() => shown.Value
+            ? probe.Node = PullToRefreshUI.PullToRefresh(probe.List = ScrollView(Stack().Height(600)), e => probe.Deferrals.Add(e.GetDeferral())).Height(Size)
+            : Text("Gone"))).Padding(Inset), new Size(300, 300));
+
+        PullToRefreshNode node = probe.Node;
+        node.RequestRefresh();
+        Assert.AreEqual(RefreshVisualizerState.Refreshing, node.State);
+        WindowHost host = node.WindowHost!;
+
+        shown.Value = false;
+        ui.RunUntilIdle();
+        Assert.IsNull(node.WindowHost, "The container is unmounted.");
+        ui.RunAnimations();
+        int running = host.Clock.RunningCount;
+
+        probe.Deferrals[0].Complete();
+        probe.Deferrals[0].Dispose();
+        Assert.AreEqual(RefreshVisualizerState.Idle, node.State);
+        Assert.AreEqual(running, host.Clock.RunningCount, "No animation is registered on the window's clock.");
+        ui.RunUntilIdle();
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
+        Assert.AreEqual(running, host.Clock.RunningCount);
+    }
+
+    [TestMethod]
     public void TheKeyboardAndAssistiveTechnologyRefresh()
     {
         Probe probe = new();

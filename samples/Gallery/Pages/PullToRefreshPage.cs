@@ -54,7 +54,7 @@ internal sealed partial class PullToRefreshDemo : Component
                 Button("Refresh", () => _messages?.RequestRefresh()).Enabled(() => !Refreshing).TestId("refresh-button")
             ).AlignItems(Align.Center).Width(320),
             Dynamic(() => MessageList(Direction)),
-            Row(Directions.Select(d => (Node)RadioButton(d.Label, () => Direction == d.Direction, () => Direction = d.Direction)).ToArray()).Gap(12),
+            Row(Directions.Select(d => (Node)RadioButton(d.Label, () => Direction == d.Direction, () => Direction = d.Direction).Enabled(() => !Refreshing)).ToArray()).Gap(12),
 
             Text("Photos, pulled from the start edge").TextStyle(FluentTextStyles.Subtitle),
             PullToRefreshUI.PullToRefresh(
