@@ -36,9 +36,6 @@ public sealed class FlipViewNode : Layout, IAnimator
     // Ours: a release faster than this (logical pixels a second) finishes the flip it is heading for, as a flick does.
     private const float FlickVelocity = 300;
 
-    // Ours: a pointer that rested longer than this before its release had no speed left.
-    private static readonly TimeSpan VelocityWindow = TimeSpan.FromMilliseconds(100);
-
     // Ours: a press must move this far before it drags the items, so that a tap still clicks what is in them.
     private const float DragThreshold = 4;
 
@@ -67,9 +64,7 @@ public sealed class FlipViewNode : Layout, IAnimator
     private int _gestureIndex;
     private float _gestureOffset;
     private float _gestureDistance; // Towards the next item, in logical pixels.
-    private float _velocity;
-    private TimeSpan _sampleTime;
-    private float _sampleDistance;
+    private FlipViewVelocity _velocity;
     private bool _releasePending;
     private ScrollClaim _scrollClaim;
 
@@ -104,7 +99,8 @@ public sealed class FlipViewNode : Layout, IAnimator
                 .CornerRadius(FluentMetrics.ControlCornerRadius)
                 .FocusVisible(static s => s.FocusVisual())))
             .Focusable()
-            .Draggable(OnDrag, DragThreshold, systemMultiple: 1)
+            .Draggable(OnDrag, DragThreshold, systemMultiple: 1, axis: IsHorizontal ? Orientation.Horizontal : Orientation.Vertical,
+                pointers: DragPointers.All) // Drag.cs: a finger across the axis scrolls the page.
             .OnScroll(OnScroll)
             .OnPointerMoved(OnPointerMoved)
             .OnPointerPressed(OnPointerPressed)
@@ -385,6 +381,9 @@ public sealed class FlipViewNode : Layout, IAnimator
     /// <inheritdoc/>
     bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
     {
+        if (_velocity.IsPending)
+            _velocity.Sample(now, _gestureDistance);
+
         if (_releasePending)
         {
             _releasePending = false;
@@ -626,7 +625,7 @@ public sealed class FlipViewNode : Layout, IAnimator
                 EndGesture();
                 break;
             case DragPhase.Cancelled when _gesture == Gesture.Drag:
-                _velocity = 0;
+                _velocity.Reset();
                 EndGesture();
                 break;
         }
@@ -732,22 +731,15 @@ public sealed class FlipViewNode : Layout, IAnimator
         _gestureIndex = _selected;
         _gestureOffset = _offset;
         _gestureDistance = 0;
-        _velocity = 0;
-        _sampleTime = WindowHost?.Clock.Now ?? default;
-        _sampleDistance = 0;
+        _velocity.Reset();
         return true;
     }
 
     private void TrackGesture(float distance)
     {
         _gestureDistance = distance;
-        if (WindowHost is { } host && host.Clock.Now > _sampleTime)
-        {
-            TimeSpan now = host.Clock.Now;
-            _velocity = (float)((distance - _sampleDistance) / (now - _sampleTime).TotalSeconds);
-            _sampleTime = now;
-            _sampleDistance = distance;
-        }
+        if (WindowHost is { } host && _velocity.Moved())
+            host.Clock.Add(this); // The speed is sampled at the frame (FlipViewVelocity says why).
 
         if (_extent <= 0)
             return;
@@ -773,7 +765,7 @@ public sealed class FlipViewNode : Layout, IAnimator
 
     private void FinishGesture(TimeSpan now)
     {
-        float velocity = now - _sampleTime > VelocityWindow ? 0 : _velocity;
+        float velocity = _velocity.At(now);
         int target = MathF.Abs(velocity) >= FlickVelocity
             ? (int)(velocity > 0 ? MathF.Ceiling(_offset) : MathF.Floor(_offset))
             : (int)MathF.Round(_offset);

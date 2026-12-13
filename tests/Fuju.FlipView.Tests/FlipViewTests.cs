@@ -437,40 +437,102 @@ public sealed class FlipViewTests
         Signal<int> index = new(1);
         using UITest ui = MountFlipView(index);
 
-        // Warm up: a flip each way and a drag.
+        // Warm up: a flip each way.
         index.Value = 2;
         ui.RunAnimations();
         index.Value = 1;
         ui.RunAnimations();
+
         ui.Window.Move(Centre);
         ui.Window.Down(Centre);
-        for (int i = 1; i <= 8; i++)
+        Allocations.AssertNone(20, i =>
         {
             ui.Window.Move(new Point(Centre.X - (i % 4 * 10), Centre.Y));
             ui.Window.Frame();
-        }
-
-        // A background collection still running counts the rest of this thread's allocation context as allocated: finish it first.
-        GC.Collect();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 1; i <= 20; i++)
-        {
-            ui.Window.Move(new Point(Centre.X - (i % 4 * 10), Centre.Y));
-            ui.Window.Frame();
-        }
-
-        Assert.AreEqual(0L, GC.GetAllocatedBytesForCurrentThread() - before, "Dragging.");
+        }, "frames of a drag");
         ui.Window.Up(Centre);
         ui.RunAnimations();
 
         index.Value = 2;
         ui.RunUntilIdle();
-        ui.Window.Frame();
-        ui.Window.Frame();
-        GC.Collect();
-        before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 8; i++)
-            ui.Window.Frame();
-        Assert.AreEqual(0L, GC.GetAllocatedBytesForCurrentThread() - before, "Mid-flip frames.");
+        index.Value = 1;
+        Allocations.AssertNone(8, _ => ui.Window.Frame(), "mid-flip frames");
+    }
+
+    private static UITest MountInScrollView(Signal<int> index, out ScrollViewNode scroll)
+    {
+        ScrollViewNode view = null!;
+        UITest ui = UITest.Mount(() => view = ScrollView(Column(
+            FlipViewUI.FlipView(() => new[] { 0, 1, 2, 3, 4 }, () => index.Value, i => index.Value = i,
+                    static n => Text($"Item {n}").TestId($"item-{n}"))
+                .Width(Width).Height(Height).AccessibleName("Photos").TestId("flip"),
+            Stack().Height(600))).Height(Height + 2 * Inset), new Size(300, Height + 2 * Inset));
+        scroll = view;
+        return ui;
+    }
+
+    [TestMethod]
+    public void ATouchSwipeFlips()
+    {
+        Signal<int> index = new(1);
+        using UITest ui = MountFlipView(index);
+
+        ui.Swipe(ui.FindByTestId("flip"), -Width * 0.7f, 0);
+        ui.RunAnimations();
+
+        Assert.AreEqual(2, index.Value);
+    }
+
+    [TestMethod]
+    public void AVerticalTouchDragScrollsThePageInsteadOfFlipping()
+    {
+        Signal<int> index = new(1);
+        using UITest ui = MountInScrollView(index, out ScrollViewNode scroll);
+
+        ui.Swipe(ui.FindByTestId("flip"), 0, -40);
+        ui.RunAnimations();
+
+        Assert.IsGreaterThan(0f, scroll.ScrollOffset.Y);
+        Assert.AreEqual(1, index.Value);
+    }
+
+    [TestMethod]
+    public void AClickSurvivesASmallMouseMove()
+    {
+        Signal<int> index = new(1);
+        int clicks = 0;
+        using UITest ui = UITest.Mount(() => Column(
+            FlipViewUI.FlipView(() => new[] { 0, 1, 2 }, () => index.Value, i => index.Value = i,
+                    n => Button($"Item {n}", () => clicks++).TestId($"item-{n}").Width(Width).Height(Height))
+                .Width(Width).Height(Height).TestId("flip")).Padding(Inset), new Size(300, 200));
+
+        ui.Window.Move(Centre);
+        ui.Window.Down(Centre);
+        ui.Window.Move(new Point(Centre.X + 2, Centre.Y + 1));
+        ui.Window.Up(new Point(Centre.X + 2, Centre.Y + 1));
+        ui.RunAnimations();
+
+        Assert.AreEqual(1, clicks);
+        Assert.AreEqual(1, index.Value);
+    }
+
+    [TestMethod]
+    public void AFlickWithRealTimingFlipsWhenNoFrameRunsBetweenTheMoves()
+    {
+        Signal<int> index = new(1);
+        using UITest ui = MountFlipView(index);
+
+        // 60 px in about 50 ms, well short of halfway: the pointer's moves arrive between frames, as they do on a device.
+        Touch(ui, PointerEventKind.Down, Centre);
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Touch(ui, PointerEventKind.Move, new Point(Centre.X - 20, Centre.Y));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Touch(ui, PointerEventKind.Move, new Point(Centre.X - 40, Centre.Y));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Touch(ui, PointerEventKind.Move, new Point(Centre.X - 60, Centre.Y));
+        Touch(ui, PointerEventKind.Up, new Point(Centre.X - 60, Centre.Y));
+        ui.RunAnimations();
+
+        Assert.AreEqual(2, index.Value);
     }
 }
