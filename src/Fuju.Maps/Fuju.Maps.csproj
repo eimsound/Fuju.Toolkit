@@ -13,6 +13,7 @@
   <ItemGroup>
     <Using Include="Fuju.Animation" />
     <Using Include="Fuju.Graphics" />
+    <Using Include="Fuju.Typography" />
   </ItemGroup>
 
   <ItemGroup>

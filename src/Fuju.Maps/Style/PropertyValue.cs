@@ -247,4 +247,94 @@ internal sealed class PropertyValue<T>
 
     /// <summary>Where a zoom falls on a composite property's curve: the stop at or below and the factor towards the next.</summary>
     public void Locate(double zoom, out int stop, out double factor) => _curve!.Locate(zoom, out stop, out factor);
+
+    // ---- Paint kept per feature ----
+
+    /// <summary>
+    /// What a feature keeps of this property when its tile is built: its value for a source property (or a general one,
+    /// at the tile's zoom), its outputs at each zoom stop for a composite one, nothing otherwise. Unlike maplibre-gl-js
+    /// v6.22.0 src/data/program_configuration.ts CompositeExpressionBinder, which evaluates at the tile's zoom and the next
+    /// and interpolates between them, every stop is kept, so the value is the expression's at any zoom the tile is shown at.
+    /// </summary>
+    public PaintSlot<T> Capture(EvaluationContext context)
+    {
+        switch (Kind)
+        {
+            case PropertyKind.Source:
+            case PropertyKind.General:
+                return new PaintSlot<T>(EvaluateFeature(context), null);
+            case PropertyKind.Composite:
+                T[] stops = new T[StopCount];
+                for (int i = 0; i < stops.Length; i++)
+                    stops[i] = EvaluateStop(i, context);
+                return new PaintSlot<T>(default!, stops);
+            default:
+                return default;
+        }
+    }
+
+    /// <summary>What is the same for every feature in a frame: the value of a constant or camera property, where a composite one's zoom falls.</summary>
+    public PaintFrame<T> Prepare(double zoom, EvaluationContext context)
+    {
+        if (Kind == PropertyKind.Composite)
+        {
+            Locate(zoom, out int stop, out double factor);
+            return new PaintFrame<T>(default!, stop, factor);
+        }
+
+        return new PaintFrame<T>(IsDataDriven ? Default : Evaluate(zoom, context), 0, 0);
+    }
+
+    /// <summary>A feature's value in a frame.</summary>
+    public T Resolve(in PaintSlot<T> slot, in PaintFrame<T> frame)
+    {
+        switch (Kind)
+        {
+            case PropertyKind.Source:
+            case PropertyKind.General:
+                return slot.Value;
+            case PropertyKind.Composite:
+                T[] stops = slot.Stops!;
+                if (frame.Factor == 0 || frame.Stop >= stops.Length - 1)
+                    return stops[frame.Stop];
+                return Type.Mix(stops[frame.Stop], stops[frame.Stop + 1], frame.Factor);
+            default:
+                return frame.Value;
+        }
+    }
+
+    /// <summary>Whether two features keep the same paint, so that they can be drawn as one.</summary>
+    public bool Same(in PaintSlot<T> a, in PaintSlot<T> b)
+    {
+        EqualityComparer<T> comparer = EqualityComparer<T>.Default;
+        if (a.Stops is null || b.Stops is null)
+            return a.Stops == b.Stops && comparer.Equals(a.Value, b.Value);
+        if (a.Stops.Length != b.Stops.Length)
+            return false;
+        for (int i = 0; i < a.Stops.Length; i++)
+        {
+            if (!comparer.Equals(a.Stops[i], b.Stops[i]))
+                return false;
+        }
+
+        return true;
+    }
+}
+
+/// <summary>What a feature keeps of a data-driven paint property: see <see cref="PropertyValue{T}.Capture"/>.</summary>
+internal readonly struct PaintSlot<T>(T value, T[]? stops)
+{
+    public T Value { get; } = value;
+
+    public T[]? Stops { get; } = stops;
+}
+
+/// <summary>A paint property's state for one frame: see <see cref="PropertyValue{T}.Prepare"/>.</summary>
+internal readonly struct PaintFrame<T>(T value, int stop, double factor)
+{
+    public T Value { get; } = value;
+
+    public int Stop { get; } = stop;
+
+    public double Factor { get; } = factor;
 }

@@ -55,6 +55,13 @@ internal sealed class PropertyReader
     /// <summary>Whether the property is set at all.</summary>
     public bool Has(string name) => _json?.Get(name) is not null;
 
+    /// <summary>Records that a property set in the style is read but not drawn, and why.</summary>
+    public void NotDrawn(string name, string reason)
+    {
+        if (Has(name))
+            _diagnostics.Add(new StyleDiagnostic(_path + "." + name, "Read but not drawn: " + reason));
+    }
+
     /// <summary>Notes a property as read without taking its value: one handled elsewhere.</summary>
     public void Skip(string name) => _read.Add(name);
 
@@ -110,6 +117,22 @@ internal abstract class StyleLayer
     public double MaxZoom { get; }
 
     public Expression? Filter { get; private set; }
+
+    /// <summary>
+    /// Whether the layer is left undrawn: it needs something Fuju cannot draw yet (a dash or a pattern), and drawing it
+    /// without would draw something else (a solid line, a black fill).
+    /// </summary>
+    public bool IsUndrawn { get; private set; }
+
+    /// <summary>Leaves the layer undrawn when a property is set, recording why.</summary>
+    protected void UndrawnIf(PropertyReader paint, string name, string reason)
+    {
+        if (!paint.Has(name))
+            return;
+        IsUndrawn = true;
+        paint.Skip(name);
+        paint.NotDrawn(name, reason + " The layer is not drawn.");
+    }
 
     public bool IsVisible { get; private set; } = true;
 
@@ -227,6 +250,7 @@ internal sealed class BackgroundStyleLayer(JsonValue json, int index) : StyleLay
     {
         Color = paint.Color("background-color", Black);
         Opacity = paint.Number("background-opacity", 1);
+        UndrawnIf(paint, "background-pattern", "Fuju has no pattern brush, and sprites are not loaded.");
     }
 }
 
@@ -260,6 +284,8 @@ internal sealed class FillStyleLayer(JsonValue json, int index) : StyleLayer(Sty
         OutlineColor = paint.Color("fill-outline-color", Black);
         Translate = paint.Read("fill-translate", new NumberArrayType(2), [0, 0], true);
         TranslateAnchor = paint.Enum("fill-translate-anchor", TranslateAnchors, 0);
+        paint.NotDrawn("fill-translate", "not yet in this map.");
+        UndrawnIf(paint, "fill-pattern", "Fuju has no pattern brush, and sprites are not loaded.");
     }
 }
 
@@ -314,6 +340,13 @@ internal sealed class LineStyleLayer(JsonValue json, int index) : StyleLayer(Sty
         DashArray = paint.Read("line-dasharray", new NumberArrayType(0), [], false);
         Translate = paint.Read("line-translate", new NumberArrayType(2), [0, 0], true);
         TranslateAnchor = paint.Enum("line-translate-anchor", TranslateAnchors, 0);
+                UndrawnIf(paint, "line-dasharray", "Fuju strokes have no dashes.");
+        UndrawnIf(paint, "line-pattern", "Fuju has no pattern brush, and sprites are not loaded.");
+        UndrawnIf(paint, "line-gradient", "not yet in this map.");
+        paint.NotDrawn("line-gap-width", "not yet in this map.");
+        paint.NotDrawn("line-offset", "not yet in this map.");
+        paint.NotDrawn("line-blur", "not yet in this map.");
+        paint.NotDrawn("line-translate", "not yet in this map.");
     }
 }
 
@@ -352,6 +385,8 @@ internal sealed class CircleStyleLayer(JsonValue json, int index) : StyleLayer(S
         StrokeOpacity = paint.Number("circle-stroke-opacity", 1);
         Translate = paint.Read("circle-translate", new NumberArrayType(2), [0, 0], true);
         TranslateAnchor = paint.Enum("circle-translate-anchor", TranslateAnchors, 0);
+        paint.NotDrawn("circle-blur", "not yet in this map.");
+        paint.NotDrawn("circle-translate", "not yet in this map.");
         paint.Skip("circle-pitch-scale");
         paint.Skip("circle-pitch-alignment");
     }
@@ -458,6 +493,9 @@ internal sealed class SymbolStyleLayer(JsonValue json, int index) : StyleLayer(S
         TextHaloBlur = paint.Number("text-halo-blur", 0);
         TextTranslate = paint.Read("text-translate", new NumberArrayType(2), [0, 0], true);
         paint.Skip("text-translate-anchor");
+        paint.NotDrawn("text-halo-width", "Fuju gives no glyph outlines to draw a halo with.");
+        paint.NotDrawn("text-halo-blur", "Fuju gives no glyph outlines to draw a halo with.");
+        paint.NotDrawn("text-translate", "not yet in this map.");
     }
 }
 
