@@ -1,4 +1,5 @@
 using Fuju.Graphics;
+using Fuju.Platform;
 using Fuju.Testing;
 using Fuju.Theming;
 using static Fuju.Camera.CameraUI;
@@ -29,7 +30,7 @@ public sealed class SimulatedCameraTests
         {
             CameraPreviewNode preview = CameraPreview().TestId("preview");
             return Column(configure is null ? preview : configure(preview)).Padding(0);
-        }, new Size(320, 240));
+        }, new Size(320, 240)).Granted();
         ui.AdvanceTime(Refresh);
         return ui;
     }
@@ -62,19 +63,17 @@ public sealed class SimulatedCameraTests
         using (UITest ui = Mount())
             Assert.AreEqual(CameraStatus.NoCamera, Preview(ui).Status);
 
-        Cameras.Simulate([new SimulatedCamera("Desk")], CameraPermission.Denied);
-        using (UITest ui = Mount())
+        Cameras.Simulate([new SimulatedCamera("Desk")]);
+        using (UITest ui = UITest.Mount(() => Column(CameraPreview().TestId("preview"), Text(() => Cameras.Permission.Status.ToString()).TestId("permission")), new Size(320, 240)))
         {
+            ui.Answer(PermissionStatus.Denied);
             Assert.AreEqual(CameraStatus.PermissionDenied, Preview(ui).Status);
-            Assert.AreEqual(CameraPermission.Denied, Cameras.Permission);
+            ui.Expect("permission").HasText("Denied");
         }
 
-        Cameras.Simulate([new SimulatedCamera("Desk")], CameraPermission.NotDetermined);
         using (UITest ui = Mount())
         {
-            ui.RunUntilIdle();
             ui.AdvanceTime(Refresh);
-            Assert.AreEqual(CameraPermission.Granted, Cameras.Permission, "The preview asked, and a simulated user allowed it.");
             Assert.AreEqual(CameraStatus.Running, Preview(ui).Status);
         }
     }

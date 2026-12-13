@@ -1,3 +1,5 @@
+using Fuju.Platform;
+
 namespace Fuju.Camera;
 
 /// <summary>Why a capture stopped.</summary>
@@ -29,11 +31,11 @@ internal interface ICameraStreamListener
 /// </summary>
 internal interface ICameraBackend
 {
-    /// <summary>The permission as the system has it now; cheap, called on the UI thread.</summary>
-    CameraPermission Permission { get; }
-
-    /// <summary>Asks the user where the system asks; completes on any thread with the answer.</summary>
-    Task<CameraPermission> RequestPermissionAsync();
+    /// <summary>
+    /// The system's own code for the camera permission, or <see langword="null"/> where the core answers (Android, Windows)
+    /// or the system asks nothing.
+    /// </summary>
+    PermissionSource? PermissionSource { get; }
 
     /// <summary>
     /// Starts following the cameras: <paramref name="changed"/> is called on any thread whenever the list or the
@@ -64,6 +66,9 @@ internal static class CameraBackends
     private static bool s_resolved;
     private static ICameraBackend? s_override;
     private static bool s_overridden;
+
+    /// <summary>The permission source of the system's own backend (not an override): it asks the system, so tests never reach it.</summary>
+    internal static PermissionSource? SystemPermissionSource => System?.PermissionSource;
 
     /// <summary>The backend in use, or <see langword="null"/> where the system has none this package can use.</summary>
     public static ICameraBackend? Current => s_overridden ? s_override : System;

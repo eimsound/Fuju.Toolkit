@@ -1,24 +1,5 @@
 namespace Fuju.Camera;
 
-/// <summary>Whether the application may use the cameras.</summary>
-public enum CameraPermission : byte
-{
-    /// <summary>
-    /// The user has not been asked yet. <see cref="Cameras.RequestPermissionAsync"/> asks, and a preview asks when it
-    /// starts.
-    /// </summary>
-    NotDetermined = 0,
-
-    /// <summary>The user or the system allows it.</summary>
-    Granted = 1,
-
-    /// <summary>
-    /// The user refused, or the system does not allow it (a policy, a privacy setting); only the user can change it, in
-    /// the system's settings.
-    /// </summary>
-    Denied = 2,
-}
-
 /// <summary>What a <see cref="CameraPreviewNode"/> is doing.</summary>
 public enum CameraStatus : byte
 {

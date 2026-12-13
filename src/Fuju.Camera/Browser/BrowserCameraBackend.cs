@@ -51,7 +51,7 @@ internal static unsafe class BrowserCamera
 /// hidden video element registered with the web host's external image table, and each new video frame is drawn as an
 /// external texture over that element: the browser copies the picture into the texture on the GPU, once a frame.
 /// </summary>
-internal sealed unsafe class BrowserCameraBackend : ICameraBackend
+internal sealed unsafe class BrowserCameraBackend : ICameraBackend, ICameraPermission
 {
     private static BrowserCameraBackend? s_instance;
     private static char* s_scratch;
@@ -59,7 +59,7 @@ internal sealed unsafe class BrowserCameraBackend : ICameraBackend
 
     private readonly Dictionary<int, BrowserCaptureStream> _streams = [];
     private Action? _changed;
-    private TaskCompletionSource<CameraPermission>? _request;
+    private TaskCompletionSource<PermissionStatus>? _request;
     private int _nextStream = 1;
 
     private BrowserCameraBackend()
@@ -89,16 +89,28 @@ internal sealed unsafe class BrowserCameraBackend : ICameraBackend
         return s_instance;
     }
 
-    public CameraPermission Permission => (CameraPermission)BrowserCamera.fuju_camera_permission();
+    private PermissionSource? _source;
 
-    public Task<CameraPermission> RequestPermissionAsync()
+    // The core reads the status through the Permissions API (WebPermission), but a browser asks only when getUserMedia
+    // is used, which this source does: the platform's request is null.
+    public PermissionSource? PermissionSource => _source ??= new CameraPermissionSource(this);
+
+    // JS: 0 not determined, 1 granted, 2 denied.
+    public PermissionStatus Query() => BrowserCamera.fuju_camera_permission() switch
     {
-        if (Permission != CameraPermission.NotDetermined)
-            return Task.FromResult(Permission);
+        1 => PermissionStatus.Granted,
+        2 => PermissionStatus.Denied,
+        _ => PermissionStatus.NotDetermined,
+    };
+
+    public Task<PermissionStatus> RequestAsync()
+    {
+        if (Query() != PermissionStatus.NotDetermined)
+            return Task.FromResult(Query());
         if (_request is { } pending)
             return pending.Task;
-        _request = new TaskCompletionSource<CameraPermission>(TaskCreationOptions.RunContinuationsAsynchronously);
-        Task<CameraPermission> task = _request.Task;
+        _request = new TaskCompletionSource<PermissionStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<PermissionStatus> task = _request.Task;
         BrowserCamera.fuju_camera_request();
         return task;
     }
@@ -212,9 +224,9 @@ internal sealed unsafe class BrowserCameraBackend : ICameraBackend
     {
         if (s_instance is not { } backend)
             return;
-        TaskCompletionSource<CameraPermission>? request = backend._request;
+        TaskCompletionSource<PermissionStatus>? request = backend._request;
         backend._request = null;
-        request?.TrySetResult((CameraPermission)state);
+        request?.TrySetResult(state switch { 1 => PermissionStatus.Granted, 2 => PermissionStatus.Denied, _ => PermissionStatus.NotDetermined });
         try
         {
             backend._changed?.Invoke();

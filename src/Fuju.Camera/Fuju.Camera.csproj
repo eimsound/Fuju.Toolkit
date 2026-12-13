@@ -8,8 +8,8 @@
   </PropertyGroup>
 
   <!--
-    net11.0 for every system but Android, whose camera permission and activity lifecycle are reached through the Android
-    bindings: net11.0-android, built where the .NET android workload is installed (-p:FujuCameraAndroid=false builds
+    net11.0 for every system but Android, whose manifest declarations (UsesPermission, UsesFeature) are the Android
+    bindings' attributes: net11.0-android, built where the .NET android workload is installed (-p:FujuCameraAndroid=false builds
     without it where it is).
   -->
   <PropertyGroup>
@@ -34,6 +34,7 @@
 
   <ItemGroup>
     <Using Include="Fuju.Graphics" />
+    <Using Include="Fuju.Platform" />
     <Using Include="Fuju.Theming" />
     <InternalsVisibleTo Include="Fuju.Camera.Tests" />
   </ItemGroup>

@@ -99,10 +99,10 @@ internal sealed partial class CameraDemo : Component
                 .TextStyle(FluentTextStyles.Body),
             UI.Wrap(
                 Dynamic(() => ComboBox(() => Chosen, v => Chosen = v, Choices()).Width(260).AccessibleName("Camera")),
-                Button("Ask for permission", () => _ = Cameras.RequestPermissionAsync()),
+                Button("Ask for permission", () => _ = Cameras.Permission.RequestAsync()),
                 Button("Take a still", () => TakeStill(preview))
             ).Gap(items: 12, lines: 8),
-            Text(() => $"Permission: {Cameras.Permission}").TestId("permission"),
+            Text(() => $"Permission: {Cameras.Permission.Status}").TestId("permission"),
             Text(() => Describe(preview)).Wrap().TestId("status"),
             preview,
             Text(() => Still).TestId("still"),

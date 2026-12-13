@@ -27,9 +27,8 @@ internal sealed unsafe class MediaFoundationBackend : ICameraBackend
         return new MediaFoundationBackend();
     }
 
-    public CameraPermission Permission => CameraPermission.Granted;
-
-    public Task<CameraPermission> RequestPermissionAsync() => Task.FromResult(CameraPermission.Granted);
+    // Windows' privacy setting is read by the core (SystemPermission.WindowsCapability).
+    public PermissionSource? PermissionSource => null;
 
     public void Watch(Action changed)
     {

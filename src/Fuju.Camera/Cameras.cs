@@ -6,7 +6,7 @@ namespace Fuju.Camera;
 /// </summary>
 /// <remarks>
 /// On a system without camera support this package can use, <see cref="IsSupported"/> is <see langword="false"/>, the
-/// list is empty, and asking for permission answers <see cref="CameraPermission.Denied"/> without asking anyone.
+/// list is empty, and the previews say <see cref="CameraStatus.Unsupported"/>.
 /// </remarks>
 public static class Cameras
 {
@@ -20,30 +20,33 @@ public static class Cameras
     /// </summary>
     public static IReadOnlyList<CameraDevice> Devices => CameraRegistry.Instance.Devices;
 
-    /// <summary>Whether the application may use the cameras; tracked. Read on the UI thread.</summary>
-    public static CameraPermission Permission => CameraRegistry.Instance.Permission;
-
     /// <summary>
-    /// Asks for permission to use the cameras, as the system asks: its prompt on macOS, iOS, Android, the web and Linux's
-    /// camera portal; on Windows, whose privacy setting has no prompt for desktop applications, the answer is the
-    /// setting. Answers at once when the user has already answered. <see cref="Permission"/> follows the answer.
+    /// The permission to use the cameras, Fuju's own: <see cref="SystemPermission.Status"/> (tracked) says whether the user
+    /// allows it, <see cref="SystemPermission.RequestAsync"/> asks where the system asks (a prompt on macOS, iOS, Android
+    /// and the web, Linux's camera portal; Windows has none for desktop applications, its privacy setting is the
+    /// answer), and <see cref="SystemPermission.OpenSettingsAsync"/> shows the system's settings. A preview asks by
+    /// itself, once, when it is shown. On macOS and iOS an application that gives no <c>NSCameraUsageDescription</c>
+    /// is never asked for the camera (the system would end it): the status is <see cref="PermissionStatus.Denied"/>.
+    /// In a test, the test platform answers for it by the name <c>"camera"</c>.
     /// </summary>
-    /// <returns>The permission after asking.</returns>
-    public static Task<CameraPermission> RequestPermissionAsync() => CameraRegistry.Instance.RequestPermissionAsync();
+    public static SystemPermission Permission { get; } = new("camera", new SystemCameraPermissionSource())
+    {
+        AndroidPermissions = ["android.permission.CAMERA"],
+        WebPermission = "camera",
+        WindowsCapability = "webcam",
+    };
 
     /// <summary>
     /// Puts simulated cameras in place of the system's, for tests, demonstrations and screenshots: <see cref="Devices"/>
-    /// lists them, <see cref="Permission"/> is <paramref name="permission"/> (a request grants one not determined), and a
-    /// preview shows their test picture. No hardware is touched and nothing is asked of the user; with no cameras, the
-    /// previews say <see cref="CameraStatus.NoCamera"/>. Call it before any preview is shown (a test's start, an
+    /// lists them, and a preview shows their test picture. No hardware is touched. The permission is not simulated: a test
+    /// platform answers for it by its name, see <see cref="Permission"/>. With no cameras, the previews say <see cref="CameraStatus.NoCamera"/>. Call it before any preview is shown (a test's start, an
     /// application's first window); <see cref="UseSystemCameras"/> goes back.
     /// </summary>
     /// <param name="cameras">The cameras, the default first; none for a system without cameras.</param>
-    /// <param name="permission">The permission to use them.</param>
-    public static void Simulate(IEnumerable<SimulatedCamera> cameras, CameraPermission permission = CameraPermission.Granted)
+    public static void Simulate(IEnumerable<SimulatedCamera> cameras)
     {
         ArgumentNullException.ThrowIfNull(cameras);
-        CameraBackends.Override(new SimulatedBackend([.. cameras], permission));
+        CameraBackends.Override(new SimulatedBackend([.. cameras]));
     }
 
     /// <summary>Goes back to the system's cameras after <see cref="Simulate"/>; call it while no preview is shown.</summary>
@@ -57,18 +60,16 @@ internal sealed class CameraRegistry : Observable
 
     private readonly ICameraBackend? _backend;
     private CameraDevice[] _devices = [];
-    private byte _permission;
     private int _changes;
     private bool _watching;
     private AppWindow? _poster;
-    private Task<CameraPermission>? _request;
     private int _refreshQueued;
     private Action? _refresh;
+    private PermissionStatus _listedFor;
 
     private CameraRegistry(ICameraBackend? backend)
     {
         _backend = backend;
-        _permission = (byte)(backend?.Permission ?? CameraPermission.Denied);
     }
 
     public static CameraRegistry Instance => s_instance ??= new CameraRegistry(CameraBackends.Current);
@@ -86,16 +87,16 @@ internal sealed class CameraRegistry : Observable
         get
         {
             EnsureWatching();
-            return Get(ref _devices);
-        }
-    }
+            // A system that lists cameras only once the application may use them (Linux's portal) lists them again
+            // when the answer comes, whoever asked: a read of the status, which the reader then follows.
+            PermissionStatus status = Cameras.Permission.Status;
+            if (status != _listedFor && _backend is not null)
+            {
+                _listedFor = status;
+                _devices = _backend.ListDevices();
+            }
 
-    public CameraPermission Permission
-    {
-        get
-        {
-            EnsureWatching();
-            return (CameraPermission)Get(ref _permission);
+            return Get(ref _devices);
         }
     }
 
@@ -109,32 +110,6 @@ internal sealed class CameraRegistry : Observable
         }
     }
 
-    public Task<CameraPermission> RequestPermissionAsync()
-    {
-        if (_backend is null)
-            return Task.FromResult(CameraPermission.Denied);
-        EnsureWatching();
-        return _request ??= Request(_backend);
-    }
-
-    private async Task<CameraPermission> Request(ICameraBackend backend)
-    {
-        try
-        {
-            CameraPermission answer = await backend.RequestPermissionAsync().ConfigureAwait(false);
-            Post(() =>
-            {
-                Set(ref _permission, (byte)answer);
-                Refresh();
-            });
-            return answer;
-        }
-        finally
-        {
-            _request = null;
-        }
-    }
-
     private void EnsureWatching()
     {
         if (_watching || _backend is null)
@@ -143,8 +118,8 @@ internal sealed class CameraRegistry : Observable
         if (_poster is null)
             AppWindow.TryGetCurrent(out _poster);
         _devices = _backend.ListDevices();
-        _permission = (byte)_backend.Permission;
         _backend.Watch(OnBackendChanged);
+        _listedFor = Cameras.Permission.Status;
     }
 
     private void OnBackendChanged()
@@ -158,7 +133,7 @@ internal sealed class CameraRegistry : Observable
         });
     }
 
-    /// <summary>Reads the list and the permission again; on the UI thread.</summary>
+    /// <summary>Reads the list again; on the UI thread.</summary>
     private void Refresh()
     {
         if (_backend is null)
@@ -166,7 +141,6 @@ internal sealed class CameraRegistry : Observable
         CameraDevice[] devices = _backend.ListDevices();
         if (!SameDevices(devices, _devices))
             Set(ref _devices, devices);
-        Set(ref _permission, (byte)_backend.Permission);
         Set(ref _changes, _changes + 1);
     }
 

@@ -51,12 +51,9 @@ internal sealed class SimulatedBackend : ICameraBackend
 {
     private readonly SimulatedCamera[] _cameras;
     private readonly CameraDevice[] _devices;
-    private CameraPermission _permission;
-
-    public SimulatedBackend(SimulatedCamera[] cameras, CameraPermission permission)
+    public SimulatedBackend(SimulatedCamera[] cameras)
     {
         _cameras = cameras;
-        _permission = permission;
         _devices = new CameraDevice[cameras.Length];
         for (int i = 0; i < cameras.Length; i++)
         {
@@ -66,15 +63,8 @@ internal sealed class SimulatedBackend : ICameraBackend
         }
     }
 
-    public CameraPermission Permission => _permission;
-
-    /// <summary>Not determined yet: granted, as a user who allows the camera answers.</summary>
-    public Task<CameraPermission> RequestPermissionAsync()
-    {
-        if (_permission == CameraPermission.NotDetermined)
-            _permission = CameraPermission.Granted;
-        return Task.FromResult(_permission);
-    }
+    /// <summary>None: a test platform answers for the permission by its name (<c>"camera"</c>).</summary>
+    public PermissionSource? PermissionSource => null;
 
     public void Watch(Action changed)
     {

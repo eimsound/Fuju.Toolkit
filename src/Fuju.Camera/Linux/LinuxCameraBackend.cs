@@ -6,7 +6,7 @@ namespace Fuju.Camera.Linux;
 /// <c>/dev/video*</c> nodes. Frames reach the window as NV12 in CPU memory (PipeWire's or the driver's mapped
 /// buffers), which it uploads into a video texture: one copy, to the GPU. YUY2 cameras are converted to NV12 first.
 /// </summary>
-internal sealed class LinuxCameraBackend : ICameraBackend
+internal sealed class LinuxCameraBackend : ICameraBackend, ICameraPermission
 {
     private enum Mode
     {
@@ -19,8 +19,8 @@ internal sealed class LinuxCameraBackend : ICameraBackend
     private readonly Lock _lock = new();
     private PipeWireCameras? _pipewire;
     private Action? _changed;
-    private CameraPermission _portalPermission = CameraPermission.NotDetermined;
-    private Task<CameraPermission>? _request;
+    private PermissionStatus _portalPermission = PermissionStatus.NotDetermined;
+    private Task<PermissionStatus>? _request;
     private bool _accessDenied;
 
     private LinuxCameraBackend(Mode mode, PipeWireCameras? pipewire)
@@ -50,22 +50,27 @@ internal sealed class LinuxCameraBackend : ICameraBackend
         return new LinuxCameraBackend(Mode.V4L2, null);
     }
 
-    public CameraPermission Permission => _mode switch
+    private PermissionSource? _source;
+
+    // The desktop has no settings page for the portal's answer: SettingsUri stays null.
+    public PermissionSource? PermissionSource => _source ??= new CameraPermissionSource(this);
+
+    public PermissionStatus Query() => _mode switch
     {
         Mode.Portal => _portalPermission,
-        Mode.V4L2 => _accessDenied ? CameraPermission.Denied : CameraPermission.Granted,
-        _ => CameraPermission.Granted,
+        Mode.V4L2 => _accessDenied ? PermissionStatus.Denied : PermissionStatus.Granted,
+        _ => PermissionStatus.Granted,
     };
 
-    public Task<CameraPermission> RequestPermissionAsync()
+    public Task<PermissionStatus> RequestAsync()
     {
-        if (_mode != Mode.Portal || _portalPermission != CameraPermission.NotDetermined)
-            return Task.FromResult(Permission);
+        if (_mode != Mode.Portal || _portalPermission != PermissionStatus.NotDetermined)
+            return Task.FromResult(Query());
         lock (_lock)
         {
             if (_request is not null)
                 return _request;
-            var answer = new TaskCompletionSource<CameraPermission>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var answer = new TaskCompletionSource<PermissionStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
             var thread = new Thread(() => AskPortal(answer)) { IsBackground = true, Name = "Camera portal" };
             thread.Start();
             return _request = answer.Task;
@@ -73,13 +78,13 @@ internal sealed class LinuxCameraBackend : ICameraBackend
     }
 
     /// <summary>On a thread of its own: asks the portal, and on access connects to the PipeWire remote it gives.</summary>
-    private void AskPortal(TaskCompletionSource<CameraPermission> answer)
+    private void AskPortal(TaskCompletionSource<PermissionStatus> answer)
     {
-        CameraPermission permission;
+        PermissionStatus permission;
         try
         {
             int response = CameraPortal.RequestAccess(out int remote);
-            permission = response == 0 ? CameraPermission.Granted : CameraPermission.Denied;
+            permission = response == 0 ? PermissionStatus.Granted : PermissionStatus.Denied;
             if (remote >= 0)
             {
                 PipeWireCameras? pipewire = PipeWireCameras.Connect(remote);
@@ -96,7 +101,7 @@ internal sealed class LinuxCameraBackend : ICameraBackend
         }
         catch (Exception)
         {
-            permission = CameraPermission.Denied;
+            permission = PermissionStatus.Denied;
         }
 
         _portalPermission = permission;

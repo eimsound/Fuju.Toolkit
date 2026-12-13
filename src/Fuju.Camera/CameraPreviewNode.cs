@@ -187,7 +187,8 @@ public sealed class CameraPreviewNode : Node
             return;
         }
 
-        CameraPermission permission = registry.Permission;
+        SystemPermission permission = Cameras.Permission;
+        PermissionStatus status = permission.Status;
         IReadOnlyList<CameraDevice> devices = registry.Devices;
         int changes = registry.Changes;
         CameraDevice? wanted = _state.Device;
@@ -201,19 +202,19 @@ public sealed class CameraPreviewNode : Node
             return;
         }
 
-        if (permission == CameraPermission.NotDetermined)
+        if (status == PermissionStatus.NotDetermined)
         {
             Stop(CameraStatus.AwaitingPermission);
             if (!_askedPermission)
             {
                 _askedPermission = true;
-                _ = registry.RequestPermissionAsync();
+                _ = permission.RequestAsync();
             }
 
             return;
         }
 
-        if (permission == CameraPermission.Denied)
+        if (status is PermissionStatus.Denied or PermissionStatus.Restricted)
         {
             Stop(CameraStatus.PermissionDenied);
             return;

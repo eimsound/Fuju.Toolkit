@@ -1,5 +1,7 @@
 using Fuju.Accessibility;
+using Fuju.Fluent;
 using Fuju.Graphics;
+using Fuju.Platform;
 using Fuju.Testing;
 using Fuju.Theming;
 using static Fuju.Camera.CameraUI;
@@ -34,8 +36,14 @@ public sealed class CameraPreviewTests
         {
             CameraPreviewNode preview = CameraPreview().TestId("preview");
             return Column(configure is null ? preview : configure(preview)).Padding(0);
-        }, new Size(320, 240));
+        }, new Size(320, 240)).Granted();
     }
+
+    /// <summary>A preview and what a user sees of the permission: its status, and a button to its settings. (A permission is read in a window's scope.)</summary>
+    private static UITest MountAsking() => UITest.Mount(() => Column(
+        Text(() => Cameras.Permission.Status.ToString()).TestId("permission"),
+        Show(() => Cameras.Permission.CanOpenSettings, () => Button("Open settings", () => _ = Cameras.Permission.OpenSettingsAsync())),
+        CameraPreview().TestId("preview")), new Size(320, 240));
 
     private static CameraPreviewNode Preview(UITest ui) => ui.FindByTestId<CameraPreviewNode>("preview");
 
@@ -45,20 +53,18 @@ public sealed class CameraPreviewTests
     [TestMethod]
     public void APreviewAsksForPermissionOnceAndOpensTheCameraWhenGranted()
     {
-        _camera.CurrentPermission = CameraPermission.NotDetermined;
         _camera.Plug(SyntheticCamera.Device("a"));
-        using UITest ui = Mount();
+        using UITest ui = MountAsking();
 
         Assert.AreEqual(CameraStatus.AwaitingPermission, Preview(ui).Status);
-        Assert.AreEqual(1, _camera.PermissionRequests);
+        CollectionAssert.AreEqual(new[] { "camera" }, ui.Platform.PermissionRequests);
         Assert.AreEqual(0, _camera.Streams.Count);
 
-        _camera.Answer(CameraPermission.Granted);
-        ui.RunUntilIdle();
-        Assert.AreEqual(CameraPermission.Granted, Cameras.Permission);
+        ui.Answer(PermissionStatus.Granted);
+        ui.Expect("permission").HasText("Granted");
         Assert.AreEqual(CameraStatus.Starting, Preview(ui).Status);
         Assert.IsNotNull(_camera.Open);
-        Assert.AreEqual(1, _camera.PermissionRequests);
+        Assert.AreEqual(1, ui.Platform.PermissionRequests.Count, "Asked once.");
 
         _camera.Open.PushNv12();
         Refreshes(ui);
@@ -66,16 +72,47 @@ public sealed class CameraPreviewTests
     }
 
     [TestMethod]
-    public void ARefusedPermissionKeepsTheCameraClosed()
+    public void ARefusedPermissionKeepsTheCameraClosedUntilTheUserAllowsItInSettings()
     {
-        _camera.CurrentPermission = CameraPermission.NotDetermined;
         _camera.Plug(SyntheticCamera.Device("a"));
-        using UITest ui = Mount();
+        using UITest ui = MountAsking();
 
-        _camera.Answer(CameraPermission.Denied);
-        ui.RunUntilIdle();
+        ui.Answer(PermissionStatus.Denied);
         Assert.AreEqual(CameraStatus.PermissionDenied, Preview(ui).Status);
         Assert.AreEqual(0, _camera.Streams.Count);
+
+        ui.Click(ui.FindByText("Open settings"));
+        CollectionAssert.AreEqual(new[] { "camera" }, ui.Platform.OpenedPermissionSettings);
+
+        ui.Platform.SetPermission("camera", PermissionStatus.Granted);
+        ui.RunUntilIdle();
+        Assert.AreEqual(CameraStatus.Starting, Preview(ui).Status);
+        Assert.IsNotNull(_camera.Open);
+        Assert.AreEqual(1, ui.Platform.PermissionRequests.Count, "The preview does not ask again.");
+    }
+
+    [TestMethod]
+    public void ARestrictedPermissionIsDeniedForThePreviewAndAsksNothing()
+    {
+        _camera.Plug(SyntheticCamera.Device("a"));
+        using UITest ui = MountAsking();
+        ui.Answer(PermissionStatus.Restricted);
+        ui.Expect("permission").HasText("Restricted");
+        Assert.AreEqual(CameraStatus.PermissionDenied, Preview(ui).Status);
+        Assert.AreEqual(0, _camera.Streams.Count);
+    }
+
+    [TestMethod]
+    public void APermissionTheUserRevokesInSettingsClosesTheCamera()
+    {
+        _camera.Plug(SyntheticCamera.Device("a"));
+        using UITest ui = Mount();
+        Assert.IsNotNull(_camera.Open);
+
+        ui.Platform.SetPermission("camera", PermissionStatus.Denied);
+        ui.RunUntilIdle();
+        Assert.AreEqual(CameraStatus.PermissionDenied, Preview(ui).Status);
+        Assert.IsNull(_camera.Open);
     }
 
     [TestMethod]
@@ -92,7 +129,6 @@ public sealed class CameraPreviewTests
         Assert.AreEqual(0, Cameras.Devices.Count);
         using (UITest ui = Mount())
             Assert.AreEqual(CameraStatus.Unsupported, Preview(ui).Status);
-        Assert.AreEqual(CameraPermission.Denied, Cameras.RequestPermissionAsync().Result);
     }
 
     [TestMethod]
@@ -144,7 +180,7 @@ public sealed class CameraPreviewTests
     {
         _camera.Plug(SyntheticCamera.Device("a"));
         Signal<bool> shown = new(true);
-        using UITest ui = UITest.Mount(() => Column(Show(() => shown.Value, () => CameraPreview().TestId("preview"))), new Size(320, 240));
+        using UITest ui = UITest.Mount(() => Column(Show(() => shown.Value, () => CameraPreview().TestId("preview"))), new Size(320, 240)).Granted();
         SyntheticStream stream = _camera.Open!;
         stream.PushSurface(1);
         Refreshes(ui);
@@ -207,7 +243,7 @@ public sealed class CameraPreviewTests
         Signal<CameraDevice?> chosen = new(null);
         using UITest ui = UITest.Mount(() => Column(
             Text(() => Cameras.Devices.Count + " cameras").TestId("count"),
-            CameraPreview().Device(() => chosen.Value).TestId("preview")), new Size(320, 280));
+            CameraPreview().Device(() => chosen.Value).TestId("preview")), new Size(320, 280)).Granted();
 
         ui.Expect("count").HasText("1 cameras");
         _camera.Plug(back);

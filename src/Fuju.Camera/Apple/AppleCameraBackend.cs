@@ -8,7 +8,7 @@ namespace Fuju.Camera.Apple;
 /// data output delivers IOSurface-backed BGRA pixel buffers, which the window draws as they are (an external texture
 /// over the IOSurface): no copy.
 /// </summary>
-internal sealed unsafe class AppleCameraBackend : ICameraBackend
+internal sealed unsafe class AppleCameraBackend : ICameraBackend, ICameraPermission
 {
     private static class Sel
     {
@@ -101,28 +101,33 @@ internal sealed unsafe class AppleCameraBackend : ICameraBackend
         return bundle != 0 && Msg.Id(bundle, Sel.ObjectForInfoDictionaryKey, ObjC.String("NSCameraUsageDescription")) != 0;
     }
 
-    public CameraPermission Permission
+    // macOS; iOS' platform has the application's page of Settings.
+    private static readonly Uri s_settings = new("x-apple.systempreferences:com.apple.preference.security?Privacy_Camera");
+
+    public PermissionSource? PermissionSource => _source ??= new CameraPermissionSource(this, s_settings);
+
+    private PermissionSource? _source;
+
+    public PermissionStatus Query()
     {
-        get
+        if (!HasUsageDescription)
+            return PermissionStatus.Denied; // Asking would end the process.
+        long status = Msg.Long(ObjC.Class("AVCaptureDevice"u8), Sel.AuthorizationStatus, _mediaTypeVideo);
+        return status switch
         {
-            if (!HasUsageDescription)
-                return CameraPermission.Denied;
-            long status = Msg.Long(ObjC.Class("AVCaptureDevice"u8), Sel.AuthorizationStatus, _mediaTypeVideo);
-            return status switch
-            {
-                AVError.AuthorizationAuthorized => CameraPermission.Granted,
-                AVError.AuthorizationNotDetermined => CameraPermission.NotDetermined,
-                _ => CameraPermission.Denied, // Restricted or denied
-            };
-        }
+            AVError.AuthorizationAuthorized => PermissionStatus.Granted,
+            AVError.AuthorizationNotDetermined => PermissionStatus.NotDetermined,
+            AVError.AuthorizationRestricted => PermissionStatus.Restricted,
+            _ => PermissionStatus.Denied,
+        };
     }
 
-    public Task<CameraPermission> RequestPermissionAsync()
+    public Task<PermissionStatus> RequestAsync()
     {
-        if (Permission != CameraPermission.NotDetermined)
-            return Task.FromResult(Permission);
-        var answer = new TaskCompletionSource<CameraPermission>(TaskCreationOptions.RunContinuationsAsynchronously);
-        nint block = Blocks.WithBoolean(granted => answer.TrySetResult(granted ? CameraPermission.Granted : CameraPermission.Denied));
+        if (Query() != PermissionStatus.NotDetermined)
+            return Task.FromResult(Query());
+        var answer = new TaskCompletionSource<PermissionStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+        nint block = Blocks.WithBoolean(granted => answer.TrySetResult(granted ? PermissionStatus.Granted : PermissionStatus.Denied));
         Msg.Void(ObjC.Class("AVCaptureDevice"u8), Sel.RequestAccess, _mediaTypeVideo, block);
         Blocks.Release(block);
         return answer.Task;

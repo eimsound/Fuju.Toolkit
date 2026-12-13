@@ -5,8 +5,7 @@ namespace Fuju.Camera.Android;
 /// <summary>
 /// The cameras of Android through the NDK's Camera2: the camera manager lists them and follows them coming and going,
 /// and an image reader receives YUV 4:2:0 images whose hardware buffers the window draws as video textures, with no
-/// copy. The permission and the activities' lifecycle come from the Android bindings (<see cref="AndroidPermission"/>,
-/// <see cref="AndroidActivities"/>).
+/// copy. The permission is the core's (<see cref="Cameras.Permission"/>).
 /// </summary>
 internal sealed unsafe class AndroidCameraBackend : ICameraBackend
 {
@@ -23,19 +22,16 @@ internal sealed unsafe class AndroidCameraBackend : ICameraBackend
         nint manager = Ndk.ACameraManager_create();
         if (manager == 0)
             return null;
-        AndroidActivities.Start();
         return new AndroidCameraBackend(manager);
     }
 
     public nint Manager => _manager;
 
-    public CameraPermission Permission => AndroidPermission.Current;
-
-    public Task<CameraPermission> RequestPermissionAsync() => AndroidPermission.RequestAsync();
+    // The core asks and reads it (SystemPermission.AndroidPermissions).
+    public PermissionSource? PermissionSource => null;
 
     public void Watch(Action changed)
     {
-        AndroidActivities.Changed = changed;
         _availability = (Ndk.AvailabilityCallbacks*)NativeMemory.Alloc((nuint)sizeof(Ndk.AvailabilityCallbacks));
         _availability->Context = GCHandle.ToIntPtr(GCHandle.Alloc(changed)); // Kept for the life of the process.
         _availability->OnAvailable = &OnAvailabilityChanged;

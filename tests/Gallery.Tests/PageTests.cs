@@ -1,3 +1,4 @@
+using Fuju.Platform;
 using Fuju;
 using Fuju.Camera;
 using Fuju.Testing;
@@ -29,6 +30,11 @@ public sealed class PageTests
                 Assert.AreEqual(Array.IndexOf(Pages.All, page), ui.Find<Shell>().Selected);
                 ui.Expect("page:" + page.Name).IsVisible();
                 ui.Capture();
+                // The camera page asks for the camera when it is shown; a question left open would stay the permission's
+                // open request for the next test too.
+                ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+                if (ui.Platform.PendingPermissionRequests > 0)
+                    AnswerCamera(ui, PermissionStatus.Granted);
             }
         });
     }
@@ -40,6 +46,7 @@ public sealed class PageTests
         UITest.Run(new GalleryApp(), ui =>
         {
             ui.Click(ui.FindByText("Fuju.Camera"));
+            AnswerCamera(ui, PermissionStatus.Granted);
             ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
             ui.Expect("status").HasText("Showing Simulated camera, 640 × 480, its pictures turned 0° to be upright.");
             ui.Click(ui.FindByText("Take a still"));
@@ -57,15 +64,25 @@ public sealed class PageTests
         UITest.Run(new GalleryApp(), ui =>
         {
             ui.Click(ui.FindByText("Fuju.Camera"));
+            AnswerCamera(ui, PermissionStatus.Granted);
             ui.Expect("status").HasText("No camera is connected.");
         });
 
-        Cameras.Simulate([new SimulatedCamera("Simulated camera")], CameraPermission.Denied);
+        Cameras.Simulate([new SimulatedCamera("Simulated camera")]);
         UITest.Run(new GalleryApp(), ui =>
         {
             ui.Click(ui.FindByText("Fuju.Camera"));
+            AnswerCamera(ui, PermissionStatus.Denied);
             ui.Expect("permission").HasText("Permission: Denied");
             ui.Expect("status").ContainsText("Camera access is denied.");
         });
+    }
+
+    /// <summary>The user answers the camera question the page's preview asked when it was shown.</summary>
+    private static void AnswerCamera(UITest ui, PermissionStatus answer)
+    {
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        Task.Run(() => ui.Platform.AnswerPermissionRequest("camera", answer)).Wait();
+        ui.RunUntil(() => Cameras.Permission.Status == answer);
     }
 }

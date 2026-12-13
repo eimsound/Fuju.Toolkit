@@ -26,7 +26,7 @@ public sealed partial class Booth : Component
                 .FrameRate(30)
                 .Fit(CameraFit.Fill)
                 .AccessibleName("Camera"),
-            Dynamic(() => Text($"{Cameras.Devices.Count} cameras, permission {Cameras.Permission}"))
+            Dynamic(() => Text($"{Cameras.Devices.Count} cameras, permission {Cameras.Permission.Status}"))
         ).Gap(8);
 }
 ```
@@ -34,9 +34,10 @@ public sealed partial class Booth : Component
 - **Cameras**: `Cameras.Devices` lists them, the default first, each with its name, position (`Front`, `Back`,
   `External`), how far its pictures are turned (`Rotation`) and its formats (size and frame-rate range). The list is
   tracked: it changes as cameras are plugged in and out.
-- **Permission**: `Cameras.Permission` is `NotDetermined`, `Granted` or `Denied`, tracked;
-  `Cameras.RequestPermissionAsync()` asks the user where the system asks. A preview asks by itself, once, when it is
-  first shown.
+- **Permission**: `Cameras.Permission` is Fuju's own `SystemPermission` for the camera. Its `Status` (tracked) is
+  `NotDetermined`, `Granted`, `Denied` or `Restricted`, `RequestAsync()` asks the user where the system asks,
+  and `CanOpenSettings` and `OpenSettingsAsync()` open the system's settings for a refusal. A preview asks by itself,
+  once, when it is first shown.
 - **The preview** opens its camera while the user can see its window (`AppWindow.IsOnScreen`: shown, not minimised,
   not covered or on another space where the system says so) and the system has not suspended the application, and
   closes it otherwise. `.Resolution(...)` picks the camera's smallest format that covers the size (else
@@ -47,10 +48,11 @@ public sealed partial class Booth : Component
   change. Without a camera or a permission nothing fails: the preview shows its background and says why in `Status`.
 - **Stills**: `CaptureStillAsync()` gives the next frame as a `Bitmap` at the camera's resolution, with its `Rotation`.
 - **Accessibility**: the preview is an image; name it with `.AccessibleName(...)`.
-- **Tests and demonstrations**: `Cameras.Simulate([new SimulatedCamera("Desk")], CameraPermission.Granted)`, called
-  before any preview is shown, replaces the system's cameras with simulated ones that show a test picture (colour bars
-  and a black square in the top left), and with none, or a denied permission, gives those states; nothing touches a
-  real camera. `Cameras.UseSystemCameras()` goes back to the system's.
+- **Tests and demonstrations**: `Cameras.Simulate([new SimulatedCamera("Desk")])`, called before any preview is
+  shown, replaces the system's cameras with simulated ones that show a test picture (colour bars and a black square in
+  the top left), and with none gives that state; nothing touches a real camera. `Cameras.UseSystemCameras()` goes back
+  to the system's. The permission is the test platform's: `ui.Platform.AnswerPermissionRequests("camera",
+  PermissionStatus.Granted)`, `SetPermission("camera", status)` and `AnswerPermissionRequest` give the states.
 
 Pictures are turned upright and a front camera's mirrored as the preview draws them, by a transform of the drawing:
 `CameraDevice.Rotation` says how far a camera's pictures are to be turned (90 or 270 for most phone cameras), and the

@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
 using Fuju.Graphics;
+using Fuju.Platform;
+using Fuju.Testing;
 
 namespace Fuju.Camera.Tests;
 
@@ -14,11 +16,6 @@ internal sealed class SyntheticCamera : ICameraBackend
 
     private readonly List<CameraDevice> _devices = [];
     private Action? _changed;
-    private TaskCompletionSource<CameraPermission>? _request;
-
-    public CameraPermission CurrentPermission { get; set; } = CameraPermission.Granted;
-
-    public int PermissionRequests { get; private set; }
 
     public List<SyntheticStream> Streams { get; } = [];
 
@@ -43,25 +40,7 @@ internal sealed class SyntheticCamera : ICameraBackend
         _changed?.Invoke();
     }
 
-    /// <summary>The user answers the permission prompt.</summary>
-    public void Answer(CameraPermission answer)
-    {
-        CurrentPermission = answer;
-        TaskCompletionSource<CameraPermission>? request = _request;
-        _request = null;
-        request?.SetResult(answer);
-    }
-
-    CameraPermission ICameraBackend.Permission => CurrentPermission;
-
-    Task<CameraPermission> ICameraBackend.RequestPermissionAsync()
-    {
-        PermissionRequests++;
-        if (CurrentPermission != CameraPermission.NotDetermined)
-            return Task.FromResult(CurrentPermission);
-        _request = new TaskCompletionSource<CameraPermission>();
-        return _request.Task;
-    }
+    PermissionSource? ICameraBackend.PermissionSource => null; // The test platform answers by name.
 
     void ICameraBackend.Watch(Action changed) => _changed = changed;
 
@@ -223,4 +202,24 @@ internal sealed class SyntheticStream : IDisposable, ICameraFrameOwner
     }
 
     private static byte ToByte(float v) => (byte)Math.Clamp((int)MathF.Round(v * 255f), 0, 255);
+}
+
+/// <summary>What the camera tests do with the user's answer on the test platform.</summary>
+internal static class PermissionAnswers
+{
+    /// <summary>
+    /// The user allows the camera: answers the question the preview asked when it was mounted, and runs on. The test
+    /// platform starts every permission not determined, so a preview asks as soon as it is shown.
+    /// </summary>
+    public static UITest Granted(this UITest ui) => ui.Platform.PendingPermissionRequests > 0 ? ui.Answer(PermissionStatus.Granted) : ui;
+
+    /// <summary>The user answers the question that waits, from another thread as the systems do, and the request completes on the UI thread.</summary>
+    public static UITest Answer(this UITest ui, PermissionStatus status)
+    {
+        Task.Run(() => ui.Platform.AnswerPermissionRequest("camera", status)).Wait();
+        // The request completes on the UI thread with the status: told once everything has settled.
+        ui.RunUntil(() => Cameras.Permission.Status == status);
+        ui.RunUntilIdle();
+        return ui;
+    }
 }
