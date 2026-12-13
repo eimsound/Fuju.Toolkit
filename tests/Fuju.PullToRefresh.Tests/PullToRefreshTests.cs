@@ -25,6 +25,7 @@ public sealed class PullToRefreshTests
         public int Requests;
         public bool Defer = true;
         public int Clicks;
+        public int Swipes;
     }
 
     private static UITest Mount(Probe probe, RefreshPullDirection direction = RefreshPullDirection.TopToBottom,
@@ -459,6 +460,93 @@ public sealed class PullToRefreshTests
         Assert.AreEqual(RefreshVisualizerState.Refreshing, probe.Node.State);
         Settle(ui);
         Allocations.AssertNone(30, _ => ui.AdvanceTime(TimeSpan.FromMilliseconds(16)), "spinning frames");
+    }
+
+    /// <summary>A pull to refresh around a list, itself in a page that scrolls; the list's first item swipes across when asked.</summary>
+    private static UITest MountInPage(Probe probe, out ScrollViewNode page, bool swipingItem = false)
+    {
+        ScrollViewNode pageNode = null!;
+        UITest ui = UITest.Mount(() =>
+        {
+            Node first = Stack().Height(50);
+            if (swipingItem)
+                first = first.Draggable(_ => probe.Swipes++, axis: Orientation.Horizontal, pointers: DragPointers.Touch);
+            probe.List = ScrollView(Column(first, Stack().Height(600)).AlignItems(Align.Stretch));
+            probe.Node = PullToRefreshUI.PullToRefresh(probe.List, e =>
+                {
+                    probe.Requests++;
+                    if (probe.Defer)
+                        probe.Deferrals.Add(e.GetDeferral());
+                })
+                .OnRefreshStateChanged(e => probe.States.Add(e.NewState))
+                .Width(Size)
+                .Height(Size);
+            return (pageNode = ScrollView(Column(probe.Node, Stack().Height(400)))).Width(Size).Height(Size + 50);
+        }, new Size(300, 300));
+        page = pageNode;
+        return ui;
+    }
+
+    [TestMethod]
+    public void APushAtTheListsFarEndGoesToThePageAround()
+    {
+        Probe probe = new();
+        using UITest ui = MountInPage(probe, out ScrollViewNode page);
+        probe.List.ScrollTo(0, 10000);
+        ui.RunUntilIdle();
+
+        // The list is at its end: a finger pushing up is not the pull's (a pull down), so the page scrolls.
+        ui.Window.TouchDown(new Point(100, 150));
+        ui.Window.TouchMove(new Point(100, 130));
+        ui.Window.TouchMove(new Point(100, 90));
+        ui.Window.TouchUp(new Point(100, 90));
+        ui.RunUntilIdle();
+        Assert.AreEqual(60, page.ScrollOffset.Y, 1f);
+        Assert.AreEqual(0, probe.Requests);
+        Assert.IsEmpty(probe.States);
+    }
+
+    [TestMethod]
+    public void APullOverAnItemWithItsOwnHorizontalDragRefreshes()
+    {
+        Probe probe = new();
+        using UITest ui = MountInPage(probe, out _, swipingItem: true);
+
+        ui.Window.TouchDown(new Point(100, 30));
+        for (int y = 40; y <= 140; y += 10)
+            ui.Window.TouchMove(new Point(100, y));
+        ui.RunUntilIdle();
+        Assert.AreEqual(RefreshVisualizerState.Pending, probe.Node.State);
+        ui.Window.TouchUp(new Point(100, 140));
+        ui.RunUntilIdle();
+        Assert.AreEqual(1, probe.Requests);
+        Assert.AreEqual(0, probe.Swipes, "The item's own drag does not take the pull.");
+    }
+
+    [TestMethod]
+    public void AFingerPanningTheListPastItsStartShowsPeekingFromItsOverscroll()
+    {
+        Probe probe = new();
+        using UITest ui = Mount(probe);
+        ui.Platform.TouchOverscroll = TouchOverscroll.Bounce;
+        probe.List.ScrollTo(0, 60);
+        ui.RunUntilIdle();
+
+        // The finger started away from the start: the list keeps it, pans to the start and bounces past it.
+        ui.Window.TouchDown(new Point(Centre.X, 60));
+        for (int y = 70; y <= 160; y += 10)
+            ui.Window.TouchMove(new Point(Centre.X, y));
+        ui.RunUntilIdle();
+        Assert.IsLessThan(0, probe.List.Overscroll.Y, "The list is pulled past its start.");
+        Assert.AreEqual(RefreshVisualizerState.Peeking, probe.Node.State);
+        Assert.IsGreaterThan(0, probe.Node.InteractionRatio);
+        Assert.AreEqual(0, probe.Requests);
+
+        // Let go: the list springs back and the peek ends, without a refresh.
+        ui.Window.TouchUp(new Point(Centre.X, 160));
+        Settle(ui);
+        Assert.AreEqual(RefreshVisualizerState.Idle, probe.Node.State);
+        Assert.AreEqual(0, probe.Requests);
     }
 
     /// <summary>Whether a pixel within a rectangle (window coordinates) is close to a colour.</summary>
