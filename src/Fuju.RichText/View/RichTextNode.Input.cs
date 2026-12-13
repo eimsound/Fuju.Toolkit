@@ -329,7 +329,16 @@ public sealed partial class RichTextNode
             _editing = false;
         }
 
-        SetSelection(caret, new TextPosition(caret));
+        _continuesEdit = true;
+        try
+        {
+            SetSelection(caret, new TextPosition(caret));
+        }
+        finally
+        {
+            _continuesEdit = false;
+        }
+
         if (typing is not null && kind == EditKind.Typing)
             _typingFormat = typing; // Typing on keeps the format the caret was given.
     }

@@ -41,6 +41,7 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
     private int _selectionVersion;
     private bool _readOnly;
     private bool _editing;
+    private bool _continuesEdit; // The caret moves because of an edit, which the next edit may continue in the same undo step.
     private bool _following;
     private bool _rtl;
     private readonly Rect[] _rects = new Rect[32];
@@ -171,7 +172,8 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
         _anchor = anchor;
         _caret = caret;
         _typingFormat = null; // Win32 EM_SETCHARFORMAT: a format set at the insertion point lasts "until the insertion point changes".
-        _document.EndCoalescing();
+        if (!_continuesEdit)
+            _document.EndCoalescing();
         Changed(ref _selectionVersion);
         _blinker.Restart();
         _caretLayer.InvalidatePaint();
@@ -643,7 +645,7 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
         _layout.HitTest(new Point(point.X - _padding.Left, point.Y - _padding.Top), _top);
 
     /// <summary>The caret's rectangle at a position, in the editor's coordinates.</summary>
-    private Rect CaretBox(TextPosition position)
+    internal Rect CaretBox(TextPosition position)
     {
         Rect r = _layout.CaretRect(position, _top);
         return new Rect(r.X + _padding.Left, r.Y + _padding.Top, RichTextTokens.CaretWidth, r.Height);
