@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <Description>Lottie for Fuju: reads Lottie (Bodymovin) animations and plays them on the window's clock, with loops, segments, markers, speed, scrubbing and reduced motion.</Description>
+    <PackageTags>ui;gui;native-aot;fuju;lottie;bodymovin;animation</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="Fuju.Animation" />
+    <Using Include="Fuju.Graphics" />
+    <Using Include="System.Numerics" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fuju.Lottie.Tests" />
+  </ItemGroup>
+
+</Project>
