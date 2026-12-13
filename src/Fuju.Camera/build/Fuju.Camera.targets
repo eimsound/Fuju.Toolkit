@@ -1,2 +1,11 @@
 <Project>
+  <!-- Native AOT binds these system libraries directly; src/Fuju.Camera/Apple/AppleNative.cs names the same paths. -->
+  <ItemGroup Condition="'$(RuntimeIdentifier)' != '' And ($(RuntimeIdentifier.StartsWith('osx')) Or $(RuntimeIdentifier.StartsWith('ios')) Or $(RuntimeIdentifier.StartsWith('maccatalyst')))">
+    <DirectPInvoke Include="/usr/lib/libSystem.B.dylib" />
+    <DirectPInvoke Include="/usr/lib/libobjc.A.dylib" />
+    <DirectPInvoke Include="/System/Library/Frameworks/CoreMedia.framework/CoreMedia" />
+    <DirectPInvoke Include="/System/Library/Frameworks/CoreVideo.framework/CoreVideo" />
+    <LinkerArg Include="-framework CoreMedia" />
+    <LinkerArg Include="-framework CoreVideo" />
+  </ItemGroup>
 </Project>

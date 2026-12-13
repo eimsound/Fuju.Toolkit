@@ -156,7 +156,7 @@ internal sealed class CameraRegistry : Observable
     /// Runs an action on the UI thread, through the window that first read the state: a window's posts run for as long
     /// as the application does, after the window has closed too.
     /// </summary>
-    private void Post(Action action)
+    internal void Post(Action action)
     {
         if (_poster is null)
             AppWindow.TryGetCurrent(out _poster);
@@ -184,9 +184,18 @@ internal sealed class CameraRegistry : Observable
 /// </summary>
 internal sealed class CameraLifecycle : Observable
 {
+    private static int s_reported;
+    private static Action? s_apply;
     private bool _suspended;
 
     public static CameraLifecycle Instance { get; } = new();
+
+    /// <summary>Reports from any thread that the application went to the background or came back.</summary>
+    public static void Report(bool suspended)
+    {
+        Volatile.Write(ref s_reported, suspended ? 1 : 0);
+        CameraRegistry.Instance.Post(s_apply ??= () => Instance.IsSuspended = Volatile.Read(ref s_reported) != 0);
+    }
 
     public bool IsSuspended
     {
