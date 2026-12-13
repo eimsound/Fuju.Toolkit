@@ -486,7 +486,10 @@ public sealed class EditorTests
             ui.RunUntilIdle();
             AccessibleElement element = ui.AccessibleElementOf(editor)!;
             Assert.AreEqual(SemanticRole.MultilineTextInput, element.Role);
-            Assert.AreEqual("abc\ndef", element.Value);
+            string[] lines = TextRuns(element).Select(r => r.Value!).ToArray();
+            CollectionAssert.AreEqual(new[] { "abc\n", "def" }, lines, string.Join(" | ", lines));
+            Rect first = TextRuns(element)[0].Bounds;
+            Assert.AreEqual(editor.ScrollView.BoundsInWindow.X + 8, first.X, 0.5f, "the first line where the text starts");
             var select = new SemanticActionRequest(SemanticAction.SetTextSelection) { SelectionAnchor = 5, SelectionFocus = 7 };
             Assert.IsTrue(ui.PerformAccessibilityAction(element, select));
             Assert.AreEqual(new EditorSelection(5, 7), editor.Selection);
@@ -495,6 +498,32 @@ public sealed class EditorTests
             Assert.AreEqual("new", document.Text);
             ui.Audit();
         }, e => e.AccessibleName("Script"));
+    }
+
+    private static AccessibleElement[] TextRuns(AccessibleElement element) =>
+        element.Children.Where(c => c.Role == SemanticRole.TextRun).ToArray();
+
+    [TestMethod]
+    public void ALongDocumentGivesAssistiveTechnologyTheLinesNearTheViewAndTheCaretsLine()
+    {
+        CodeDocument document = Lines(100_000);
+        Run(document, (ui, editor) =>
+        {
+            editor.GoToLine(50_001);
+            ui.RunUntilIdle();
+            AccessibleElement element = ui.AccessibleElementOf(editor)!;
+            Assert.IsNull(element.Value, "the text is read by its lines, never copied whole");
+            AccessibleElement[] runs = TextRuns(element);
+            Assert.IsTrue(runs.Length is > 20 and < 200, $"{runs.Length} lines exposed");
+            Assert.IsTrue(runs.Any(r => r.Value == "line 50000\n"), "the caret's line");
+            Assert.IsFalse(runs.Any(r => r.Value == "line 0\n"), "the first line is far from the view");
+
+            // Scrolled back to the top, the lines exposed follow the view.
+            editor.GoToLine(1);
+            ui.RunUntilIdle();
+            runs = TextRuns(ui.AccessibleElementOf(editor)!);
+            Assert.IsTrue(runs.Any(r => r.Value == "line 0\n"));
+        }, e => e.AccessibleName("Log"));
     }
 
     [TestMethod]

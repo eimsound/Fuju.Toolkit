@@ -438,6 +438,7 @@ public sealed partial class CodeEditorNode : Layout
         }
 
         _gutter.InvalidatePaint();
+        InvalidateSemanticText();
     }
 
     private void OnScrolled()
@@ -446,6 +447,7 @@ public sealed partial class CodeEditorNode : Layout
             return;
         _surface.OnScrolled();
         _gutter.InvalidatePaint();
+        InvalidateSemanticText();
     }
 
     // ---- The model's events ----
@@ -479,6 +481,7 @@ public sealed partial class CodeEditorNode : Layout
         if (!change.IsComposition)
         {
             InvalidateSemantics();
+            InvalidateSemanticText();
             if (_model.IsApplying)
                 _pushPending = true;
             else
