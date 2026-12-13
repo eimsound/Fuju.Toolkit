@@ -1,7 +1,3 @@
-// These libraries bind directly under Native AOT without an item of this assembly's targets: Fuju.Apple's targets list
-// libSystem and libobjc (src/Fuju.Apple/build/Fuju.Apple.targets in Fuju), and the frameworks are this assembly's
-// [assembly: AppleFramework] (Declarations.cs). FUJU0202 reads only this assembly's own build/*.targets, so it is off here.
-#pragma warning disable FUJU0202
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 

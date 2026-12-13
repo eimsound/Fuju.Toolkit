@@ -12,6 +12,8 @@ using Fuju.Platform;
 // The frameworks Apple/AppleNative.cs binds directly under Native AOT.
 [assembly: AppleFramework("CoreMedia")]
 [assembly: AppleFramework("CoreVideo")]
+// Loaded by name at run time (AppleLibraries.AVFoundation), so a native build links it in as well.
+[assembly: AppleFramework("AVFoundation")]
 
 // Flatpak: the camera portal hands over a PipeWire remote, and V4L2 opens /dev/video*.
 [assembly: FlatpakPermission("--device=all")]
