@@ -2,27 +2,41 @@ using Fuju.Typography;
 
 namespace Fuju.Editor;
 
-/// <summary>Paints one visual row: the current line's band, selections, find matches, the matching brackets, the text in its token colours, and the composition's underline.</summary>
+/// <summary>
+/// Paints one visual row through the editor's <see cref="TextLayout"/>: the current line's band, find matches, the
+/// matching brackets, selections, the text in its token colours (each colour a range the layout paints), selected text
+/// in high contrast, and an input method's composition, underlined as the system does.
+/// </summary>
 internal static class RowPainter
 {
-    public static void Paint(CodeEditorNode editor, PaintContext context, int row, float top, float left, float right)
+    /// <summary>Paints a row.</summary>
+    /// <param name="editor">The editor.</param>
+    /// <param name="context">The chunk's paint context.</param>
+    /// <param name="row">The row.</param>
+    /// <param name="originY">The layout y at the chunk's top: the rows above it, in line heights.</param>
+    /// <param name="left">The leftmost x in sight, in the chunk's coordinates.</param>
+    /// <param name="right">The rightmost.</param>
+    public static void Paint(CodeEditorNode editor, PaintContext context, int row, double originY, float left, float right)
     {
-        CodeDocument document = editor.Model.Document;
+        EditorText text = editor.Text;
+        TextLayout layout = text.Layout;
         Theme theme = context.Theme;
-        int line = editor.Rows.LineAt(row, out int rowInLine);
-        LineLayout layout = editor.Layouts.Get(document, line);
-        rowInLine = Math.Min(rowInLine, layout.RowCount - 1);
-        int lineStart = document.Rope.LineStart(line);
-        int rowStart = layout.RowStart(rowInLine);
-        int rowEnd = layout.RowEnd(rowInLine);
-        bool lastRow = rowInLine == layout.RowCount - 1;
-        int start = lineStart + rowStart, end = lineStart + rowEnd;
-        float origin = CodeEditorNode.TextPadding - layout.X[rowStart];
+        int line = text.LineAt(row, out int rowInLine);
+        ParagraphLayout laid = text.Line(line);
+        if (laid.LineCount == 0)
+            return;
+        rowInLine = Math.Min(rowInLine, laid.LineCount - 1);
+        LayoutLine shown = laid.LineAt(rowInLine);
+        int lineStart = layout.ParagraphStart(line);
+        int start = lineStart + shown.Start;
+        int end = lineStart + shown.End;
+        bool lastRow = rowInLine == laid.LineCount - 1;
+        int afterBreak = lastRow ? lineStart + laid.Length + 1 : end; // The line break, which a selection across it takes.
+        var origin = new Point(CodeEditorNode.TextPadding, 0);
+        float top = (float)((row * (double)editor.LineHeight) - originY);
         float height = editor.LineHeight;
         float fill = MathF.Max(0, left);
-        float fillWidth = right - fill;
         IReadOnlyList<EditorSelection> selections = editor.Model.Selections;
-        bool focused = editor.IsFocused;
 
         // The band of a line that holds a caret.
         if (editor.HighlightCurrentLine)
@@ -30,9 +44,9 @@ internal static class RowPainter
             for (int i = 0; i < selections.Count; i++)
             {
                 EditorSelection s = selections[i];
-                if (s.IsEmpty && s.Caret >= lineStart && s.Caret <= lineStart + layout.Length)
+                if (s.IsEmpty && s.Caret >= lineStart && s.Caret <= lineStart + laid.Length)
                 {
-                    context.FillRect(new Rect(fill, top, fillWidth, height), theme.Get(EditorTokens.CurrentLine));
+                    context.FillRect(new Rect(fill, top, right - fill, height), theme.Get(EditorTokens.CurrentLine));
                     break;
                 }
             }
@@ -46,14 +60,18 @@ internal static class RowPainter
             Color match = theme.Get(EditorTokens.FindMatch), currentMatch = theme.Get(EditorTokens.CurrentFindMatch);
             for (int i = find.FirstEndingAfter(start); i < find.Count && find.StartOf(i) < Math.Max(end, start + 1); i++)
             {
-                int a = Math.Max(find.StartOf(i), start) - lineStart, b = Math.Min(find.StartOf(i) + find.LengthOf(i), end) - lineStart;
+                int a = Math.Max(find.StartOf(i), start), b = Math.Min(find.StartOf(i) + find.LengthOf(i), end);
                 if (b > a)
-                    context.FillRect(new Rect(origin + layout.X[a], top, layout.X[b] - layout.X[a], height), i == current ? currentMatch : match);
+                    layout.PaintSelectionBackground(context, origin, a, b, i == current ? currentMatch : match, originY);
             }
         }
 
-        // Selections.
-        Color selection = theme.Get(focused ? EditorTokens.Selection : EditorTokens.InactiveSelection);
+        // The bracket beside the caret and its match.
+        PaintBracket(context, layout, editor.BracketOffset, start, end, origin, originY);
+        PaintBracket(context, layout, editor.BracketMatchOffset, start, end, origin, originY);
+
+        // Selections, with a sliver past the line's end where one takes the line break.
+        Color selection = theme.Get(editor.IsFocused ? EditorTokens.Selection : EditorTokens.InactiveSelection);
         int first = FirstSelectionEndingAtOrAfter(selections, start);
         for (int i = first; i < selections.Count; i++)
         {
@@ -62,50 +80,110 @@ internal static class RowPainter
                 break;
             if (s.IsEmpty)
                 continue;
-            int a = Math.Max(s.Start, start) - lineStart, b = Math.Min(s.End, end) - lineStart;
-            float x1 = origin + layout.X[a], x2 = origin + layout.X[b];
-            if (s.End > end && lastRow)
-                x2 += editor.Layouts.SpaceAdvance; // The line break is selected too.
-            if (x2 > x1)
-                context.FillRect(new Rect(x1, top, x2 - x1, height), selection);
+            int a = Math.Max(s.Start, start), b = Math.Min(s.End, afterBreak);
+            if (b > a)
+                layout.PaintSelectionBackground(context, origin, a, b, selection, originY);
         }
 
-        // The bracket beside the caret and its match.
-        PaintBracket(editor, context, editor.BracketOffset, start, end, lineStart, layout, origin, top, height);
-        PaintBracket(editor, context, editor.BracketMatchOffset, start, end, lineStart, layout, origin, top, height);
-
-        // The text.
-        if (layout.GlyphCount > 0)
+        // The text, in the columns in sight.
+        int textStart = start, textEnd = end;
+        VisibleRange(laid, rowInLine, lineStart, left - CodeEditorNode.TextPadding, right - CodeEditorNode.TextPadding, ref textStart, ref textEnd);
+        if (textEnd > textStart)
         {
             editor.Model.States.Tokenize(line, editor.Tokens);
-            PaintGlyphs(editor, context, layout, rowStart, rowEnd, lineStart, origin, top, left, right, first);
+            PaintTokens(editor, context, layout, lineStart, textStart, textEnd, origin, originY);
+            if (theme.Variant == ThemeVariant.HighContrast)
+            {
+                // Selected text in the system's colour for it; elsewhere selected text keeps its syntax colours.
+                Color selectedText = theme.Get(EditorTokens.SelectedText);
+                for (int i = first; i < selections.Count && selections[i].Start < textEnd; i++)
+                {
+                    int a = Math.Max(selections[i].Start, textStart), b = Math.Min(selections[i].End, textEnd);
+                    if (b > a)
+                        layout.PaintSelectedText(context, origin, a, b, selectedText, originY);
+                }
+            }
         }
 
         // An input method's composition, underlined.
         EditorModel model = editor.Model;
         if (model.IsComposing && model.CompositionLength > 0)
         {
-            int a = Math.Max(model.CompositionStart, start), b = Math.Min(model.CompositionStart + model.CompositionLength, end);
+            int a = Math.Max(model.CompositionStart, start);
+            int b = Math.Min(model.CompositionStart + model.CompositionLength, end);
             if (b > a)
-            {
-                float x1 = origin + layout.X[a - lineStart], x2 = origin + layout.X[b - lineStart];
-                float baseline = Baseline(editor, top);
-                context.DrawUnderline(x1, baseline + MathF.Max(1, editor.Descent / 2), x2 - x1, 1, theme.Get(EditorTokens.Foreground), false);
-            }
+                layout.PaintComposition(context, origin, a, b - a, default, theme.Get(EditorTokens.Foreground), originY);
         }
     }
 
-    private static float Baseline(CodeEditorNode editor, float top) =>
-        top + ((editor.LineHeight - (editor.Ascent + editor.Descent)) / 2) + editor.Ascent;
+    /// <summary>The text's runs of one colour: each token's, and the text between tokens in the plain colour.</summary>
+    private static void PaintTokens(CodeEditorNode editor, PaintContext context, TextLayout layout, int lineStart, int start, int end,
+        Point origin, double originY)
+    {
+        Theme theme = context.Theme;
+        ReadOnlySpan<Token> tokens = editor.Tokens.Tokens;
+        Color plain = theme.Get(EditorTokens.Token(TokenKind.Text));
+        int runStart = start, at = start;
+        Color runColor = plain;
+        for (int t = 0; t < tokens.Length && at < end; t++)
+        {
+            int a = lineStart + tokens[t].Start, b = a + tokens[t].Length;
+            if (b <= at)
+                continue;
+            if (a > at)
+                Extend(Math.Min(a, end), plain);
+            Extend(Math.Min(b, end), theme.Get(EditorTokens.Token(tokens[t].Kind)));
+        }
 
-    private static void PaintBracket(CodeEditorNode editor, PaintContext context, int offset, int start, int end, int lineStart, LineLayout layout,
-        float origin, float top, float height)
+        Extend(end, plain);
+        if (at > runStart)
+            layout.Paint(context, origin, runColor, runStart, at, originY);
+
+        // Takes the text up to an index in a colour, painting the run before it when the colour changes.
+        void Extend(int to, Color color)
+        {
+            if (to <= at)
+                return;
+            if (color != runColor && at > runStart)
+            {
+                layout.Paint(context, origin, runColor, runStart, at, originY);
+                runStart = at;
+            }
+
+            runColor = color;
+            at = to;
+        }
+    }
+
+    /// <summary>
+    /// Narrows a row's range to the characters between two x positions (from the text's left), for a long line of which
+    /// only a part is in sight. A row with right-to-left runs, whose characters in sight need not be one range, is kept whole.
+    /// </summary>
+    private static void VisibleRange(ParagraphLayout laid, int rowInLine, int lineStart, float left, float right, ref int start, ref int end)
+    {
+        LayoutLine shown = laid.LineAt(rowInLine);
+        if (shown.FullWidth <= right - left)
+            return;
+        foreach (VisualRun run in laid.RunsOf(shown))
+        {
+            if (run.IsRightToLeft)
+                return;
+        }
+
+        // A character beside each edge too, for a glyph that reaches into sight (an italic's overhang, a wide one).
+        start = Math.Max(start, lineStart + laid.HitTest(rowInLine, left) - 2);
+        end = Math.Min(end, lineStart + laid.HitTest(rowInLine, right) + 2);
+    }
+
+    private static void PaintBracket(PaintContext context, TextLayout layout, int offset, int start, int end, Point origin, double originY)
     {
         if (offset < start || offset >= end)
             return;
-        int i = offset - lineStart;
-        context.FillRect(new Rect(origin + layout.X[i], top, layout.X[i + 1] - layout.X[i], height), context.Theme.Get(EditorTokens.BracketMatch));
-        _ = editor;
+        Span<Rect> rects = stackalloc Rect[2];
+        int n = layout.GetRangeRects(offset, offset + 1, rects, originY);
+        Color color = context.Theme.Get(EditorTokens.BracketMatch);
+        for (int i = 0; i < n; i++)
+            context.FillRect(new Rect(origin.X + rects[i].X, origin.Y + rects[i].Y, rects[i].Width, rects[i].Height), color);
     }
 
     private static int FirstSelectionEndingAtOrAfter(IReadOnlyList<EditorSelection> selections, int offset)
@@ -121,65 +199,5 @@ internal static class RowPainter
         }
 
         return low;
-    }
-
-    /// <summary>The row's glyphs in runs of one colour, those outside the painted columns left out.</summary>
-    private static void PaintGlyphs(CodeEditorNode editor, PaintContext context, LineLayout layout, int rowStart, int rowEnd, int lineStart,
-        float origin, float top, float left, float right, int firstSelection)
-    {
-        Theme theme = context.Theme;
-        bool highContrast = theme.Variant == ThemeVariant.HighContrast;
-        Color selectedText = theme.Get(EditorTokens.SelectedText);
-        ReadOnlySpan<Token> tokens = editor.Tokens.Tokens;
-        IReadOnlyList<EditorSelection> selections = editor.Model.Selections;
-        ReadOnlySpan<ShapedGlyph> glyphs = layout.Glyphs.AsSpan(0, layout.GlyphCount);
-        float baseline = Baseline(editor, top);
-        float size = editor.FontSize;
-        float margin = size * 2;
-        int t = 0;
-        int s = firstSelection;
-        int runStart = -1;
-        Color runColor = default;
-        for (int g = 0; g < glyphs.Length; g++)
-        {
-            ShapedGlyph glyph = glyphs[g];
-            int cluster = glyph.Cluster;
-            float x = origin + glyph.X;
-            bool shown = cluster >= rowStart && cluster < rowEnd && x >= left - margin && x <= right + margin;
-            if (!shown)
-            {
-                if (runStart >= 0)
-                    context.DrawGlyphs(glyphs[runStart..g], new Point(origin, baseline), size, runColor);
-                runStart = -1;
-                continue;
-            }
-
-            while (t < tokens.Length && tokens[t].Start + tokens[t].Length <= cluster)
-                t++;
-            TokenKind kind = t < tokens.Length && cluster >= tokens[t].Start ? tokens[t].Kind : TokenKind.Text;
-            Color color = theme.Get(EditorTokens.Token(kind));
-            if (highContrast)
-            {
-                int offset = lineStart + cluster;
-                while (s < selections.Count && selections[s].End <= offset)
-                    s++;
-                if (s < selections.Count && selections[s].Start <= offset && offset < selections[s].End)
-                    color = selectedText;
-            }
-
-            if (runStart >= 0 && color != runColor)
-            {
-                context.DrawGlyphs(glyphs[runStart..g], new Point(origin, baseline), size, runColor);
-                runStart = -1;
-            }
-            if (runStart < 0)
-            {
-                runStart = g;
-                runColor = color;
-            }
-        }
-
-        if (runStart >= 0)
-            context.DrawGlyphs(glyphs[runStart..], new Point(origin, baseline), size, runColor);
     }
 }

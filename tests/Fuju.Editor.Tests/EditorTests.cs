@@ -80,7 +80,25 @@ public sealed class EditorTests
         ui.RunUntilIdle();
         GutterNode gutter = ui.Find<GutterNode>();
         Assert.AreEqual(3, ui.Sink.TextOf(gutter).Count, "a run of digits for each line");
-        Assert.AreEqual(Advance, editor.Layouts.SpaceAdvance, "a space's advance shaped by the window's text system");
+        Assert.AreEqual(Advance, editor.Text.SpaceAdvance, "a space's advance shaped by the window's text system");
+    }
+
+    [TestMethod]
+    public void TheTextIsPaintedThroughTheLayoutARunForEachTokensColour()
+    {
+        CodeEditorNode editor = CodeEditor(new CodeDocument("var x = 1;")).Language(SyntaxLanguage.CSharp).AccessibleName("Code");
+        using var ui = UITest.Mount(() => editor, new TestOptions { PaintsIntoSink = true });
+        ui.RunUntilIdle();
+        var runs = new List<string>();
+        foreach (Node chunk in editor.Surface.Children)
+        {
+            if (ui.Sink.Holds(chunk))
+                runs.AddRange(ui.Sink.TextOf(chunk));
+        }
+
+        Assert.AreEqual("var x = 1;", string.Concat(runs));
+        CollectionAssert.Contains(runs, "var", string.Join(" | ", runs));
+        CollectionAssert.Contains(runs, "1", string.Join(" | ", runs));
     }
 
     [TestMethod]
@@ -571,12 +589,12 @@ public sealed class EditorTests
         {
             ui.RunUntilIdle();
             Assert.IsTrue(editor.Model.States.LinesTokenized < 1000, $"{editor.Model.States.LinesTokenized} lines tokenized to open");
-            Assert.IsTrue(editor.Layouts.ShapedCount < 1000, $"{editor.Layouts.ShapedCount} lines shaped to open");
+            Assert.IsTrue(editor.Text.ShapedCount < 1000, $"{editor.Text.ShapedCount} lines shaped to open");
             Assert.IsTrue(document.Rope.Height <= 6);
 
             editor.GoToLine(50_000);
             ui.RunUntilIdle();
-            int tokenized = editor.Model.States.LinesTokenized, shaped = editor.Layouts.ShapedCount;
+            int tokenized = editor.Model.States.LinesTokenized, shaped = editor.Text.ShapedCount;
             ui.Type("x");
             AllocationMeasurement typing = Allocations.Measure(1, _ =>
             {
@@ -587,7 +605,7 @@ public sealed class EditorTests
             Assert.IsTrue(typing.Bytes < 64 * 1024, $"{typing} to type a character and move in a document of {document.Length} characters");
             Assert.AreEqual("xyy    public int Field49999 = 49999; // line", document.GetLine(49_999));
             Assert.IsTrue(editor.Model.States.LinesTokenized - tokenized < 200, $"{editor.Model.States.LinesTokenized - tokenized} lines tokenized to type");
-            Assert.IsTrue(editor.Layouts.ShapedCount - shaped < 50, $"{editor.Layouts.ShapedCount - shaped} lines shaped to type");
+            Assert.IsTrue(editor.Text.ShapedCount - shaped < 50, $"{editor.Text.ShapedCount - shaped} lines shaped to type");
             // The caret's moves end a group of typing: the "y" typed after them is undone on its own, then "xy".
             ui.PressShortcut(Key.FromCodePoint('z'));
             Assert.AreEqual("xy    public int Field49999 = 49999; // line", document.GetLine(49_999));
@@ -619,7 +637,7 @@ public sealed class EditorTests
         Run(document, (ui, editor) =>
         {
             ui.RunUntilIdle();
-            Assert.IsTrue(editor.Rows.RowsOf(0) > 1);
+            Assert.IsTrue(editor.Text.RowsOf(0) > 1);
             Assert.AreEqual(0, editor.ScrollView.MaxScrollOffset.X);
             editor.Select(0, 0);
             ui.Host.OnTextCommand(TextCommand.MoveDown, false);

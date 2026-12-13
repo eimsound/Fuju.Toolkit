@@ -21,8 +21,7 @@ public sealed partial class CodeEditorNode : Layout
 
     private readonly EditorModel _model;
     private readonly FindModel _find;
-    private readonly LineLayouts _layouts = new();
-    private readonly RowMap _rows = new();
+    private readonly EditorText _text;
     private readonly TokenWriter _tokens = new();
     private readonly EditorSurface _surface;
     private readonly ScrollViewNode _scroll;
@@ -45,6 +44,7 @@ public sealed partial class CodeEditorNode : Layout
     internal CodeEditorNode(CodeDocument document)
     {
         _model = new EditorModel(document);
+        _text = new EditorText(document);
         _model.Layout = new ViewLayout(this);
         _model.SelectionsChanged = OnSelectionsChanged;
         _model.DocumentChanged = OnDocumentChanged;
@@ -88,6 +88,7 @@ public sealed partial class CodeEditorNode : Layout
             if (ReferenceEquals(value, _model.Document))
                 return;
             _model.SetDocument(value);
+            _text.SetDocument(value);
             OnDocumentReplaced();
         }
     }
@@ -258,9 +259,8 @@ public sealed partial class CodeEditorNode : Layout
 
     internal FindModel Find => _find;
 
-    internal LineLayouts Layouts => _layouts;
-
-    internal RowMap Rows => _rows;
+    /// <summary>The text laid out.</summary>
+    internal EditorText Text => _text;
 
     internal TokenWriter Tokens => _tokens;
 
@@ -274,7 +274,7 @@ public sealed partial class CodeEditorNode : Layout
 
     internal float Descent => _descent;
 
-    internal float FontSize => _layouts.Size;
+    internal float FontSize => _text.Size;
 
     internal int BracketOffset => _bracket;
 
@@ -334,7 +334,7 @@ public sealed partial class CodeEditorNode : Layout
     {
         base.OnMount();
         _model.Reattach();
-        _layouts.TextSystem = WindowHost?.TextSystem; // The window's own, as the core's text boxes shape with.
+        _text.TextSystem = WindowHost?.TextSystem; // The window's own, as the core's text boxes shape with.
         _style = null;
         UpdateMetrics();
         OnDocumentReplaced();
@@ -358,12 +358,12 @@ public sealed partial class CodeEditorNode : Layout
         if (_style is { } current && current == style)
             return false;
         _style = style;
-        ITextSystem? system = _layouts.TextSystem;
+        ITextSystem? system = _text.TextSystem;
         float size = style.Size > 0 ? style.Size : 14;
-        _layouts.Size = size;
+        _text.Size = size;
         if (system is null)
         {
-            _layouts.SpaceAdvance = size * 0.6f;
+            _text.SpaceAdvance = size * 0.6f;
             _ascent = size * 0.8f;
             _descent = size * 0.2f;
         }
@@ -381,17 +381,18 @@ public sealed partial class CodeEditorNode : Layout
                 }
             }
 
-            _layouts.Font = font;
+            _text.Font = font;
             FontMetrics metrics = system.GetFontMetrics(font, size);
             _ascent = metrics.Ascent;
             _descent = metrics.Descent;
             var buffer = new GlyphBuffer(4);
             system.ShapeRun(" ", new ShapingRun(0, 1, font, size, 0, null), buffer);
-            _layouts.SpaceAdvance = buffer.RunCount > 0 && buffer.RunWidths[0] > 0 ? buffer.RunWidths[0] : size * 0.6f;
+            _text.SpaceAdvance = buffer.RunCount > 0 && buffer.RunWidths[0] > 0 ? buffer.RunWidths[0] : size * 0.6f;
             _gutter.ShapeDigits(system, font, size);
         }
 
         _lineHeight = style.LineHeight > 0 ? MathF.Max(style.LineHeight, _ascent + _descent) : MathF.Ceiling((_ascent + _descent) * 1.35f);
+        _text.LineHeight = _lineHeight;
         InvalidateText();
         return true;
     }
@@ -406,8 +407,8 @@ public sealed partial class CodeEditorNode : Layout
     /// <summary>Everything about the text's layout changed: the font, the tab size, the wrap width.</summary>
     private void InvalidateText()
     {
-        _layouts.TabSize = _model.TabSize;
-        _layouts.Clear();
+        _text.TabSize = _model.TabSize;
+        _text.Clear();
         UpdateWrapWidth();
         _gutter.InvalidateLayoutFromEditor();
         _surface.InvalidateAll();
@@ -416,18 +417,10 @@ public sealed partial class CodeEditorNode : Layout
 
     private void UpdateWrapWidth()
     {
-        float width = _wordWrap ? MathF.Max(_layouts.SpaceAdvance * 8, _scroll.ViewportSize.Width - (2 * TextPadding)) : float.PositiveInfinity;
+        float width = _wordWrap ? MathF.Max(_text.SpaceAdvance * 8, _scroll.ViewportSize.Width - (2 * TextPadding)) : float.PositiveInfinity;
         if (_wordWrap && _scroll.ViewportSize.Width <= 0)
             width = float.PositiveInfinity;
-        if (width != _layouts.WrapWidth || _wordWrap != _rows.IsActive)
-        {
-            _layouts.WrapWidth = width;
-            _layouts.Clear();
-            if (_wordWrap)
-                _rows.Reset(_model.Document, width, _layouts.SpaceAdvance);
-            else
-                _rows.Deactivate();
-        }
+        _text.WrapWidth = width; // The layout breaks its lines again where the width changed.
     }
 
     private void OnViewportResized()
@@ -459,10 +452,8 @@ public sealed partial class CodeEditorNode : Layout
 
     private void OnDocumentReplaced()
     {
-        _layouts.Clear();
+        _text.Clear();
         UpdateWrapWidth();
-        if (_rows.IsActive)
-            _rows.Reset(_model.Document, _layouts.WrapWidth, _layouts.SpaceAdvance);
         _find.Invalidate();
         _surface.InvalidateAll();
         _gutter.InvalidateLayoutFromEditor();
@@ -472,14 +463,7 @@ public sealed partial class CodeEditorNode : Layout
 
     private void OnDocumentChanged(DocumentChange change)
     {
-        _layouts.OnChanged(change);
-        if (_rows.IsActive)
-        {
-            _rows.OnChanged(_model.Document, change, _layouts.WrapWidth, _layouts.SpaceAdvance);
-            int last = Math.Min(change.FirstLine + change.InsertedLines, _model.Document.Rope.LineCount - 1);
-            for (int line = change.FirstLine; line <= last && line < change.FirstLine + 64; line++)
-                _rows.Set(line, _layouts.Get(_model.Document, line).RowCount);
-        }
+        _text.OnChanged(change);
 
         _find.Invalidate();
         if (change.IsReset)
@@ -552,45 +536,10 @@ public sealed partial class CodeEditorNode : Layout
     // ---- Geometry ----
 
     /// <summary>The row a document offset is shown on, and its x within the text (from the text's left edge).</summary>
-    internal int RowAndX(int offset, out float x)
-    {
-        CodeDocument document = _model.Document;
-        offset = Math.Clamp(offset, 0, document.Rope.Length);
-        int line = document.Rope.LineOf(offset);
-        int column = offset - document.Rope.LineStart(line);
-        LineLayout layout = _layouts.Get(document, line);
-        SyncRows(line, layout);
-        int rowInLine = layout.RowOf(column);
-        x = layout.XIn(rowInLine, column);
-        return _rows.RowOf(line) + rowInLine;
-    }
+    internal int RowAndX(int offset, out float x) => _text.RowAndX(Math.Clamp(offset, 0, _model.Document.Rope.Length), out x);
 
     /// <summary>The document offset nearest a point of the surface.</summary>
-    internal int OffsetAt(Point point)
-    {
-        CodeDocument document = _model.Document;
-        int totalRows = _rows.TotalRows(document.Rope.LineCount);
-        int row = (int)MathF.Floor((point.Y - TopPadding) / _lineHeight);
-        if (row < 0)
-            return 0;
-        if (row >= totalRows)
-            return document.Rope.Length;
-        int line = _rows.LineAt(row, out int rowInLine);
-        LineLayout layout = _layouts.Get(document, line);
-        SyncRows(line, layout);
-        rowInLine = Math.Min(rowInLine, layout.RowCount - 1);
-        int column = layout.IndexAt(rowInLine, point.X - TextPadding);
-        if (rowInLine < layout.RowCount - 1 && column == layout.RowEnd(rowInLine) && column > layout.RowStart(rowInLine))
-            column--;
-        return document.Rope.LineStart(line) + column;
-    }
-
-    /// <summary>Records a shaped line's rows; a change lays the surface out again.</summary>
-    internal void SyncRows(int line, LineLayout layout)
-    {
-        if (_rows.Set(line, layout.RowCount))
-            _surface.OnRowsChanged();
-    }
+    internal int OffsetAt(Point point) => _text.OffsetAt(new Point(point.X - TextPadding, point.Y - TopPadding));
 
     internal float RowTop(int row) => TopPadding + (row * _lineHeight);
 
@@ -598,8 +547,8 @@ public sealed partial class CodeEditorNode : Layout
     internal Size ContentSize()
     {
         CodeDocument document = _model.Document;
-        float height = (_rows.TotalRows(document.Rope.LineCount) * _lineHeight) + (2 * TopPadding);
-        float width = _wordWrap ? 0 : _layouts.Widest + (2 * TextPadding) + _layouts.SpaceAdvance;
+        float height = (_text.TotalRows * _lineHeight) + (2 * TopPadding);
+        float width = _wordWrap ? 0 : _text.Widest + (2 * TextPadding) + _text.SpaceAdvance;
         return new Size(width, height);
     }
 
@@ -637,7 +586,7 @@ public sealed partial class CodeEditorNode : Layout
         float sx = offset.X;
         if (!_wordWrap)
         {
-            float margin = _layouts.SpaceAdvance * 4;
+            float margin = _text.SpaceAdvance * 4;
             if (left - margin < sx)
                 sx = MathF.Max(0, left - margin);
             else if (left + margin > sx + viewport.Width)
@@ -708,41 +657,36 @@ public sealed partial class CodeEditorNode : Layout
 
         public int MoveRows(int offset, int rows, ref float goal)
         {
-            int row = owner.RowAndX(offset, out float x);
-            if (float.IsNaN(goal))
-                goal = x;
+            EditorText text = owner._text;
             CodeDocument document = owner._model.Document;
-            int target = row + rows;
-            if (target < 0)
-                return 0;
-            if (target >= owner._rows.TotalRows(document.Rope.LineCount))
-                return document.Rope.Length;
-            float y = owner.RowTop(target) + (owner._lineHeight / 2);
-            return owner.OffsetAt(new Point(goal + TextPadding, y));
+            if (!text.IsReady)
+                return offset;
+            TextPosition from = new(Math.Clamp(offset, 0, document.Rope.Length));
+            if (float.IsNaN(goal))
+                goal = text.Layout.CaretRect(from).X;
+
+            // The layout moves to the row a distance away nearest the goal, and says when there is none: then to the
+            // text's start or end, as text boxes do.
+            if (text.Layout.TryMoveByDistance(from, goal, (double)rows * owner._lineHeight, out TextPosition to))
+                return EditorText.OnRow(to);
+            return rows < 0 ? 0 : document.Rope.Length;
         }
 
-        public int RowStart(int offset)
-        {
-            (int lineStart, LineLayout layout, int row) = Locate(offset);
-            return lineStart + layout.RowStart(row);
-        }
+        public int RowStart(int offset) => owner._text.IsReady ? owner._text.Layout.LineStart(new TextPosition(offset)).Index : LineBound(offset, end: false);
 
         public int RowEnd(int offset)
         {
-            (int lineStart, LineLayout layout, int row) = Locate(offset);
-            int end = layout.RowEnd(row);
-            if (row < layout.RowCount - 1 && end > layout.RowStart(row))
-                end--;
-            return lineStart + end;
+            if (!owner._text.IsReady)
+                return LineBound(offset, end: true);
+
+            // Before a wrapped row's break (the space it broke at stays on the row), at a line's end otherwise.
+            return EditorText.OnRow(owner._text.Layout.LineEnd(new TextPosition(offset)));
         }
 
-        private (int LineStart, LineLayout Layout, int Row) Locate(int offset)
+        private int LineBound(int offset, bool end)
         {
-            CodeDocument document = owner._model.Document;
-            int line = document.Rope.LineOf(offset);
-            int start = document.Rope.LineStart(line);
-            LineLayout layout = owner._layouts.Get(document, line);
-            return (start, layout, layout.RowOf(offset - start));
+            int line = owner._model.LineOf(offset);
+            return end ? owner._model.LineEnd(line) : owner._model.LineStart(line);
         }
     }
 }

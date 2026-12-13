@@ -78,7 +78,7 @@ internal sealed class GutterNode : Node
         {
             for (int row = first; row <= last; row++)
             {
-                int line = _editor.Rows.LineAt(row, out int rowInLine);
+                int line = _editor.Text.LineAt(row, out int rowInLine);
                 if (rowInLine != 0)
                     continue;
                 float top = _editor.RowTop(row) - scrollY;
@@ -116,8 +116,8 @@ internal sealed class GutterNode : Node
         // y is the gutter's own: the text's view beside it scrolls the same rows.
         CodeDocument document = _editor.Model.Document;
         int row = (int)MathF.Floor((y + _editor.ScrollView.ScrollOffset.Y - CodeEditorNode.TopPadding) / _editor.LineHeight);
-        int total = _editor.Rows.TotalRows(document.Rope.LineCount);
-        return _editor.Rows.LineAt(Math.Clamp(row, 0, Math.Max(0, total - 1)), out _);
+        int total = _editor.Text.TotalRows;
+        return _editor.Text.LineAt(Math.Clamp(row, 0, Math.Max(0, total - 1)), out _);
     }
 
     private void OnPressed(PointerEventArgs e)
