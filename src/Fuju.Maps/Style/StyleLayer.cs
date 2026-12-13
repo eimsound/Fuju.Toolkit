@@ -343,7 +343,6 @@ internal sealed class LineStyleLayer(JsonValue json, int index) : StyleLayer(Sty
                 UndrawnIf(paint, "line-dasharray", "Fuju strokes have no dashes.");
         UndrawnIf(paint, "line-pattern", "Fuju has no pattern brush, and sprites are not loaded.");
         UndrawnIf(paint, "line-gradient", "not yet in this map.");
-        paint.NotDrawn("line-gap-width", "not yet in this map.");
         paint.NotDrawn("line-offset", "not yet in this map.");
         paint.NotDrawn("line-blur", "not yet in this map.");
         paint.NotDrawn("line-translate", "not yet in this map.");

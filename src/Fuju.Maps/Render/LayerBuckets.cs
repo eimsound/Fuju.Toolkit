@@ -81,7 +81,7 @@ internal sealed class FillBucket(FillStyleLayer layer, VectorTileLayer data, int
 /// <summary>The lines of a tile (maplibre-gl-js v6.22.0 src/data/bucket/line_bucket.ts; src/webgl/draw/draw_line.ts).</summary>
 internal sealed class LineBucket(LineStyleLayer layer, VectorTileLayer data, int[] features, LineBucket.Run[] runs, StrokeCap cap, float miterLimit) : LayerBucket(layer, data, features)
 {
-    internal readonly struct Run(RetainedPath path, PaintSlot<Color> color, PaintSlot<float> width, PaintSlot<float> opacity, StrokeJoin join)
+    internal readonly struct Run(RetainedPath path, PaintSlot<Color> color, PaintSlot<float> width, PaintSlot<float> opacity, StrokeJoin join, float[][]? pieces = null, PaintSlot<float> gap = default)
     {
         public RetainedPath Path { get; } = path;
 
@@ -92,7 +92,14 @@ internal sealed class LineBucket(LineStyleLayer layer, VectorTileLayer data, int
         public PaintSlot<float> Opacity { get; } = opacity;
 
         public StrokeJoin Join { get; } = join;
+
+        /// <summary>The run's lines as x, y pairs in tile units, kept for a layer with a line-gap-width; null otherwise.</summary>
+        public float[][]? Pieces { get; } = pieces;
+
+        public PaintSlot<float> Gap { get; } = gap;
     }
+
+    private static readonly PathBuilder s_casing = new();
 
     public Run[] Runs { get; } = runs;
 
@@ -102,12 +109,93 @@ internal sealed class LineBucket(LineStyleLayer layer, VectorTileLayer data, int
         PaintFrame<Color> color = line.Color.Prepare(view.Zoom, view.Evaluation);
         PaintFrame<float> width = line.Width.Prepare(view.Zoom, view.Evaluation);
         PaintFrame<float> opacity = line.Opacity.Prepare(view.Zoom, view.Evaluation);
+        PaintFrame<float> gap = line.GapWidth.Prepare(view.Zoom, view.Evaluation);
         foreach (Run run in Runs)
         {
             float alpha = Math.Clamp(line.Opacity.Resolve(run.Opacity, opacity), 0, 1);
             Color c = line.Color.Resolve(run.Color, color);
+            float gapWidth = run.Pieces is null ? 0 : line.GapWidth.Resolve(run.Gap, gap);
+            if (gapWidth > 0)
+            {
+                DrawCasing(view, run, c.WithAlpha(c.A * alpha), line.Width.Resolve(run.Width, width), gapWidth);
+                continue;
+            }
+
             run.Path.Stroke(view.Context, view.Origin, view.Scale, c.WithAlpha(c.A * alpha), line.Width.Resolve(run.Width, width), run.Join, cap, miterLimit);
         }
+    }
+
+    /// <summary>
+    /// line-gap-width (v8.json paint_line: "Draws a line casing outside of a line's actual path. Value indicates the width of
+    /// the inner gap."): the line is drawn as two lines, each <c>width</c> wide, on either side of the path with the gap
+    /// between them (line.vertex.glsl: the vertex extrudes from gapwidth / 2 out to gapwidth / 2 + width). Their paths are
+    /// the path offset by (gap + width) / 2 pixels, made again each frame, as the offset in tile units changes with the scale.
+    /// </summary>
+    private static void DrawCasing(in TileView view, Run run, Color color, float width, float gap)
+    {
+        float d = (gap + width) / 2 / view.Scale; // Tile units.
+        foreach (float sign in stackalloc float[] { 1, -1 })
+        {
+            s_casing.Clear();
+            foreach (float[] piece in run.Pieces!)
+                AddOffset(s_casing, piece, sign * d);
+            view.Context.StrokePath(s_casing, view.Origin, view.Scale, color, width / view.Scale, run.Join, StrokeCap.Butt, 2);
+        }
+    }
+
+    /// <summary>Adds a polyline shifted by <paramref name="d"/> to its right (y down), corners mitred at most twice as far out.</summary>
+    internal static void AddOffset(PathBuilder path, float[] p, float d)
+    {
+        int n = p.Length / 2;
+        if (n < 2)
+            return;
+        bool started = false;
+        for (int i = 0; i < n; i++)
+        {
+            float ax = 0, ay = 0, bx = 0, by = 0; // Normals of the segment before and after the vertex.
+            bool hasA = i > 0 && Normal(p, i - 1, out ax, out ay);
+            bool hasB = i < n - 1 && Normal(p, i, out bx, out by);
+            if (!hasA && hasB)
+                (ax, ay) = (bx, by);
+            else if (hasA && !hasB)
+                (bx, by) = (ax, ay);
+            else if (!hasA)
+                continue;
+            float mx = ax + bx, my = ay + by;
+            float len = MathF.Sqrt((mx * mx) + (my * my));
+            if (len < 1e-6f)
+            {
+                (mx, my) = (ax, ay);
+                len = 1;
+            }
+
+            mx /= len;
+            my /= len;
+            float cos = MathF.Max((mx * ax) + (my * ay), 0.5f); // Miter length 1 / cos, at most 2.
+            float k = d / cos;
+            float x = p[2 * i] + (mx * k), y = p[(2 * i) + 1] + (my * k);
+            if (started)
+                path.LineTo(x, y);
+            else
+                path.MoveTo(x, y);
+            started = true;
+        }
+
+    }
+
+    // The unit normal of segment i to its right when y points down, or false for a zero-length one.
+    private static bool Normal(float[] p, int i, out float x, out float y)
+    {
+        float dx = p[(2 * i) + 2] - p[2 * i], dy = p[(2 * i) + 3] - p[(2 * i) + 1];
+        float len = MathF.Sqrt((dx * dx) + (dy * dy));
+        if (len < 1e-6f)
+        {
+            (x, y) = (0, 0);
+            return false;
+        }
+
+        (x, y) = (-dy / len, dx / len);
+        return true;
     }
 }
 

@@ -17,6 +17,7 @@ internal sealed class TileBuilder
     private readonly List<float> _ring = [];
     private readonly List<float> _scratch = [];
     private readonly List<float> _piece = [];
+    private List<float[]>? _casing; // The pieces of the lines of a run, kept where the layer has a line-gap-width.
     private readonly List<int> _features = [];
     private readonly List<float> _keys = [];
     private readonly TileFeatureAccessor _accessor = new();
@@ -204,33 +205,37 @@ internal sealed class TileBuilder
         StrokeCap cap = layer.Cap.Evaluate(_context.Zoom, _context) switch { 1 => StrokeCap.Round, 2 => StrokeCap.Square, _ => StrokeCap.Butt };
         float miter = layer.MiterLimit.Evaluate(_context.Zoom, _context);
         PaintSlot<Color> color = default;
-        PaintSlot<float> width = default, opacity = default;
+        PaintSlot<float> width = default, opacity = default, gapSlot = default;
         StrokeJoin join = StrokeJoin.Miter;
         bool open = false;
+        bool gap = !layer.GapWidth.IsConstant || layer.GapWidth.Constant > 0;
+        _casing = gap ? [] : null;
         foreach (int feature in _features)
         {
             MoveTo(data, feature);
             PaintSlot<Color> c = layer.Color.Capture(_context);
             PaintSlot<float> w = layer.Width.Capture(_context);
             PaintSlot<float> o = layer.Opacity.Capture(_context);
+            PaintSlot<float> g = layer.GapWidth.Capture(_context);
             StrokeJoin j = layer.Join.EvaluateFeature(_context) switch { 0 => StrokeJoin.Bevel, 1 => StrokeJoin.Round, _ => StrokeJoin.Miter };
-            if (open && !(layer.Color.Same(c, color) && layer.Width.Same(w, width) && layer.Opacity.Same(o, opacity) && j == join))
+            if (open && !(layer.Color.Same(c, color) && layer.Width.Same(w, width) && layer.Opacity.Same(o, opacity) && layer.GapWidth.Same(g, gapSlot) && j == join))
             {
-                runs.Add(new LineBucket.Run(new RetainedPath(_path), color, width, opacity, join));
+                runs.Add(new LineBucket.Run(new RetainedPath(_path), color, width, opacity, join, TakeCasing(), gapSlot));
                 open = false;
             }
 
             if (!open)
             {
                 _path.Clear();
-                (color, width, opacity, join, open) = (c, w, o, j, true);
+                (color, width, opacity, join, open, gapSlot) = (c, w, o, j, true, g);
             }
 
             AddLine(data, feature);
         }
 
         if (open)
-            runs.Add(new LineBucket.Run(new RetainedPath(_path), color, width, opacity, join));
+            runs.Add(new LineBucket.Run(new RetainedPath(_path), color, width, opacity, join, TakeCasing(), gapSlot));
+        _casing = null;
         return new LineBucket(layer, data, _features.ToArray(), runs.ToArray(), cap, miter);
     }
 
@@ -256,8 +261,18 @@ internal sealed class TileBuilder
         }
     }
 
+    private float[][]? TakeCasing()
+    {
+        if (_casing is null)
+            return null;
+        float[][] pieces = _casing.ToArray();
+        _casing.Clear();
+        return pieces;
+    }
+
     private void AddPiece(List<float> piece)
     {
+        _casing?.Add(piece.ToArray());
         _path.MoveTo(piece[0], piece[1]);
         for (int i = 2; i < piece.Count; i += 2)
             _path.LineTo(piece[i], piece[i + 1]);
