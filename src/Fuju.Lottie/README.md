@@ -67,7 +67,8 @@ public sealed partial class Upload : Component
 - **Reduced motion** (the system's setting or the app theme's): the player shows a still frame and does not start by
   itself: the last frame of an animation that plays once, the first of one that repeats, or `.StillFrame(p)`. Turning
   `.Playing(...)` on after it is shown is the user's choice, and plays it.
-- **Layout**: the animation's size, fitted into the space given by `.Stretch(...)` (`Uniform` by default), centred.
+- **Layout**: the animation's size, fitted into the space given by `.Stretch(...)` (`Uniform` by default), centred;
+  what a filled or unscaled animation has outside its box is not shown.
 - **Accessibility**: an image named by `.AccessibleName(...)`; without a name it is decoration, which screen readers
   skip.
 - **Errors**: `.OnFailed(e => ...)` receives a `LottieFormatException`, or the `IOException` of a file that cannot be
