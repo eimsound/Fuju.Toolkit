@@ -57,9 +57,13 @@ public sealed partial class Scratch : Component
   click for a word, a triple click for a line, `Shift+click` to extend, a drag).
 - **Options**: `.Language(...)`, `.TabSize(...)`, `.InsertSpaces(...)`, `.WordWrap()`, `.LineNumbers(...)`,
   `.HighlightCurrentLine(...)`, `.ReadOnly()`, each also taking a function to follow.
-- **Accessibility**: a multi-line text input with its text and selection, read-only when it is; give it a name with
-  `.AccessibleName(...)`. `EditorStrings.Current` translates what it says.
-- **Look**: the text is in the first monospace family the system has (`EditorTokens.Text`), and every colour is a
-  token (`EditorTokens`): Fluent's text box for the surface and Visual Studio Code's light and dark themes for the
-  syntax; in high contrast all of them are the system's colours. The gutter mirrors in right-to-left layout; the code
-  stays left to right. The caret blinks, and stays solid when the system reduces motion.
+- **Accessibility**: a multi-line text input with its selection, read-only when it is, and its text line by line as
+  it is shown (the lines near the view and the caret's, in a document of any length), which screen readers read by
+  character, word and line; give it a name with `.AccessibleName(...)`. `EditorStrings.Current` translates what it says.
+- **Look**: the text is laid out as Fuju's text boxes lay theirs out (font fallback, grapheme clusters, right-to-left
+  runs kept in order inside a line), in the system's monospaced family (`EditorTokens.Text`, the core's code style),
+  and every colour is a token (`EditorTokens`): Fluent's text box for the surface and Visual Studio Code's light and
+  dark themes for the syntax; in high contrast all of them are the system's colours. The gutter mirrors in
+  right-to-left layout; the code stays left to right. The caret blinks at the system's rate, and stays solid where the
+  user turned blinking off or the system reduces motion. A drag that selects scrolls on past the view's edge; a finger
+  scrolls the text.
