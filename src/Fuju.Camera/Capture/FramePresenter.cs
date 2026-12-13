@@ -117,14 +117,16 @@ internal sealed class FramePresenter
 
     /// <summary>
     /// Draws the frame shown into an area, fitted or filling it, turned upright by its <see cref="Rotation"/> and
-    /// mirrored if <see cref="Mirrored"/>: the frame is drawn at its captured orientation under a transform that turns
-    /// and flips it about its centre, so the texture is never rotated on the CPU.
+    /// <paramref name="rotation"/> more, and mirrored as <paramref name="mirror"/> says (<see langword="null"/>: as
+    /// <see cref="Mirrored"/>): the frame is drawn at its captured orientation under a transform that turns and flips it
+    /// about its centre, so the texture is never rotated on the CPU.
     /// </summary>
-    public void Paint(PaintContext context, Rect area, CameraFit fit)
+    public void Paint(PaintContext context, Rect area, CameraFit fit, int rotation = 0, bool? mirror = null)
     {
         if (_sink == Sink.None || _width <= 0 || _height <= 0)
             return;
-        int turn = QuarterTurns(Rotation) * 90;
+        bool mirrored = mirror ?? Mirrored;
+        int turn = QuarterTurns(Rotation + rotation) * 90;
         bool sideways = turn is 90 or 270;
         Rect upright = Place(sideways ? new Size(_height, _width) : new Size(_width, _height), area, fit);
         float scale = upright.Width / (sideways ? _height : _width);
@@ -133,12 +135,12 @@ internal sealed class FramePresenter
         var placed = new Rect(centre.X - (width / 2), centre.Y - (height / 2), width, height);
 
         bool clipped = fit == CameraFit.Fill && context.PushClip(area, default);
-        bool transformed = turn != 0 || Mirrored;
+        bool transformed = turn != 0 || mirrored;
         PaintContext.TransformState saved = default;
         if (transformed)
         {
             AffineTransform map = AffineTransform.CreateRotationDegrees(turn, centre);
-            if (Mirrored)
+            if (mirrored)
                 map = map.Then(AffineTransform.CreateScale(-1, 1, centre));
             saved = context.PushTransform(map);
         }

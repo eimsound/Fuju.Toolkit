@@ -1,7 +1,7 @@
 namespace Fuju.Camera;
 
 /// <summary>The camera preview and its modifiers: <c>using static Fuju.Camera.CameraUI;</c>.</summary>
-public static class CameraUI
+public static partial class CameraUI
 {
     /// <summary>
     /// A live preview of a camera: <c>CameraPreview().Fit(CameraFit.Fill).AccessibleName("Camera")</c>. It shows the
@@ -65,10 +65,34 @@ public static class CameraUI
     }
 
     /// <summary>Sets how the frames fit the area: whole (<see cref="CameraFit.Fit"/>, the default) or covering it.</summary>
+    [Modifier]
     public static CameraPreviewNode Fit(this CameraPreviewNode node, CameraFit fit)
     {
         ArgumentNullException.ThrowIfNull(node);
         node.Fit = fit;
+        return node;
+    }
+
+    /// <summary>
+    /// Turns the picture by more degrees clockwise than the camera's own rotation, in quarter turns: the screen's turn
+    /// from the device's natural orientation, for one.
+    /// </summary>
+    [Modifier]
+    public static CameraPreviewNode Rotation(this CameraPreviewNode node, int degrees)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        node.Rotation = degrees;
+        return node;
+    }
+
+    /// <summary>
+    /// Shows the picture mirrored or not; <see langword="null"/>, the default, mirrors a front camera's and no other.
+    /// </summary>
+    [Modifier]
+    public static CameraPreviewNode Mirror(this CameraPreviewNode node, bool? mirrored)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        node.Mirror = mirrored;
         return node;
     }
 }

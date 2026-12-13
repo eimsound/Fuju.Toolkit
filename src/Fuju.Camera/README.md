@@ -47,10 +47,16 @@ public sealed partial class Booth : Component
   change. Without a camera or a permission nothing fails: the preview shows its background and says why in `Status`.
 - **Stills**: `CaptureStillAsync()` gives the next frame as a `Bitmap` at the camera's resolution, with its `Rotation`.
 - **Accessibility**: the preview is an image; name it with `.AccessibleName(...)`.
+- **Tests and demonstrations**: `Cameras.Simulate([new SimulatedCamera("Desk")], CameraPermission.Granted)`, called
+  before any preview is shown, replaces the system's cameras with simulated ones that show a test picture (colour bars
+  and a black square in the top left), and with none, or a denied permission, gives those states; nothing touches a
+  real camera. `Cameras.UseSystemCameras()` goes back to the system's.
 
 Pictures are turned upright and a front camera's mirrored as the preview draws them, by a transform of the drawing:
 `CameraDevice.Rotation` says how far a camera's pictures are to be turned (90 or 270 for most phone cameras), and the
-pixels themselves are never turned.
+pixels themselves are never turned. `.Rotation(degrees)` turns the picture further, clockwise, and `.Mirror(true)` or
+`.Mirror(false)` overrides the mirroring (`null`, the default, mirrors front cameras); like `.Fit(...)`, both take a
+binding as well.
 
 ## How each system captures
 

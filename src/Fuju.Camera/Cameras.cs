@@ -30,6 +30,24 @@ public static class Cameras
     /// </summary>
     /// <returns>The permission after asking.</returns>
     public static Task<CameraPermission> RequestPermissionAsync() => CameraRegistry.Instance.RequestPermissionAsync();
+
+    /// <summary>
+    /// Puts simulated cameras in place of the system's, for tests, demonstrations and screenshots: <see cref="Devices"/>
+    /// lists them, <see cref="Permission"/> is <paramref name="permission"/> (a request grants one not determined), and a
+    /// preview shows their test picture. No hardware is touched and nothing is asked of the user; with no cameras, the
+    /// previews say <see cref="CameraStatus.NoCamera"/>. Call it before any preview is shown (a test's start, an
+    /// application's first window); <see cref="UseSystemCameras"/> goes back.
+    /// </summary>
+    /// <param name="cameras">The cameras, the default first; none for a system without cameras.</param>
+    /// <param name="permission">The permission to use them.</param>
+    public static void Simulate(IEnumerable<SimulatedCamera> cameras, CameraPermission permission = CameraPermission.Granted)
+    {
+        ArgumentNullException.ThrowIfNull(cameras);
+        CameraBackends.Override(new SimulatedBackend([.. cameras], permission));
+    }
+
+    /// <summary>Goes back to the system's cameras after <see cref="Simulate"/>; call it while no preview is shown.</summary>
+    public static void UseSystemCameras() => CameraBackends.ClearOverride();
 }
 
 /// <summary>The tracked state behind <see cref="Cameras"/>: one per process (and per test, through <see cref="Reset"/>).</summary>

@@ -82,6 +82,38 @@ public sealed class CameraPreviewNode : Node
         }
     }
 
+    /// <summary>
+    /// How many degrees clockwise the preview turns the picture beyond the camera's own <see cref="CameraDevice.Rotation"/>,
+    /// in quarter turns: the turn of the screen from the device's natural orientation, for one. 0 by default.
+    /// </summary>
+    public int Rotation
+    {
+        get => _state.Rotation;
+        set
+        {
+            if (_state.Rotation == value)
+                return;
+            _state.Rotation = value;
+            InvalidatePaint();
+        }
+    }
+
+    /// <summary>
+    /// Whether the picture is shown mirrored: <see langword="null"/>, the default, mirrors a front camera's as a mirror
+    /// would show the user, and no other.
+    /// </summary>
+    public bool? Mirror
+    {
+        get => _state.Mirror;
+        set
+        {
+            if (_state.Mirror == value)
+                return;
+            _state.Mirror = value;
+            InvalidatePaint();
+        }
+    }
+
     /// <summary>What the preview is doing; tracked.</summary>
     public CameraStatus Status => _state.Status;
 
@@ -117,7 +149,7 @@ public sealed class CameraPreviewNode : Node
     {
         var area = new Rect(0, 0, Bounds.Width, Bounds.Height);
         context.FillRect(area, context.Theme.Get(CameraTokens.Background));
-        _presenter.Paint(context, area, _state.Fit);
+        _presenter.Paint(context, area, _state.Fit, _state.Rotation, _state.Mirror);
     }
 
     /// <inheritdoc/>
@@ -393,6 +425,8 @@ public sealed class CameraPreviewNode : Node
         private PixelSize _resolution;
         private double _frameRate;
         private byte _fit;
+        private int _rotation;
+        private bool? _mirror;
         private byte _status;
         private byte _failure;
         private CameraDevice? _activeDevice;
@@ -405,6 +439,10 @@ public sealed class CameraPreviewNode : Node
         public double FrameRate { get => Get(ref _frameRate); set => Set(ref _frameRate, value); }
 
         public CameraFit Fit { get => (CameraFit)Get(ref _fit); set => Set(ref _fit, (byte)value); }
+
+        public int Rotation { get => Get(ref _rotation); set => Set(ref _rotation, value); }
+
+        public bool? Mirror { get => Get(ref _mirror); set => Set(ref _mirror, value); }
 
         public CameraStatus Status { get => (CameraStatus)Get(ref _status); set => Set(ref _status, (byte)value); }
 
