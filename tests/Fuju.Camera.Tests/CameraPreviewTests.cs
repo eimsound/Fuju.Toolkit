@@ -72,6 +72,22 @@ public sealed class CameraPreviewTests
     }
 
     [TestMethod]
+    public void ARequestOneTestLeavesUnansweredDoesNotBlockTheNext()
+    {
+        _camera.Plug(SyntheticCamera.Device("a"));
+        using (UITest first = MountAsking())
+        {
+            Assert.AreEqual(1, first.Platform.PendingPermissionRequests);
+        }
+
+        // The first test ends with the question open: the next one cancels it and asks anew (docs/guide/system-resources.md of Fuju).
+        using UITest second = MountAsking();
+        Assert.AreEqual(1, second.Platform.PendingPermissionRequests);
+        second.Answer(PermissionStatus.Granted);
+        second.Expect("permission").HasText("Granted");
+    }
+
+    [TestMethod]
     public void ARefusedPermissionKeepsTheCameraClosedUntilTheUserAllowsItInSettings()
     {
         _camera.Plug(SyntheticCamera.Device("a"));

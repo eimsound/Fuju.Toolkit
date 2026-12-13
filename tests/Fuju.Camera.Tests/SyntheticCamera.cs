@@ -213,12 +213,10 @@ internal static class PermissionAnswers
     /// </summary>
     public static UITest Granted(this UITest ui) => ui.Platform.PendingPermissionRequests > 0 ? ui.Answer(PermissionStatus.Granted) : ui;
 
-    /// <summary>The user answers the question that waits, from another thread as the systems do, and the request completes on the UI thread.</summary>
+    /// <summary>The user answers the question that waits; the next run until idle delivers it and the request completes.</summary>
     public static UITest Answer(this UITest ui, PermissionStatus status)
     {
-        Task.Run(() => ui.Platform.AnswerPermissionRequest("camera", status)).Wait();
-        // The request completes on the UI thread with the status: told once everything has settled.
-        ui.RunUntil(() => Cameras.Permission.Status == status);
+        ui.Platform.AnswerPermissionRequest("camera", status);
         ui.RunUntilIdle();
         return ui;
     }

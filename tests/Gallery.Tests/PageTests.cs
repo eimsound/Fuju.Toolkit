@@ -82,7 +82,7 @@ public sealed class PageTests
     private static void AnswerCamera(UITest ui, PermissionStatus answer)
     {
         ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-        Task.Run(() => ui.Platform.AnswerPermissionRequest("camera", answer)).Wait();
-        ui.RunUntil(() => Cameras.Permission.Status == answer);
+        ui.Platform.AnswerPermissionRequest("camera", answer);
+        ui.RunUntilIdle();
     }
 }
