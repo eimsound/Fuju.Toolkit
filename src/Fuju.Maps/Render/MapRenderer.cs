@@ -336,6 +336,7 @@ internal sealed class MapRenderer
         PaintFrame<float> sizeFrame = layer.TextSize.Prepare(zoom, _evaluation);
         PaintFrame<Color> haloColorFrame = layer.TextHaloColor.Prepare(zoom, _evaluation);
         PaintFrame<float> haloWidthFrame = layer.TextHaloWidth.Prepare(zoom, _evaluation);
+        PaintFrame<float> haloBlurFrame = layer.TextHaloBlur.Prepare(zoom, _evaluation);
         foreach (LabelState state in _placement.Labels)
         {
             if (state.Bucket.Layer != layer || state.Opacity <= 0)
@@ -361,11 +362,27 @@ internal sealed class MapRenderer
             }
 
             // MapLibre's text-halo-width is the part outside the glyph, so the stroke centred on the outline is twice it, drawn
-            // under the fill (Fuju docs/guide/text.md, "Strokes and text as a shape"). The blur is not drawn.
+            // under the fill (Fuju docs/guide/text.md, "Strokes and text as a shape"). text-halo-blur fades the halo's edge over
+            // about 2.4 times its value (maplibre-gl-js src/shaders/symbol_sdf.fragment.glsl: a smoothstep 2 * 1.19 * blur
+            // wide), whose rise a Gaussian of half the blur matches; a blurred halo is the glyphs' stroke blurred.
             Color haloColor = layer.TextHaloColor.Resolve(instance.HaloColor, haloColorFrame);
             float haloWidth = layer.TextHaloWidth.Resolve(instance.HaloWidth, haloWidthFrame);
-            if (haloColor.A > 0 && haloWidth > 0 && _shaper is not null && label.Halo(_shaper) is { } halo)
-                halo.Stroke(context, anchor, 1, haloColor.WithAlpha(haloColor.A * alpha), 2 * haloWidth / scale, StrokeJoin.Round, StrokeCap.Round, 2);
+            float haloBlur = layer.TextHaloBlur.Resolve(instance.HaloBlur, haloBlurFrame);
+            if (haloColor.A > 0 && haloWidth > 0)
+            {
+                haloColor = haloColor.WithAlpha(haloColor.A * alpha);
+                if (haloBlur > 0)
+                {
+                    TextStroke stroke = new TextStroke(haloColor, 2 * haloWidth / scale).Blurred(haloBlur / 2 / scale);
+                    foreach (LabelLine line in label.Lines)
+                        context.DrawGlyphs(line.Glyphs, new Point(anchor.X + line.X, anchor.Y + line.Baseline), label.Size, Color.Transparent, in stroke);
+                }
+                else if (_shaper is not null && label.Halo(_shaper) is { } halo)
+                {
+                    halo.Stroke(context, anchor, 1, haloColor, 2 * haloWidth / scale, StrokeJoin.Round, StrokeCap.Round, 2);
+                }
+            }
+
             foreach (LabelLine line in label.Lines)
                 context.DrawGlyphs(line.Glyphs, new Point(anchor.X + line.X, anchor.Y + line.Baseline), label.Size, color);
             if (transformed)

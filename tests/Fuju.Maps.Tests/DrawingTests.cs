@@ -98,6 +98,50 @@ public sealed class DrawingTests
         }
     }
 
+    // text-halo-blur (v8.json paint_symbol): the halo's edge fades into the map instead of ending sharp, so a blurred
+    // halo leaves more pixels between the map's black and the halo's white, and reaches further from the glyphs.
+    [TestMethod]
+    public void AHaloWithABlurFadesWhereASharpOneEnds()
+    {
+        static (int Soft, int Lit) Halo(float blur)
+        {
+            string style = """
+                { "version": 8, "sources": { "world": { "type": "vector", "tiles": ["t://{z}/{x}/{y}"] } },
+                  "layers": [
+                    { "id": "bg", "type": "background", "paint": { "background-color": "#000000" } },
+                    { "id": "places", "type": "symbol", "source": "world", "source-layer": "places",
+                      "layout": { "text-field": "{name}", "text-size": 20 },
+                      "paint": { "text-color": "#000000", "text-halo-color": "#ffffff", "text-halo-width": 2, "text-halo-blur": BLUR } } ] }
+                """.Replace("BLUR", blur.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            MapNode map = MapsUI.Map(MapStyle.Parse(style), TestWorld.Loader(TestWorld.Tile(("Lyon", 1, 2048, 2048))));
+            map.Renderer.DecodesInBackground = false;
+            map.Camera = new MapCamera(new LngLat(0, 0), 0);
+            using UITest ui = UITest.Mount(() => map, s_size);
+            ui.AdvanceTime(TimeSpan.FromSeconds(2));
+            Image image = ui.Capture();
+            int soft = 0, lit = 0;
+            for (int y = 0; y < image.Height; y++)
+            {
+                for (int x = 0; x < image.Width; x++)
+                {
+                    byte g = image[x, y].G;
+                    if (g > 8)
+                        lit++;
+                    if (g is > 8 and < 200)
+                        soft++;
+                }
+            }
+
+            return (soft, lit);
+        }
+
+        (int sharpSoft, int sharpLit) = Halo(0);
+        (int blurredSoft, int blurredLit) = Halo(3);
+        Assert.IsGreaterThan(0, sharpLit, "The sharp halo is drawn.");
+        Assert.IsGreaterThan(sharpSoft * 3 / 2, blurredSoft, $"Mid-tone pixels: sharp {sharpSoft}, blurred {blurredSoft}");
+        Assert.IsGreaterThan(sharpLit, blurredLit, $"Lit pixels: sharp {sharpLit}, blurred {blurredLit}");
+    }
+
     [TestMethod]
     public void PanningAndTurningFramesOfALineWithAGapWidthAllocateNothing()
     {

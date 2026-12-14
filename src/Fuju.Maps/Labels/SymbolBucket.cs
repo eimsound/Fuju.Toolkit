@@ -2,7 +2,7 @@ namespace Fuju.Maps;
 
 /// <summary>A label of a tile: its anchor in tile units, its text laid out, its priority and its paint.</summary>
 internal sealed class SymbolInstance(float x, float y, float angle, ShapedLabel label, string text, int feature, float sortKey,
-    PaintSlot<Color> color, PaintSlot<float> opacity, PaintSlot<float> size, PaintSlot<Color> haloColor, PaintSlot<float> haloWidth)
+    PaintSlot<Color> color, PaintSlot<float> opacity, PaintSlot<float> size, PaintSlot<Color> haloColor, PaintSlot<float> haloWidth, PaintSlot<float> haloBlur)
 {
     public float X { get; } = x;
 
@@ -28,6 +28,8 @@ internal sealed class SymbolInstance(float x, float y, float angle, ShapedLabel 
     public PaintSlot<Color> HaloColor { get; } = haloColor;
 
     public PaintSlot<float> HaloWidth { get; } = haloWidth;
+
+    public PaintSlot<float> HaloBlur { get; } = haloBlur;
 }
 
 /// <summary>
@@ -96,11 +98,12 @@ internal sealed class SymbolBucket(SymbolStyleLayer layer, OverscaledTileId tile
             PaintSlot<float> size = layer.TextSize.Capture(context);
             PaintSlot<Color> haloColor = layer.TextHaloColor.Capture(context);
             PaintSlot<float> haloWidth = layer.TextHaloWidth.Capture(context);
+            PaintSlot<float> haloBlur = layer.TextHaloBlur.Capture(context);
             void Add(float x, float y, float angle)
             {
                 if (x < 0 || x >= TileClip.Extent || y < 0 || y >= TileClip.Extent)
                     return; // symbol_layout.ts addSymbolAtAnchor: isOutsideTile.
-                instances.Add(new SymbolInstance(x, y, angle, label, text, feature, keys[n], color, opacity, size, haloColor, haloWidth));
+                instances.Add(new SymbolInstance(x, y, angle, label, text, feature, keys[n], color, opacity, size, haloColor, haloWidth, haloBlur));
             }
 
             GeometryType type = data.GetGeometryType(feature);
