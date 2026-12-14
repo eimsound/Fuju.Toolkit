@@ -116,9 +116,19 @@ public sealed class LottieSource
             return ImageSource.FromBytes(data);
         if (_images is not null)
             return _images(asset);
-        if (_directory is null || asset.FileName.Length == 0 || Uri.TryCreate(asset.Directory, UriKind.Absolute, out Uri? uri) && !uri.IsFile)
+        // lottie-web's getAssetsPath: the animation's own path, then the asset's u, then its p. A u that is a web address
+        // is not a file to read; a file: URL is the file it names.
+        if (_directory is null || asset.FileName.Length == 0)
             return null;
-        return ImageSource.File(Path.Combine(_directory, asset.Directory, asset.FileName));
+        string directory = asset.Directory;
+        if (Uri.TryCreate(directory, UriKind.Absolute, out Uri? uri) && !Path.IsPathRooted(directory))
+        {
+            if (!uri.IsFile)
+                return null;
+            directory = uri.LocalPath;
+        }
+
+        return ImageSource.File(Path.Combine(_directory, directory, asset.FileName));
     }
 
     private sealed class Holder

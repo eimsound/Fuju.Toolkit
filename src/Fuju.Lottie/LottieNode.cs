@@ -1,4 +1,5 @@
 using Fuju.Accessibility;
+using Fuju.Imaging;
 using Fuju.Lottie.Playback;
 using Fuju.Lottie.Rendering;
 
@@ -15,9 +16,9 @@ namespace Fuju.Lottie;
 /// <para>
 /// The display list is drawn with Fuju's paint context: paths filled and stroked with colours and linear and radial
 /// gradients (with the highlight's focal point) and dashes, layers composited at their opacity and blend mode,
-/// precompositions clipped, track mattes and masks (as clips or layer operators), and text in a system font, stroked
-/// where the file says, where the file does not carry its glyphs. What Fuju's renderer does not offer yet (the add and
-/// hard mix blend modes, images) is drawn the nearest way it can and listed in the component's README.
+/// precompositions clipped, track mattes and masks (as clips or layer operators), images (each asset loaded through
+/// Fuju's image cache while the player is shown, drawn once it is decoded), and text in a system font, stroked where the
+/// file says, where the file does not carry its glyphs.
 /// </para>
 /// </remarks>
 public sealed class LottieNode : Node, IAnimator
@@ -46,6 +47,8 @@ public sealed class LottieNode : Node, IAnimator
     private double _requested = double.NaN; // A progress the application set before the animation was read.
     private AnimationClock? _clock;
     private long _last = -1;
+    private ImageHandle?[] _images = [];
+    private Bitmap?[] _bitmaps = [];
 
     internal LottieNode(LottieSource? source)
     {
@@ -74,9 +77,6 @@ public sealed class LottieNode : Node, IAnimator
 
     /// <summary>The display list of the last paint, for tests.</summary>
     internal DisplayList DisplayList => _list;
-
-    /// <summary>What the last paint could not draw as the file asks, for tests.</summary>
-    internal LottieFallbacks Fallbacks => _painter.Fallbacks;
 
     // ---- Settings (the modifiers of LottieUI) ----
 
@@ -187,6 +187,7 @@ public sealed class LottieNode : Node, IAnimator
     {
         Stop();
         _clock = null;
+        ReleaseImages();
     }
 
     private void Load()
@@ -194,12 +195,14 @@ public sealed class LottieNode : Node, IAnimator
         _composition = null;
         _evaluator = null;
         _failure = null;
+        ReleaseImages();
         if (_source is { } source)
         {
             try
             {
                 _composition = source.Load();
                 _evaluator = new LottieEvaluator(_composition.Model);
+                LoadImages(source, _composition);
             }
             catch (Exception e) when (e is LottieFormatException or IOException or UnauthorizedAccessException)
             {
@@ -209,6 +212,35 @@ public sealed class LottieNode : Node, IAnimator
         }
 
         InvalidateLayout();
+    }
+
+    /// <summary>
+    /// Starts loading the image of each image asset, embedded or resolved (<see cref="LottieSource.ResolveImage"/>), at its
+    /// natural size, which is drawn stretched over the asset's; the cache repaints the player when one is ready.
+    /// </summary>
+    private void LoadImages(LottieSource source, LottieComposition composition)
+    {
+        if (composition.Images.Count == 0 || !IsMounted)
+            return;
+        _images = new ImageHandle?[composition.Images.Count];
+        _bitmaps = new Bitmap?[_images.Length];
+        for (int i = 0; i < _images.Length; i++)
+        {
+            LottieImageAsset asset = composition.Images[i];
+            if (source.ResolveImage(asset) is { } image)
+                _images[i] = ImageCache.Load(image, this);
+        }
+    }
+
+    /// <summary>Whether every image the animation shows has been decoded (or has failed), for the tests.</summary>
+    internal bool ImagesReady => Array.TrueForAll(_images, h => h is null || h.IsLoaded || h.Error is not null);
+
+    private void ReleaseImages()
+    {
+        foreach (ImageHandle? handle in _images)
+            handle?.Dispose();
+        _images = [];
+        _bitmaps = [];
     }
 
     /// <summary>Starts a play of the segment: at mount, and when the source or the segment changes.</summary>
@@ -417,7 +449,9 @@ public sealed class LottieNode : Node, IAnimator
         bool clips = _stretch is Fuju.Stretch.UniformToFill or Fuju.Stretch.None;
         if (clips && !context.PushClip(box, default))
             return;
-        _painter.Paint(context, _list, WindowHost?.TextSystem, new Rect(0, 0, Bounds.Size.Width, Bounds.Size.Height));
+        for (int i = 0; i < _images.Length; i++)
+            _bitmaps[i] = _images[i]?.Bitmap;
+        _painter.Paint(context, _list, WindowHost?.TextSystem, new Rect(0, 0, Bounds.Size.Width, Bounds.Size.Height), _bitmaps);
         if (clips)
             context.PopClip();
     }

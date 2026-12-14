@@ -4,20 +4,6 @@ using Fuju.Typography;
 
 namespace Fuju.Lottie.Rendering;
 
-/// <summary>What a paint could not draw as the file asks, because Fuju's renderer does not offer it yet.</summary>
-[Flags]
-internal enum LottieFallbacks
-{
-    None = 0,
-
-    /// <summary>A layer with a blend mode Fuju has no layer for (hard mix), composited normally.</summary>
-    BlendMode = 1 << 0,
-
-    /// <summary>An image layer, not drawn.</summary>
-    Image = 1 << 5,
-
-}
-
 /// <summary>
 /// Draws a <see cref="DisplayList"/> with a <see cref="PaintContext"/>: paths filled and stroked with colours and
 /// gradients (<see cref="PaintContext.DrawPath(PathBuilder, Point, float, in PaintBrush)"/>), layers and groups composited
@@ -34,10 +20,6 @@ internal enum LottieFallbacks
 /// <para>
 /// A node is composited offscreen (<see cref="PaintContext.PushLayer(float)"/>) only when it is translucent and draws
 /// more than once; a single draw takes the opacity into its paint, which looks the same.
-/// </para>
-/// <para>
-/// What Fuju's renderer does not offer yet is drawn as <see cref="LottieFallbacks"/> says, all of it in the methods marked
-/// as the fallback seam, and recorded in <see cref="Fallbacks"/>: the hard mix blend mode and images.
 /// </para>
 /// </remarks>
 internal sealed class DisplayListPainter
@@ -71,17 +53,14 @@ internal sealed class DisplayListPainter
         public Vector2[] LineOrigins = [];
     }
 
-    /// <summary>What the last paint could not draw as the file asks.</summary>
-    public LottieFallbacks Fallbacks { get; private set; }
-
     /// <summary>Draws <paramref name="list"/>, whose root transform maps it into the node's coordinates.</summary>
     /// <param name="context">The node's paint context.</param>
     /// <param name="list">The frame.</param>
     /// <param name="textSystem">The window's text system, for text in a system font; null draws no such text.</param>
     /// <param name="bounds">The node's rectangle, which the layers that blend or matte are confined to.</param>
-    public void Paint(PaintContext context, DisplayList list, ITextSystem? textSystem, Rect bounds)
+    /// <param name="images">The decoded image of each image asset, by its index; null where it is not ready or has none.</param>
+    public void Paint(PaintContext context, DisplayList list, ITextSystem? textSystem, Rect bounds, ReadOnlySpan<Bitmap?> images = default)
     {
-        Fallbacks = LottieFallbacks.None;
         ReadOnlySpan<DisplayCommand> commands = list.Commands;
         Scan(commands);
         bool subpixel = context.PushSubpixel(true); // Animated positions move smoothly rather than from pixel to pixel.
@@ -197,8 +176,8 @@ internal sealed class DisplayListPainter
                 case DisplayOp.StrokePath:
                     Stroke(context, list, c, toNode, opacity);
                     break;
-                case DisplayOp.DrawImage:
-                    ImageFallback();
+                case DisplayOp.DrawImage when c.Image >= 0 && c.Image < images.Length && images[c.Image] is { } bitmap:
+                    DrawImage(context, bitmap, c, toNode, opacity);
                     break;
                 case DisplayOp.DrawText when textSystem is not null:
                     Text(context, list.Texts[c.Text], toNode, opacity, textSystem);
@@ -573,6 +552,19 @@ internal sealed class DisplayListPainter
 
     // ---- Text ----
 
+    /// <summary>
+    /// An image layer: its asset's image stretched over the rectangle from the layer's origin to the asset's size, under the
+    /// layer's map, as lottie-web's image element and Skottie's image layer draw it.
+    /// </summary>
+    private static void DrawImage(PaintContext context, Bitmap bitmap, in DisplayCommand c, in Matrix3x2 toNode, float opacity)
+    {
+        if (!(c.Size.X > 0 && c.Size.Y > 0) || !(opacity > 0))
+            return;
+        PaintContext.TransformState saved = context.PushTransform(Affine(toNode));
+        context.DrawImage(bitmap, new Rect(0, 0, c.Size.X, c.Size.Y), default, opacity);
+        context.PopTransform(saved);
+    }
+
     private void Text(PaintContext context, in DisplayText text, in Matrix3x2 toNode, float opacity, ITextSystem textSystem)
     {
         TextDocumentModel document = text.Document;
@@ -680,23 +672,17 @@ internal sealed class DisplayListPainter
         return shaped;
     }
 
-    // ---- The fallback seam: what Fuju's renderer does not offer yet ----
-
     /// <summary>
-    /// Fuju's blend mode for a layer's <c>bm</c>: 1 to 15 are Fuju's, in the same order (multiply to luminosity), and add
-    /// (16) is Fuju's plus-lighter. Hard mix (17) waits for Fuju's renderer; the layer is composited normally.
+    /// Fuju's blend mode for a layer's <c>bm</c>: 1 to 15 are Fuju's, in the same order (multiply to luminosity), add (16)
+    /// is Fuju's plus-lighter and hard mix (17) Fuju's hard mix (lottie-spec "Blend Mode"; Skottie's BlendModes.cpp); the
+    /// parser reads any other value as normal.
     /// </summary>
-    private BlendMode BlendOf(BlendKind kind)
+    private static BlendMode BlendOf(BlendKind kind)
     {
         if (kind is >= BlendKind.Multiply and <= BlendKind.Luminosity)
             return (BlendMode)(int)kind;
         if (kind == BlendKind.Add)
             return BlendMode.PlusLighter;
-        if (kind != BlendKind.Normal)
-            Fallbacks |= LottieFallbacks.BlendMode;
-        return BlendMode.Normal;
+        return kind == BlendKind.HardMix ? BlendMode.HardMix : BlendMode.Normal;
     }
-
-    /// <summary>An image layer: it is not drawn.</summary>
-    private void ImageFallback() => Fallbacks |= LottieFallbacks.Image;
 }

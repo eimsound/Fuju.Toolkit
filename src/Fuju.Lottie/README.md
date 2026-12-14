@@ -5,9 +5,9 @@ clock, with loops, segments, markers, speed, scrubbing and reduced motion. Part 
 [Fuju.Toolkit](https://github.com/eimsound/Fuju.Toolkit).
 
 **Status:** paths are filled and stroked with colours and linear and radial gradients under any transform, layers and
-groups composited at their opacity and blend mode, dashes, focal radial gradients, track mattes, masks, precompositions
-clipped, and text whose glyphs the file does not carry drawn and stroked with a system font. Image layers and the hard
-mix blend mode are not drawn yet (see [What it does not draw yet](#what-it-does-not-draw-yet)).
+groups composited at their opacity and every blend mode of the format (hard mix included), dashes, focal radial
+gradients, track mattes, masks, precompositions clipped, image layers, and text whose glyphs the file does not carry
+drawn and stroked with a system font.
 
 ```sh
 dotnet add package Fuju.Lottie --prerelease
@@ -47,8 +47,10 @@ public sealed partial class Upload : Component
 
 - **Sources** (`LottieSource`): `File`, `FromBytes`, `FromString`, `FromStream`, `FromResource` and `FromComposition`.
   A source reads its animation once, the first time a player shows it, and keeps it; share a source to read a file
-  once. Images embedded in the file need nothing; images in files of their own are found by `.WithImages(asset =>
-  ...)`, or beside the animation for `File`.
+  once. Images embedded in the file (base64 data URLs) need nothing; images in files of their own are found by
+  `.WithImages(asset => ...)`, or for `File` where lottie-web looks: the animation's directory, then the asset's `u`,
+  then its `p` (a `u` that is a web address is not read). Each image is loaded through Fuju's image cache while the
+  player is shown, decoded by the application's platform, and drawn once it is ready, stretched over the asset's size.
 - **Compositions** (`LottieComposition.Parse` and `Load`): the size, frame rate, frames, markers, images, and the
   features the file uses that are not played (`UnsupportedFeatures`), each named once. Reading is lenient, as the
   format's players are: what is not known is skipped and named, never an error. A file is rejected
@@ -117,14 +119,9 @@ lottie-spec, and Skottie where lottie-web has none or the two disagree. Where th
 - **Offset path** joins as Skottie's, which strokes the path: the miter limit is SVG's ratio and round joins are
   circular arcs (lottie-web compares the limit with a distance and draws wider round joins).
 - **Playback** forwards is lottie-web's; backwards mirrors it from the last frame, and `Loop(n)` plays n times.
-
-## What it does not draw yet
-
-Each is drawn as follows; the frame is otherwise complete.
-
-- **The hard mix blend mode** (`bm` 17), which Fuju's renderer does not have: the layer is composited normally. Multiply
-  to luminosity (1 to 15) and add (16, plus-lighter) are Fuju's layer blend modes.
-- **Image layers** are not drawn.
+- **Blend modes**: multiply to luminosity (`bm` 1 to 15), add (16) and hard mix (17) are Fuju's layer blend modes of
+  the same names (`PlusLighter` for add; hard mix as Skottie defines it); a value the format does not define is
+  composited normally.
 
 ## What it does not play
 

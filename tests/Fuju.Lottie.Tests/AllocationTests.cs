@@ -95,6 +95,5 @@ public sealed class AllocationTests
         Allocations.AssertNone(32, _ => ui.AdvanceTime(TimeSpan.FromMilliseconds(16)), "Frames of a playing animation");
         Assert.AreNotEqual(before, node.DisplayList.Frame, "The measured steps painted frames.");
         Assert.IsTrue(node.DisplayList.Commands.Length > 0);
-        Assert.AreNotEqual(LottieFallbacks.None, node.Fallbacks); // Drawn: the fixture has dashes.
     }
 }
