@@ -2,7 +2,7 @@
 
 Extension components for [Fuju](https://github.com/eimsound/Fuju), the C# UI framework. Each component is a package of
 its own, built on Fuju's public API from the packages published on nuget.org, so an application takes only the
-components it uses. The components, written and planned, are:
+components it uses. The components are:
 
 - **`Fuju.Editor`**: a code editor: a rope document that opens and edits a hundred thousand lines without lag,
   incremental syntax highlighting (C#, JSON, JavaScript, TypeScript, XML, HTML, CSS, Markdown, and grammars of an
@@ -41,7 +41,7 @@ components it uses. The components, written and planned, are:
   and a preview that opens the camera while its window is shown, drawn from the capture's own GPU surfaces where the
   system allows (AVFoundation, Media Foundation, PipeWire or V4L2, Camera2, `getUserMedia`).
 
-**Status:** `Fuju.Camera`, `Fuju.Charts`, `Fuju.Editor`, `Fuju.FlipView`, `Fuju.Glass`, `Fuju.Lottie`, `Fuju.Maps`, `Fuju.Markdown`, `Fuju.PullToRefresh`, `Fuju.Rating`, `Fuju.RichText` and `Fuju.Swipe` have been added; the others are added here as they are written.
+**Status:** every component above has been added.
 
 ## Building and testing
 

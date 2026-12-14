@@ -62,7 +62,7 @@ public sealed partial class Scratch : Component
   character, word and line; give it a name with `.AccessibleName(...)`. `EditorStrings.Current` translates what it says.
 - **Look**: the text is laid out as Fuju's text boxes lay theirs out (font fallback, grapheme clusters, right-to-left
   runs kept in order inside a line), in the system's monospaced family (`EditorTokens.Text`, the core's code style),
-  and every colour is a token (`EditorTokens`): Fluent's text box for the surface and Visual Studio Code's light and
+  with full-width punctuation at its full width so that columns line up, and every colour is a token (`EditorTokens`): Fluent's text box for the surface and Visual Studio Code's light and
   dark themes for the syntax; in high contrast all of them are the system's colours. The gutter mirrors in
   right-to-left layout; the code stays left to right. The caret blinks at the system's rate, and stays solid where the
   user turned blinking off or the system reduces motion. A drag that selects scrolls on past the view's edge; a finger
