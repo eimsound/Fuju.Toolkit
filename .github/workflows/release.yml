@@ -128,8 +128,9 @@ jobs:
           echo "$nuspec" | grep -q '<license type="expression">Apache-2.0</license>' || { echo "::error::$package: not Apache-2.0"; exit 1; }
           echo "$nuspec" | grep -q '<readme>README.md</readme>' || { echo "::error::$package: no readme"; exit 1; }
           if [ "$COMPONENT" = Fuju.Camera ]; then
-            for framework in net11.0 net11.0-android; do
-              unzip -l "$package" | grep -q " lib/$framework/Fuju.Camera.dll$" || { echo "::error::$package: no lib/$framework/Fuju.Camera.dll"; exit 1; }
+            # The Android folder carries the API level it was built against (net11.0-android37.0).
+            for framework in 'net11\.0' 'net11\.0-android[0-9.]*'; do
+              unzip -l "$package" | grep -qE " lib/$framework/Fuju\.Camera\.dll$" || { echo "::error::$package: no lib/$framework/Fuju.Camera.dll"; exit 1; }
               echo "$package has lib/$framework"
             done
           fi
