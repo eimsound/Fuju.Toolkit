@@ -58,7 +58,7 @@ internal sealed partial class CameraDemo : Component
             : "Showing the camera.",
         CameraStatus.Starting => "Opening the camera…",
         CameraStatus.AwaitingPermission => "Waiting for the answer to the system's question about the camera.",
-        CameraStatus.PermissionDenied => "Camera access is denied. Allow it in the system's privacy settings. On macOS an application has to say why it uses the camera (NSCameraUsageDescription in its Info.plist), which a program started with dotnet run has none of, so it is denied there: package the Gallery (dotnet publish samples/Gallery -c Release -p:FujuPackage=true) and open the .app in bin/Release/net11.0/<rid>/package/.",
+        CameraStatus.PermissionDenied => "Camera access is denied. Allow it in the system's privacy settings. On macOS an application has to say why it uses the camera (NSCameraUsageDescription in its Info.plist), which a program started with dotnet run has none of, so it is not asked there and is denied unless the terminal may use the camera: package the Gallery (dotnet publish samples/Gallery -c Release -p:FujuPackage=true) and open the .app in bin/Release/net11.0/<rid>/package/.",
         CameraStatus.NoCamera => "No camera is connected.",
         CameraStatus.InUse => "Another application is using the camera; it is opened again when the cameras change.",
         CameraStatus.Disconnected => "The camera was disconnected; it is opened again when it comes back.",

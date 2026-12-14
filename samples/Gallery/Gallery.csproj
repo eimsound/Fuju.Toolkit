@@ -31,7 +31,7 @@
   <!--
     The text macOS shows when the Camera page asks for the camera. Fuju.Camera declares the key; only the application
     writes the sentence. A packaged Gallery (dotnet publish -c Release -p:FujuPackage=true, then the .app) can ask; one
-    started with dotnet run has no Info.plist and is denied.
+    started with dotnet run has no Info.plist, does not ask, and shows the camera only where the terminal may use it.
   -->
   <ItemGroup>
     <FujuUsageDescription Include="NSCameraUsageDescription" Text="The Gallery shows your camera on the Camera page." />

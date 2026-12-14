@@ -89,8 +89,9 @@ internal sealed unsafe class AppleCameraBackend : ICameraBackend, ICameraPermiss
 
     /// <summary>
     /// Whether the application's Info.plist says why it uses the camera (<c>NSCameraUsageDescription</c>). Without it the
-    /// system ends the process the moment it asks for the camera, so the backend never asks and reports the permission
-    /// denied.
+    /// system ends the process the moment it asks for the camera, so the backend never asks: a permission the user has
+    /// not been asked for reads as denied, and one the system already has (a program run from a terminal the user let
+    /// use the camera) as it is.
     /// </summary>
     public bool HasUsageDescription { get; } = ReadUsageDescription();
 
@@ -110,13 +111,12 @@ internal sealed unsafe class AppleCameraBackend : ICameraBackend, ICameraPermiss
 
     public PermissionStatus Query()
     {
-        if (!HasUsageDescription)
-            return PermissionStatus.Denied; // Asking would end the process.
         long status = Msg.Long(ObjC.Class("AVCaptureDevice"u8), Sel.AuthorizationStatus, _mediaTypeVideo);
         return status switch
         {
             AVError.AuthorizationAuthorized => PermissionStatus.Granted,
-            AVError.AuthorizationNotDetermined => PermissionStatus.NotDetermined,
+            // Asking without a usage description would end the process.
+            AVError.AuthorizationNotDetermined => HasUsageDescription ? PermissionStatus.NotDetermined : PermissionStatus.Denied,
             AVError.AuthorizationRestricted => PermissionStatus.Restricted,
             _ => PermissionStatus.Denied,
         };

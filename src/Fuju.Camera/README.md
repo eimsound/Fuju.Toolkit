@@ -92,7 +92,8 @@ when it asks:
   `Info.plist` and the `com.apple.security.device.camera` entitlement in its signature. A bundle that references this
   package without the text stops with an error naming the key. A program run outside a bundle (`dotnet run`) has no
   `Info.plist`, and the system ends an application that asks for the camera without the key, so Fuju.Camera never asks
-  there and reports the permission `Denied`.
+  there: the permission is `Denied` until the user lets the terminal or the IDE that started the program use the
+  camera, and then `Granted`.
 - **iOS**: the same text, the usage description and the camera entitlement in the build.
 - **Linux**: the Flatpak manifest Fuju writes gets `--device=all`.
 - **Android**: the `CAMERA` permission and an optional `android.hardware.camera.any` feature are merged into the

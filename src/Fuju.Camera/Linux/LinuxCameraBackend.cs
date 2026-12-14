@@ -85,7 +85,7 @@ internal sealed class LinuxCameraBackend : ICameraBackend, ICameraPermission
         {
             int response = CameraPortal.RequestAccess(out int remote);
             // Request.xml: 0 granted, 1 refused by the user; 2, ended another way (the dialog closed with its window),
-            // leaves the question unanswered, to be asked again.
+            // leaves the question unanswered: the preview waits for the permission, and RequestAsync asks again.
             permission = response switch
             {
                 0 => PermissionStatus.Granted,

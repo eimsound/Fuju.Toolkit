@@ -29,7 +29,8 @@ internal interface ICameraPermission
 /// <summary>
 /// The camera permission's source: the system backend's, found when first asked, so that a test that overrides the
 /// backend (and a test platform, which answers by name) never creates the system's. Where the system has none, the
-/// cameras cannot be used: <see cref="PermissionStatus.Denied"/>.
+/// cameras cannot be used: <see cref="PermissionStatus.Denied"/>. Windows reads the status from its privacy settings and
+/// asks nothing, so a request there, which reaches this source, answers the status the platform has.
 /// </summary>
 internal sealed class SystemCameraPermissionSource : PermissionSource
 {
@@ -37,7 +38,7 @@ internal sealed class SystemCameraPermissionSource : PermissionSource
 
     public override PermissionStatus Query() => Inner?.Query() ?? PermissionStatus.Denied;
 
-    public override Task<PermissionStatus> RequestAsync() => Inner?.RequestAsync() ?? Task.FromResult(PermissionStatus.Denied);
+    public override Task<PermissionStatus> RequestAsync() => Inner?.RequestAsync() ?? Task.FromResult(Cameras.Permission.Status);
 
     public override Uri? SettingsUri => Inner?.SettingsUri;
 }

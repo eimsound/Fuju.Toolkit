@@ -26,7 +26,8 @@ public static class Cameras
     /// and the web, Linux's camera portal; Windows has none for desktop applications, its privacy setting is the
     /// answer), and <see cref="SystemPermission.OpenSettingsAsync"/> shows the system's settings. A preview asks by
     /// itself, once, when it is shown. On macOS and iOS an application that gives no <c>NSCameraUsageDescription</c>
-    /// is never asked for the camera (the system would end it): the status is <see cref="PermissionStatus.Denied"/>.
+    /// is never asked for the camera (the system would end it): a status the user has not given is
+    /// <see cref="PermissionStatus.Denied"/>, and one the system already has (a terminal allowed the camera) is kept.
     /// In a test, the test platform answers for it by the name <c>"camera"</c>.
     /// </summary>
     public static SystemPermission Permission { get; } = new("camera", new SystemCameraPermissionSource())

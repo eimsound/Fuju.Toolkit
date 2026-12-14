@@ -57,7 +57,8 @@ dotnet publish samples/Gallery -c Release -p:FujuPackage=true   # the packaged g
 ```
 
 The Camera page can ask for the camera on macOS only from the packaged gallery: a program started with `dotnet run` has
-no `Info.plist` to say why it wants the camera, so Fuju.Camera reports the permission denied there.
+no `Info.plist` to say why it wants the camera, so Fuju.Camera does not ask there, and shows the camera only where the
+system already lets the terminal or the IDE that started it use the camera.
 
 The repository builds against Fuju's packages on nuget.org, at the version of `Fuju.Sdk` in `global.json`. Adding a
 component and releasing one are described in [AGENTS.md](AGENTS.md).
