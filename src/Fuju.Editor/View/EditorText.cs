@@ -91,6 +91,7 @@ internal sealed class EditorText
             Wrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
             LineHeight = LineHeight,
             TabWidth = SpaceAdvance * TabSize,
+            SpacingTrim = TextSpacingTrim.SpaceAll, // Code keeps every full-width mark its square, so columns line up.
         };
         if (options != _options)
         {
