@@ -143,6 +143,28 @@ public sealed class DrawingTests
     }
 
     [TestMethod]
+    public void PanningFramesOfABlurredHaloAllocateNothing()
+    {
+        const string style = """
+            { "version": 8, "sources": { "world": { "type": "vector", "tiles": ["t://{z}/{x}/{y}"] } },
+              "layers": [
+                { "id": "places", "type": "symbol", "source": "world", "source-layer": "places",
+                  "layout": { "text-field": "{name}", "text-size": 20 },
+                  "paint": { "text-halo-color": "#ffffff", "text-halo-width": 2, "text-halo-blur": 3 } } ] }
+            """;
+        MapNode map = MapsUI.Map(MapStyle.Parse(style), TestWorld.Loader(TestWorld.Tile(("Lyon", 1, 2048, 2048))));
+        map.Renderer.DecodesInBackground = false;
+        map.Camera = new MapCamera(new LngLat(0, 0), 0);
+        using UITest ui = UITest.Mount(() => map, s_size);
+        ui.AdvanceTime(TimeSpan.FromSeconds(2));
+        Allocations.AssertNone(20, i =>
+        {
+            map.Camera = new MapCamera(new LngLat(i * 0.5, 0), 0);
+            ui.RunUntilIdle();
+        }, "pan frames with a blurred halo");
+    }
+
+    [TestMethod]
     public void PanningAndTurningFramesOfALineWithAGapWidthAllocateNothing()
     {
         const string style = """
