@@ -341,7 +341,7 @@ public sealed class GlassSurfaceNode : Layout, IAnimator
         _idleElapsed = 0f;
         _pointerLocal = e.Position;
         _lastPointerLocal = e.Position;
-        _lastMoveTime = e.Window.Clock.Now;
+        _lastMoveTime = e.Timestamp;
         _hasMoveTime = true;
         BeginAnimation(e.Window.Clock);
         InvalidateGlassPaint();
@@ -352,7 +352,7 @@ public sealed class GlassSurfaceNode : Layout, IAnimator
         if (!_material.Interactive)
             return;
 
-        TimeSpan now = e.Window.Clock.Now;
+        TimeSpan now = e.Timestamp;
         if (_hovered && _hasMoveTime && now > _lastMoveTime)
         {
             float dt = Math.Max((float)(now - _lastMoveTime).TotalSeconds, 0.004f);
@@ -381,7 +381,7 @@ public sealed class GlassSurfaceNode : Layout, IAnimator
         _pressed = false;
         _idleElapsed = 0f;
         _pointerLocal = e.Position;
-        _lastMoveTime = e.Window.Clock.Now;
+        _lastMoveTime = e.Timestamp;
         _hasMoveTime = true;
         BeginAnimation(e.Window.Clock);
         InvalidateGlassPaint();

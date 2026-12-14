@@ -113,7 +113,10 @@ internal static class ChartTable
 
     private static TableViewColumn<int> Column(string header, IReadOnlyList<string> cells, bool numeric)
     {
-        TableViewColumn<int> column = UI.TableViewColumn(header, (int r) => UI.Text(cells[r]), UI.Star);
+        // Numbers in tabular figures, at the end, so that a column of them lines up by place.
+        TableViewColumn<int> column = numeric
+            ? UI.TableViewColumn(header, (int r) => UI.Text(cells[r]).FontFeatures(Typography.FontFeatures.TabularFigures), UI.Star)
+            : UI.TableViewColumn(header, (int r) => UI.Text(cells[r]), UI.Star);
         return numeric ? column.AlignCells(Align.End) : column;
     }
 }

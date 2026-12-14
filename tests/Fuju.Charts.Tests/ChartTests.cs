@@ -337,6 +337,37 @@ public sealed class ChartTests
     }
 
     [TestMethod]
+    public void TheTableToggleControlsTheTableWhichIsTheChartsDetailsWhileItShows()
+    {
+        using UITest ui = Mount(() => ColumnChart(Sales()));
+        AccessibleElement toggle = ui.FindAccessible(SemanticRole.Button, "Table");
+        Assert.AreEqual(0, Element(ui).Related(SemanticRelation.Details).Count, "No table shows yet.");
+
+        ui.Click(ui.Within(Chart(ui)).FindByText("Table"));
+        toggle = ui.FindAccessible(SemanticRole.Button, "Table");
+        AccessibleElement table = Element(ui).Related(SemanticRelation.Details).Single();
+        Assert.AreEqual(table.Id, toggle.Related(SemanticRelation.Controls).Single().Id);
+        Assert.IsTrue(table.Role is SemanticRole.Table or SemanticRole.Grid, $"The relation leads to the table, not to an empty host: {table.Role}.");
+
+        ui.Click(ui.Within(Chart(ui)).FindByText("Table"));
+        Assert.AreEqual(0, Element(ui).Related(SemanticRelation.Details).Count);
+        Assert.AreEqual(0, ui.FindAccessible(SemanticRole.Button, "Table").Related(SemanticRelation.Controls).Count);
+    }
+
+    [TestMethod]
+    public void AChartKeepsTheDetailsTheApplicationGaveIt()
+    {
+        TextNode? notes = null;
+        using UITest ui = UITest.Mount(() =>
+        {
+            notes = Text("Notes on the data");
+            return Column(ColumnChart(Sales()).AccessibleName("Chart").Details(notes), notes).Padding(20);
+        }, new Size(520, 420));
+        AccessibleElement details = Element(ui).Related(SemanticRelation.Details).Single();
+        Assert.AreEqual("Notes on the data", details.Name ?? details.Value, $"{details.Role} {details.Name} {details.Value}");
+    }
+
+    [TestMethod]
     public void ASparklineIsAnImageWithItsRange()
     {
         using UITest sparkline = UITest.Mount(() => Sparkline([3, 5, 4, 8]).AccessibleName("Trend"));
@@ -363,6 +394,24 @@ public sealed class ChartTests
     }
 
     [TestMethod]
+    public void NumbersThatStandInAColumnAreSetInTabularFigures()
+    {
+        using UITest ui = UITest.Mount(() => Column(ColumnChart(Sales()).AccessibleName("Chart").TestId("chart")).Padding(20),
+            new Size(520, 420), new TestOptions { PaintsIntoSink = true });
+        ui.RunUntilIdle();
+
+        // The value axis's ticks.
+        StringAssert.Contains(ui.Sink.Describe(Chart(ui).Plot), "text=\"600\" features=pnum=0,tnum=1");
+
+        // The table's values, and not its names.
+        ui.Click(ui.Within(Chart(ui)).FindByText("Table"));
+        ui.RunUntilIdle();
+        NodeQuery chart = ui.Within(Chart(ui));
+        StringAssert.Contains(ui.Sink.Describe(chart.FindByText("580")), "tnum=1");
+        Assert.IsFalse(ui.Sink.Describe(chart.FindByText("North")).Contains("tnum", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
     public void ADataTableStandsOnItsOwn()
     {
         using UITest ui = UITest.Mount(() => DataTable(() => ChartData.Parts(["Desktop", "Mobile"], [600, 400])), new Size(400, 300));
@@ -377,7 +426,7 @@ public sealed class ChartTests
     {
         using UITest ui = Mount(() => ColumnChart(Sales()));
         Point a = Centre(Mark(ui, 0, 1)), b = Centre(Mark(ui, 1, 2));
-        Assert.AreEqual(0L, AllocatedWhileHovering(ui, a, b));
+        HoverAllocatesNothing(ui, a, b);
     }
 
     [TestMethod]
@@ -386,26 +435,12 @@ public sealed class ChartTests
         using UITest ui = Mount(() => LineChart(Quarters()).Markers().ReferenceLine("Target", 60));
         Rect q1 = Mark(ui, 0, 0), q3 = Mark(ui, 0, 2);
         Point a = new(q1.X + 2, q1.Y), b = new(q3.X - 2, q3.Y);
-        Assert.AreEqual(0L, AllocatedWhileHovering(ui, a, b));
+        HoverAllocatesNothing(ui, a, b);
     }
 
-    /// <summary>What this thread allocates over 20 frames of the pointer moving between two points, once warm.</summary>
-    private static long AllocatedWhileHovering(UITest ui, Point a, Point b)
-    {
-        // The earlier tests leave enough garbage for mounting to start a background collection, which then runs on
-        // beside the frames below. Partway through, the runtime retires this thread's allocation context and the
-        // counter reports the unused rest of it as allocated: bytes no code asked for (a thread that only spins sees
-        // them too), a different number at a different frame each run. A blocking collection waits for one in
-        // progress first.
-        GC.Collect();
-        for (int i = 0; i < 6; i++)
-            HoverStep(ui, i % 2 == 0 ? a : b);
-
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 20; i++)
-            HoverStep(ui, i % 2 == 0 ? a : b);
-        return GC.GetAllocatedBytesForCurrentThread() - before;
-    }
+    /// <summary>Checks that 20 frames of the pointer moving between two points allocate nothing, once warm.</summary>
+    private static void HoverAllocatesNothing(UITest ui, Point a, Point b) =>
+        Allocations.AssertNone(20, i => HoverStep(ui, i % 2 == 0 ? a : b), "frames of the pointer moving between two points");
 
     private static void HoverStep(UITest ui, Point p)
     {

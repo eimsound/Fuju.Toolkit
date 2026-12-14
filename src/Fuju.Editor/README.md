@@ -51,15 +51,19 @@ public sealed partial class Scratch : Component
 - **Find and replace**: `Ctrl+F` (`Cmd+F`) finds, `Ctrl+H` (`Cmd+Alt+F`) replaces, matching case, whole words or a
   regular expression (`$1` in the replacement), within a line; `F3` and `Shift+F3` (`Cmd+G`, `Cmd+Shift+G`) step
   through the matches. `Ctrl+G` goes to a line.
-- **Movement keys**: on macOS the system's key bindings move and select (by character, word, line, page, document).
-  On Windows and Linux the arrows, `Home`, `End`, `Page Up`, `Page Down` and their word and selection forms do not yet
-  reach the editor: Fuju 0.1.0-preview.16 keeps its table from keys to editing commands internal. The pointer selects
-  everywhere (a click, a double click for a word, a triple click for a line, `Shift+click` to extend, a drag).
+- **Movement keys**: each system's own: on macOS the system's key bindings (the user's own included) move, select
+  and delete by character, word, line, page and document; on Windows and Linux the arrows, `Home`, `End`, `Page Up`,
+  `Page Down` and their word and selection forms do as in Windows' text boxes. The pointer selects (a click, a double
+  click for a word, a triple click for a line, `Shift+click` to extend, a drag).
 - **Options**: `.Language(...)`, `.TabSize(...)`, `.InsertSpaces(...)`, `.WordWrap()`, `.LineNumbers(...)`,
   `.HighlightCurrentLine(...)`, `.ReadOnly()`, each also taking a function to follow.
-- **Accessibility**: a multi-line text input with its text and selection, read-only when it is; give it a name with
-  `.AccessibleName(...)`. `EditorStrings.Current` translates what it says.
-- **Look**: the text is in the first monospace family the system has (`EditorTokens.Text`), and every colour is a
-  token (`EditorTokens`): Fluent's text box for the surface and Visual Studio Code's light and dark themes for the
-  syntax; in high contrast all of them are the system's colours. The gutter mirrors in right-to-left layout; the code
-  stays left to right. The caret blinks, and stays solid when the system reduces motion.
+- **Accessibility**: a multi-line text input with its selection, read-only when it is, and its text line by line as
+  it is shown (the lines near the view and the caret's, in a document of any length), which screen readers read by
+  character, word and line; give it a name with `.AccessibleName(...)`. `EditorStrings.Current` translates what it says.
+- **Look**: the text is laid out as Fuju's text boxes lay theirs out (font fallback, grapheme clusters, right-to-left
+  runs kept in order inside a line), in the system's monospaced family (`EditorTokens.Text`, the core's code style),
+  and every colour is a token (`EditorTokens`): Fluent's text box for the surface and Visual Studio Code's light and
+  dark themes for the syntax; in high contrast all of them are the system's colours. The gutter mirrors in
+  right-to-left layout; the code stays left to right. The caret blinks at the system's rate, and stays solid where the
+  user turned blinking off or the system reduces motion. A drag that selects scrolls on past the view's edge; a finger
+  scrolls the text.

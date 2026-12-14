@@ -174,6 +174,9 @@ public sealed class CodeDocument : Observable
     /// <summary>The rope, read by the editors and the view.</summary>
     internal Rope Rope => _rope;
 
+    /// <summary>The document as Fuju's text model reads text, for stepping through it by its grapheme clusters.</summary>
+    internal DocumentTextSource Source => field ??= new DocumentTextSource(this);
+
     /// <summary>The version, without tracking it.</summary>
     internal int VersionUntracked => _version;
 

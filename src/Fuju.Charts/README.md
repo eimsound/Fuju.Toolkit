@@ -18,7 +18,9 @@ The charts follow a data-visualisation method by construction:
   points are read one at a time, with targets larger than the marks. With focus, the arrow keys move between positions
   and series, Home and End go to the ends, Escape clears.
 - **Accessible.** The chart reads as its kind with a summary, and the point under the pointer or keyboard as
-  "Series, Category: value". Every chart offers its values as a table. In high contrast the series take the system's
+  "Series, Category: value". Every chart offers its values as a table, which its toggle controls and which is the
+  chart's details while it shows. Numbers that stand in a column (the axis, the readout, the table) are set in tabular
+  figures. In high contrast the series take the system's
   colours; lines and points are also told apart by a marker shape per series and the names at line ends.
 
 ## Installing

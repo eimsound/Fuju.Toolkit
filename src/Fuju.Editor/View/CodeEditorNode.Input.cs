@@ -1,3 +1,4 @@
+using Fuju.Editing;
 using Fuju.Input;
 using Fuju.Platform;
 
@@ -14,13 +15,6 @@ public sealed partial class CodeEditorNode : ITextInputTarget
     private static readonly KeyChord s_findPrevious = new(Key.FromNamed(NamedKey.F3), KeyModifiers.Shift);
     private static readonly KeyChord s_findNextMac = new(Key.FromCodePoint('g'), KeyModifiers.Meta);
     private static readonly KeyChord s_findPreviousMac = new(Key.FromCodePoint('g'), KeyModifiers.Meta | KeyModifiers.Shift);
-    private static readonly KeyChord s_undo = new(Key.FromCodePoint('z'), KeyModifiers.Primary);
-    private static readonly KeyChord s_redo = new(Key.FromCodePoint('z'), KeyModifiers.Primary | KeyModifiers.Shift);
-    private static readonly KeyChord s_redoY = new(Key.FromCodePoint('y'), KeyModifiers.Primary);
-    private static readonly KeyChord s_selectAll = new(Key.FromCodePoint('a'), KeyModifiers.Primary);
-    private static readonly KeyChord s_copy = new(Key.FromCodePoint('c'), KeyModifiers.Primary);
-    private static readonly KeyChord s_cut = new(Key.FromCodePoint('x'), KeyModifiers.Primary);
-    private static readonly KeyChord s_paste = new(Key.FromCodePoint('v'), KeyModifiers.Primary);
     private static readonly KeyChord s_comment = new(Key.FromCodePoint('/'), KeyModifiers.Primary);
     private static readonly KeyChord s_nextOccurrence = new(Key.FromCodePoint('d'), KeyModifiers.Primary);
     private static readonly KeyChord s_indent = new(Key.FromCodePoint(']'), KeyModifiers.Primary);
@@ -29,16 +23,9 @@ public sealed partial class CodeEditorNode : ITextInputTarget
     private static readonly KeyChord s_moveDown = new(Key.ArrowDown, KeyModifiers.Alt);
     private static readonly KeyChord s_copyUp = new(Key.ArrowUp, KeyModifiers.Alt | KeyModifiers.Shift);
     private static readonly KeyChord s_copyDown = new(Key.ArrowDown, KeyModifiers.Alt | KeyModifiers.Shift);
-    private static readonly KeyChord s_enter = new(Key.Enter, KeyModifiers.None);
-    private static readonly KeyChord s_shiftEnter = new(Key.Enter, KeyModifiers.Shift);
     private static readonly KeyChord s_tab = new(Key.Tab, KeyModifiers.None);
     private static readonly KeyChord s_shiftTab = new(Key.Tab, KeyModifiers.Shift);
-    private static readonly KeyChord s_backspace = new(Key.Backspace, KeyModifiers.None);
-    private static readonly KeyChord s_shiftBackspace = new(Key.Backspace, KeyModifiers.Shift);
-    private static readonly KeyChord s_delete = new(Key.Delete, KeyModifiers.None);
     private static readonly KeyChord s_escape = new(Key.Escape, KeyModifiers.None);
-
-    private bool _interpretPerformed;
 
     // ---- Keys ----
 
@@ -53,11 +40,11 @@ public sealed partial class CodeEditorNode : ITextInputTarget
     {
         // The find bar's keys, from the text as from the bar.
         if (e.Matches(s_find))
-            return Run(() => OpenFind(false));
+            return Run(() => ShowFindBar(FindBarMode.Find, FocusOrigin.Keyboard));
         if (e.Matches(s_replace) || e.Matches(s_replaceMac))
-            return Run(() => OpenFind(true));
+            return Run(() => ShowFindBar(FindBarMode.Replace, FocusOrigin.Keyboard));
         if (e.Matches(s_goToLine))
-            return Run(OpenGoToLine);
+            return Run(() => ShowFindBar(FindBarMode.GoToLine, FocusOrigin.Keyboard));
         if (e.Matches(s_findNext) || e.Matches(s_findNextMac))
             return FindNext(forward: true);
         if (e.Matches(s_findPrevious) || e.Matches(s_findPreviousMac))
@@ -77,19 +64,7 @@ public sealed partial class CodeEditorNode : ITextInputTarget
             return false; // The input method's keys.
 
         bool edited;
-        if (e.Matches(s_undo))
-            edited = _model.Undo();
-        else if (e.Matches(s_redo) || e.Matches(s_redoY))
-            edited = _model.Redo();
-        else if (e.Matches(s_selectAll))
-            edited = _model.Execute(TextCommand.SelectAll, false);
-        else if (e.Matches(s_copy))
-            edited = Copy();
-        else if (e.Matches(s_cut))
-            edited = Cut();
-        else if (e.Matches(s_paste))
-            edited = Paste();
-        else if (e.Matches(s_comment))
+        if (e.Matches(s_comment))
             edited = _model.ToggleComment();
         else if (e.Matches(s_nextOccurrence))
             edited = _model.AddNextOccurrence();
@@ -101,46 +76,28 @@ public sealed partial class CodeEditorNode : ITextInputTarget
             edited = _model.MoveLines(down: e.Matches(s_moveDown));
         else if (e.Matches(s_copyUp) || e.Matches(s_copyDown))
             edited = _model.DuplicateLines(down: e.Matches(s_copyDown));
-        else if (e.Matches(s_enter) || e.Matches(s_shiftEnter))
-            edited = _model.NewLine();
-        else if (e.Matches(s_tab))
-            edited = !IsReadOnly && _model.Indent();
-        else if (e.Matches(s_shiftTab))
-            edited = !IsReadOnly && _model.Outdent();
-        else if (e.Matches(s_backspace) || e.Matches(s_shiftBackspace))
-            edited = _model.Execute(TextCommand.DeleteBackward, false);
-        else if (e.Matches(s_delete))
-            edited = _model.Execute(TextCommand.DeleteForward, false);
+        else if (e.Matches(s_tab) || e.Matches(s_shiftTab))
+        {
+            // Tab stays in the editor while it can edit; read-only, it moves focus on.
+            if (IsReadOnly)
+                return false;
+            _ = e.Matches(s_tab) ? _model.Indent() : _model.Outdent();
+            return true;
+        }
         else
-            return Interpret();
+        {
+            // The platform's editing keys: the system's key bindings where it interprets keys (macOS), the convention's
+            // table elsewhere; the commands arrive through OnTextCommand. A press no command applied to goes on.
+            return e.InterpretEditingKey();
+        }
 
-        if (e.Matches(s_tab) || e.Matches(s_shiftTab))
-            return !IsReadOnly; // Tab stays in the editor while it can edit; read-only, it moves focus on.
-        return edited || !IsReadOnly || e.Matches(s_copy) || e.Matches(s_selectAll);
+        return edited || !IsReadOnly;
 
         static bool Run(Action action)
         {
             action();
             return true;
         }
-    }
-
-    /// <summary>
-    /// The platform's editing keys: where the system interprets keys (macOS), it decides at this point what the press
-    /// does and reports text and <see cref="TextCommand"/>s, which the editor carries out. Elsewhere the core keeps
-    /// the table from keys to commands internal (<c>EditingKeyBindings</c>), so the arrows, <c>Home</c>, <c>End</c>
-    /// and the word steps reach the editor only as commands (<see cref="ITextInputTarget.OnTextCommand"/>).
-    /// </summary>
-    private bool Interpret()
-    {
-        if (WindowHost?.Window is not { } window)
-            return false;
-        _interpretPerformed = false;
-        if (!window.InterpretKey())
-            return false;
-        bool performed = _interpretPerformed;
-        _interpretPerformed = false;
-        return performed;
     }
 
     private bool FindNext(bool forward)
@@ -165,9 +122,7 @@ public sealed partial class CodeEditorNode : ITextInputTarget
     {
         if (!IsEffectivelyEnabled || _model.IsComposing)
             return false;
-        bool performed = PerformCommand(command, extendSelection);
-        _interpretPerformed |= performed;
-        return performed;
+        return PerformCommand(command, extendSelection);
     }
 
     private bool PerformCommand(TextCommand command, bool extend)
@@ -275,10 +230,16 @@ public sealed partial class CodeEditorNode : ITextInputTarget
     private int _clickUnit;
     private bool _pointerSelecting;
 
-    /// <summary>Listens to the pointer on the text.</summary>
+    private EdgeScroller? _edge;
+
+    /// <summary>
+    /// Listens to the pointer on the text: a press places the caret, and a drag of the mouse or a pen selects, scrolling
+    /// on while it is held beyond the view's edge. A finger's drag pans the view instead.
+    /// </summary>
     internal void AttachPointer(Node surface)
     {
-        surface.OnPointerPressed(OnPointerPressed).Draggable(OnDrag);
+        surface.OnPointerPressed(OnPointerPressed).Draggable(OnDrag, pointers: DragPointers.Mouse | DragPointers.Pen);
+        _edge = new EdgeScroller(surface, SelectToWindowPoint);
     }
 
     private void OnPointerPressed(PointerEventArgs e)
@@ -293,7 +254,7 @@ public sealed partial class CodeEditorNode : ITextInputTarget
         bool shift = (e.Modifiers & KeyModifiers.Shift) != 0;
         bool alt = (e.Modifiers & KeyModifiers.Alt) != 0;
         _clickUnit = Math.Clamp(e.ClickCount, 1, 3);
-        _pointerSelecting = true;
+        _pointerSelecting = e.PointerType != PointerType.Touch; // A finger's press is a tap; its drag pans.
         if (alt && !shift && _clickUnit == 1)
         {
             // Alt+click adds a caret.
@@ -324,15 +285,28 @@ public sealed partial class CodeEditorNode : ITextInputTarget
     {
         if (!_pointerSelecting || _clickAnchorStart < 0)
             return;
-        int offset = OffsetAt(e.Position);
+        if (e.Phase is DragPhase.Started or DragPhase.Moved)
+        {
+            // The pointer, or the edge while the pointer is held beyond it and the view scrolls.
+            SelectToWindowPoint(_edge!.Track(e.WindowPosition));
+            return;
+        }
+
+        _edge!.Stop();
+        _pointerSelecting = false;
+    }
+
+    /// <summary>Extends the selection made by the press to a point in window coordinates, by the unit the press selected.</summary>
+    private void SelectToWindowPoint(Point window)
+    {
+        if (!_pointerSelecting || _clickAnchorStart < 0)
+            return;
+        int offset = OffsetAt(_surface.PointFromWindow(window));
         (int start, int end) = UnitAt(offset, _clickUnit);
         if (start < _clickAnchorStart)
             _model.SetSelection(_clickAnchorEnd, start);
         else
             _model.SetSelection(_clickAnchorStart, Math.Max(end, _clickAnchorEnd));
-        RevealCaret();
-        if (e.Phase is not (DragPhase.Started or DragPhase.Moved))
-            _pointerSelecting = false;
     }
 
     /// <summary>The character position, word or line at an offset, as one, two or three clicks select.</summary>

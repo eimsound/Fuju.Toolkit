@@ -43,6 +43,40 @@ public sealed class RatingTests
         ui.RunUntilIdle();
     }
 
+    private static UITest MountRatingInScrollView(Signal<double?> stars, out ScrollViewNode scroll)
+    {
+        ScrollViewNode view = null!;
+        UITest ui = UITest.Mount(() => view = ScrollView(Column(
+            RatingUI.Rating(() => stars.Value, v => stars.Value = v).TestId("rating"),
+            Stack().Height(600))).Height(100), new Size(300, 100));
+        scroll = view;
+        return ui;
+    }
+
+    [TestMethod]
+    public void AVerticalTouchDragInAScrollViewScrollsItAndLeavesTheRating()
+    {
+        Signal<double?> stars = new(null);
+        using UITest ui = MountRatingInScrollView(stars, out ScrollViewNode scroll);
+
+        ui.Swipe(ui.FindByTestId("rating"), 0, -40);
+
+        Assert.IsGreaterThan(0f, scroll.ScrollOffset.Y);
+        Assert.IsNull(stars.Value);
+    }
+
+    [TestMethod]
+    public void AHorizontalTouchDragInAScrollViewSetsTheRatingAndDoesNotScroll()
+    {
+        Signal<double?> stars = new(null);
+        using UITest ui = MountRatingInScrollView(stars, out ScrollViewNode scroll);
+
+        ui.Swipe(ui.FindByTestId("rating"), 40, 0);
+
+        Assert.AreEqual(0f, scroll.ScrollOffset.Y);
+        Assert.IsNotNull(stars.Value);
+    }
+
     [TestMethod]
     public void ClickingAStarSetsTheRatingAndClickingItAgainClearsIt()
     {
@@ -223,23 +257,11 @@ public sealed class RatingTests
         Signal<double?> stars = new(2);
         using UITest ui = MountRating(stars);
         Point a = StarCentre(ui, 1), b = StarCentre(ui, 3);
-        for (int i = 0; i < 4; i++)
+        Allocations.AssertNone(20, i =>
         {
             ui.Window.Move(i % 2 == 0 ? a : b);
             ui.Window.Frame();
-        }
-
-        // A background collection still running would make the counter report the unused rest of this thread's
-        // allocation context as allocated, bytes no code asked for; a blocking one waits for it first.
-        GC.Collect();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 20; i++)
-        {
-            ui.Window.Move(i % 2 == 0 ? a : b);
-            ui.Window.Frame();
-        }
-
-        Assert.AreEqual(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+        }, "frames of the pointer moving across the stars");
     }
 
     private static Pixel Sample(UITest ui, Image image, int star)

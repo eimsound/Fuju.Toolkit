@@ -53,6 +53,9 @@ internal sealed class EditorSurface : Layout
 
     public void InvalidateCarets() => _carets.InvalidatePaint();
 
+    /// <summary>The node that draws the carets alone, which their blinking repaints.</summary>
+    public Node CaretNode => _carets;
+
     /// <summary>Lays the surface out again: the chunks follow the rows in sight.</summary>
     public void Relayout() => InvalidateOwnLayout();
 
@@ -100,7 +103,7 @@ internal sealed class EditorSurface : Layout
         Point offset = _editor.ScrollView.ScrollOffset;
         float height = _editor.ScrollView.ViewportSize.Height;
         float lineHeight = _editor.LineHeight;
-        int total = _editor.Rows.TotalRows(_editor.Model.Document.Rope.LineCount);
+        int total = _editor.Text.TotalRows;
         first = Math.Clamp((int)((offset.Y - CodeEditorNode.TopPadding) / lineHeight) - 1, 0, Math.Max(0, total - 1));
         last = Math.Clamp((int)MathF.Ceiling((offset.Y + height - CodeEditorNode.TopPadding) / lineHeight) + 1, 0, Math.Max(0, total - 1));
     }
@@ -108,27 +111,15 @@ internal sealed class EditorSurface : Layout
     /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
-        CodeDocument document = _editor.Model.Document;
         Size viewport = _editor.ScrollView.ViewportSize;
         float lineHeight = _editor.LineHeight;
 
-        // Shape the lines in sight first: wrapped, their rows may differ from the estimates, which moves the rows in sight.
+        // Lay the text out with the lines in sight shaped: wrapped, their rows may differ from the estimates, which moves
+        // the rows in sight.
         for (int pass = 0; pass < 3; pass++)
         {
-            VisibleRows(out int first, out int last);
-            bool changed = false;
-            int line = -1;
-            for (int row = first; row <= last; row++)
-            {
-                int at = _editor.Rows.LineAt(row, out _);
-                if (at == line)
-                    continue;
-                line = at;
-                LineLayout layout = _editor.Layouts.Get(document, line);
-                changed |= _editor.Rows.Set(line, layout.RowCount);
-            }
-
-            if (!changed)
+            double top = _editor.ScrollView.ScrollOffset.Y - CodeEditorNode.TopPadding;
+            if (!_editor.Text.LayOut(top - lineHeight, top + viewport.Height + lineHeight))
                 break;
         }
 
@@ -204,11 +195,16 @@ internal sealed class EditorSurface : Layout
             PaintedRight = offset.X + (2 * viewportWidth);
             if (_firstRow < 0)
                 return;
-            int total = editor.Rows.TotalRows(editor.Model.Document.Rope.LineCount);
-            float top = editor.RowTop(_firstRow);
+            if (!editor.Text.IsReady)
+                return;
+            int total = editor.Text.TotalRows;
+            double originY = _firstRow * (double)editor.LineHeight;
             for (int row = _firstRow; row < _firstRow + _rowCount && row < total; row++)
-                RowPainter.Paint(editor, context, row, editor.RowTop(row) - top, PaintedLeft, PaintedRight);
-            _ = surface;
+                RowPainter.Paint(editor, context, row, originY, PaintedLeft, PaintedRight);
+
+            // A wrapped line shaped as it was painted may take more or fewer rows than its estimate: the rows below move.
+            if (editor.Text.TotalRows != total)
+                surface.OnRowsChanged();
         }
     }
 
