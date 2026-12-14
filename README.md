@@ -33,14 +33,15 @@ components it uses. The components are:
   the application refreshes, ended by a deferral; a refresh action for the keyboard and assistive technology.
 - **`Fuju.Lottie`**: reads Lottie (Bodymovin) animations and plays them on the window's clock, with loops, segments,
   markers, speed, scrubbing and reduced motion, working out every frame (layers, masks, mattes, shapes and all their
-  modifiers) and drawing it with Fuju's renderer, blend modes, track mattes, masks, dashes and text included; image
-  layers and the hard mix blend mode are not drawn.
+  modifiers) and drawing it with Fuju's renderer, every blend mode, track mattes, masks, dashes, images and text
+  included.
 - **`Fuju.Maps`**: an interactive vector map: Mapbox Vector Tiles and a MapLibre style, both supplied by the
-  application, with pan, zoom and rotation by pointer, touch and keyboard, labels with halos, markers and feature
-  queries.
+  application, with pan, zoom and rotation by pointer, touch and keyboard, lines in screen pixels (dashed ones
+  included) that a zoom does not stroke again, labels with halos, markers and feature queries.
 - **`Fuju.Camera`**: a live camera preview: the system's cameras, their formats and hot-plug, the camera permission,
   and a preview that opens the camera while its window is shown, drawn from the capture's own GPU surfaces where the
-  system allows (AVFoundation, Media Foundation, PipeWire or V4L2, Camera2, `getUserMedia`).
+  system allows (AVFoundation, Media Foundation, PipeWire or V4L2, Camera2, `getUserMedia`); its package carries the
+  Android assembly beside the one for every other system.
 
 **Status:** every component above has been added.
 
