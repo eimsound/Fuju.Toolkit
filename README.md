@@ -23,20 +23,21 @@ components it uses. The components are:
 - **`Fuju.Rating`**: a row of stars to read or set a rating, as WinUI's `RatingControl`: set with the pointer or the
   keyboard, cleared by choosing the rating again, with a placeholder (such as others' average) while none is set, a
   caption, fractional stars shown, and a read-only form.
-- **`Fuju.Swipe`**: commands revealed or run by swiping an item sideways, as WinUI's `SwipeControl`: items uncovered
-  at either side (or top and bottom) that stay open until chosen, or one item run when released past its threshold,
-  with a finger, a pen, the mouse or a touchpad, inside a scrolling list, and offered to assistive technology as actions.
+- **`Fuju.Swipe`**: commands revealed or run by swiping an item sideways, as WinUI's `SwipeControl`: items uncovered at
+  either side (or top and bottom) that stay open until chosen, or one item run when released past its threshold, with a
+  finger, a pen, the mouse or a touchpad, inside a scrolling list, and offered to assistive technology as actions.
 - **`Fuju.FlipView`**: one item of a collection at a time, flipped through with buttons, the keyboard, the wheel or a
   swipe, as WinUI's `FlipView`.
 - **`Fuju.PullToRefresh`**: pulling a scrolled list past its start to refresh it, as WinUI's `RefreshContainer`: a
-  finger, a pen or a trackpad pulls in any of four directions, an arrow turns, pulses past the threshold and spins while the
-  application refreshes, ended by a deferral; a refresh action for the keyboard and assistive technology.
+  finger, a pen or a trackpad pulls in any of four directions, an arrow turns, pulses past the threshold and spins while
+  the application refreshes, ended by a deferral; a refresh action for the keyboard and assistive technology.
 - **`Fuju.Lottie`**: reads Lottie (Bodymovin) animations and plays them on the window's clock, with loops, segments,
   markers, speed, scrubbing and reduced motion, working out every frame (layers, masks, mattes, shapes and all their
   modifiers) and drawing it with Fuju's renderer, blend modes, track mattes, masks, dashes and text included; image
   layers and the hard mix blend mode are not drawn.
-- **`Fuju.Maps`**: an interactive vector map: Mapbox Vector Tiles and a MapLibre style, both supplied by the application,
-  with pan, zoom and rotation by pointer, touch and keyboard, labels with halos, markers and feature queries.
+- **`Fuju.Maps`**: an interactive vector map: Mapbox Vector Tiles and a MapLibre style, both supplied by the
+  application, with pan, zoom and rotation by pointer, touch and keyboard, labels with halos, markers and feature
+  queries.
 - **`Fuju.Camera`**: a live camera preview: the system's cameras, their formats and hot-plug, the camera permission,
   and a preview that opens the camera while its window is shown, drawn from the capture's own GPU surfaces where the
   system allows (AVFoundation, Media Foundation, PipeWire or V4L2, Camera2, `getUserMedia`).
