@@ -262,6 +262,29 @@ public sealed class PullToRefreshTests
     }
 
     [TestMethod]
+    public void APensTipPullsAsAFingerDoes()
+    {
+        static PointerEvent Pen(PointerEventKind kind, float y, PointerButton button) =>
+            new(kind, new Point(Centre.X, y), button) { PointerType = PointerType.Pen, PointerId = 3 };
+
+        Probe probe = new();
+        using UITest ui = Mount(probe);
+
+        ui.Window.Pointer(Pen(PointerEventKind.Down, 60, PointerButton.Primary));
+        for (int y = 70; y <= 160; y += 10)
+            ui.Window.Pointer(Pen(PointerEventKind.Move, y, PointerButton.None));
+        ui.RunUntilIdle();
+        Assert.AreEqual(RefreshVisualizerState.Pending, probe.Node.State);
+        ui.Window.Pointer(Pen(PointerEventKind.Up, 160, PointerButton.Primary));
+        ui.RunUntilIdle();
+        Assert.AreEqual(RefreshVisualizerState.Refreshing, probe.Node.State);
+        Assert.AreEqual(0, probe.Clicks, "The press on the button became the pull: no click.");
+        probe.Deferrals[0].Complete();
+        Settle(ui);
+        Assert.AreEqual(RefreshVisualizerState.Idle, probe.Node.State);
+    }
+
+    [TestMethod]
     [DataRow(RefreshPullDirection.TopToBottom)]
     [DataRow(RefreshPullDirection.BottomToTop)]
     [DataRow(RefreshPullDirection.LeftToRight)]

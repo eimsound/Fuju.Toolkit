@@ -36,7 +36,7 @@ public sealed partial class Inbox : Component
 }
 ```
 
-- **The pull**: a finger, or two fingers on a trackpad (where the system reports the gesture's start and end: macOS and
+- **The pull**: a finger or a pen's tip, or two fingers on a trackpad (where the system reports the gesture's start and end: macOS and
   Wayland), pull the list past its start, and an arrow comes in with it, turning as the pull nears the threshold (80 of
   the indicator's 100 pixels). Past it the arrow pulses, and letting go refreshes: the list stays 80 pixels in while
   the arrow spins, until the refresh completes. Letting go short of it, or pulling with a gesture that began away from

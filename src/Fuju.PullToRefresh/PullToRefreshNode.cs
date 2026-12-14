@@ -81,8 +81,9 @@ public sealed class PullToRefreshNode : Layout, IAnimator
         // towards the content too, rather than the scroller taking them (adapter: CapableTouchpadOnly, :311).
         content.OnScroll(OnContentScroll, first: true);
 
-        // A finger: WinUI redirects touch only (ScrollViewerIRefreshInfoProviderAdapter.cpp:159); a mouse's or a pen's
-        // press is left to the content. Along the pull's axis only, so that a finger across it pans what it would pan.
+        // A finger or a pen's tip, which pans a list as a finger does (WinUI redirects touch,
+        // ScrollViewerIRefreshInfoProviderAdapter.cpp:159); a mouse's press is left to the content. Along the pull's axis
+        // only, so that one across it pans what it would pan.
         ApplyDrag();
         Effect.Start(SyncPeek); // The list's own pull past its start, which shows Peeking.
 
@@ -451,7 +452,7 @@ public sealed class PullToRefreshNode : Layout, IAnimator
         _dragMirrored = IsRightToLeft;
         if (!Vertical && _dragMirrored)
             towardsEnd = !towardsEnd; // A horizontal list's end is at the left in right-to-left layout.
-        this.Draggable(OnDrag, axis: Vertical ? Orientation.Vertical : Orientation.Horizontal, pointers: DragPointers.Touch,
+        this.Draggable(OnDrag, axis: Vertical ? Orientation.Vertical : Orientation.Horizontal, pointers: DragPointers.Touch | DragPointers.Pen,
             direction: towardsEnd ? DragDirection.Forward : DragDirection.Backward);
     }
 
