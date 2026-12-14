@@ -45,7 +45,7 @@ internal sealed class CodeBlockView(RenderContext context, MarkdownBlock block, 
     protected override Node Build()
     {
         _span = Span("");
-        _code = Text(_span).Font(MarkdownStyles.Mono);
+        _code = Text(_span).Font(MarkdownStyles.Mono).TextSpacingTrim(Typography.TextSpacingTrim.SpaceAll); // Code keeps its columns.
         _language = Text("").TextStyle(FluentTextStyles.Caption).Foreground(MarkdownStyles.SecondaryText);
         Node header = Row(_language, Spacer(), SubtleButton(Context.View.CopyText, CopyCode))
             .AlignItems(Align.Center)
@@ -225,7 +225,8 @@ internal sealed class HtmlBlockView(RenderContext context, MarkdownBlock block, 
 {
     private TextNode? _text;
 
-    protected override Node Build() => _text = Text("").Font(MarkdownStyles.Mono).Foreground(MarkdownStyles.SecondaryText).Wrap();
+    protected override Node Build() => _text = Text("").Font(MarkdownStyles.Mono).TextSpacingTrim(Typography.TextSpacingTrim.SpaceAll)
+        .Foreground(MarkdownStyles.SecondaryText).Wrap();
 
     protected override void Update() => _text!.Content = ((HtmlBlock)Block).Html.TrimEnd('\n');
 }
