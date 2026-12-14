@@ -199,6 +199,22 @@ internal sealed class TileBuilder
 
     // ---- Lines ----
 
+    /// <summary>Whether two features keep the same dash lengths: arrays compared by their values, at every zoom stop.</summary>
+    private static bool SameLengths(in PaintSlot<float[]> a, in PaintSlot<float[]> b)
+    {
+        if (a.Stops is null || b.Stops is null)
+            return a.Stops == b.Stops && (a.Value ?? []).AsSpan().SequenceEqual(b.Value ?? []);
+        if (a.Stops.Length != b.Stops.Length)
+            return false;
+        for (int i = 0; i < a.Stops.Length; i++)
+        {
+            if (!a.Stops[i].AsSpan().SequenceEqual(b.Stops[i]))
+                return false;
+        }
+
+        return true;
+    }
+
     private LineBucket BuildLine(LineStyleLayer layer, VectorTileLayer data)
     {
         List<LineBucket.Run> runs = [];
@@ -206,9 +222,11 @@ internal sealed class TileBuilder
         float miter = layer.MiterLimit.Evaluate(_context.Zoom, _context);
         PaintSlot<Color> color = default;
         PaintSlot<float> width = default, opacity = default, gapSlot = default;
+        PaintSlot<float[]> dashSlot = default;
         StrokeJoin join = StrokeJoin.Miter;
         bool open = false;
         bool gap = !layer.GapWidth.IsConstant || layer.GapWidth.Constant > 0;
+        bool dashed = layer.DashArray.IsSet;
         _casing = gap ? [] : null;
         foreach (int feature in _features)
         {
@@ -217,24 +235,26 @@ internal sealed class TileBuilder
             PaintSlot<float> w = layer.Width.Capture(_context);
             PaintSlot<float> o = layer.Opacity.Capture(_context);
             PaintSlot<float> g = layer.GapWidth.Capture(_context);
+            PaintSlot<float[]> d = dashed ? layer.DashArray.Capture(_context) : default;
             StrokeJoin j = layer.Join.EvaluateFeature(_context) switch { 0 => StrokeJoin.Bevel, 1 => StrokeJoin.Round, _ => StrokeJoin.Miter };
-            if (open && !(layer.Color.Same(c, color) && layer.Width.Same(w, width) && layer.Opacity.Same(o, opacity) && layer.GapWidth.Same(g, gapSlot) && j == join))
+            if (open && !(layer.Color.Same(c, color) && layer.Width.Same(w, width) && layer.Opacity.Same(o, opacity) && layer.GapWidth.Same(g, gapSlot) && j == join &&
+                SameLengths(d, dashSlot)))
             {
-                runs.Add(new LineBucket.Run(new RetainedPath(_path), color, width, opacity, join, TakeCasing(), gapSlot));
+                runs.Add(new LineBucket.Run(new RetainedPath(_path), color, width, opacity, join, TakeCasing(), gapSlot, dashSlot, dashed ? new LineDash() : null));
                 open = false;
             }
 
             if (!open)
             {
                 _path.Clear();
-                (color, width, opacity, join, open, gapSlot) = (c, w, o, j, true, g);
+                (color, width, opacity, join, open, gapSlot, dashSlot) = (c, w, o, j, true, g, d);
             }
 
             AddLine(data, feature);
         }
 
         if (open)
-            runs.Add(new LineBucket.Run(new RetainedPath(_path), color, width, opacity, join, TakeCasing(), gapSlot));
+            runs.Add(new LineBucket.Run(new RetainedPath(_path), color, width, opacity, join, TakeCasing(), gapSlot, dashSlot, dashed ? new LineDash() : null));
         _casing = null;
         return new LineBucket(layer, data, _features.ToArray(), runs.ToArray(), cap, miter);
     }

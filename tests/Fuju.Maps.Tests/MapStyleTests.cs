@@ -30,6 +30,7 @@ public sealed class MapStyleTests
         StringAssert.Contains(all, "fill-extrusion");
         StringAssert.Contains(all, "used twice");
         StringAssert.Contains(all, "\"missing\"");
+        Assert.IsFalse(all.Contains("line-dasharray"), "dashed lines are drawn");
     }
 
     [TestMethod]

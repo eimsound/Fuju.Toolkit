@@ -98,6 +98,73 @@ public sealed class DrawingTests
         }
     }
 
+    // A line's width is in screen pixels (v8.json paint_line line-width), so the map strokes it with Fuju's non-scaling
+    // stroke: the stroke it hands over keeps its width and pattern while the map zooms, and Fuju moves its outline to each
+    // new scale instead of stroking the line again.
+    [TestMethod]
+    public void AZoomKeepsALinesPixelWidthWithoutStrokingItAgain()
+    {
+        const string style = """
+            { "version": 8, "sources": { "w": { "type": "vector", "tiles": ["t://{z}/{x}/{y}"] } },
+              "layers": [
+                { "id": "road", "type": "line", "source": "w", "source-layer": "roads",
+                  "paint": { "line-color": "#ff0000", "line-width": 3 } } ] }
+            """;
+        byte[] tile = Proto.Tile(Proto.Layer("roads", 2, [Proto.Command(1, 1), Proto.ZigZag(2048), Proto.ZigZag(-100), Proto.Command(2, 1), 0, Proto.ZigZag(4296)]));
+        MapNode map = MapsUI.Map(MapStyle.Parse(style), TestWorld.Loader(tile));
+        map.Renderer.DecodesInBackground = false;
+        map.Camera = new MapCamera(new LngLat(0, 0), 0.2);
+        using UITest ui = UITest.Mount(() => map, s_size, new TestOptions { PaintsIntoSink = true });
+        ui.AdvanceTime(TimeSpan.FromSeconds(1));
+        for (int step = 0; step < 6; step++)
+        {
+            map.Camera = new MapCamera(new LngLat(0, 0), 0.2 + step * 0.15);
+            ui.RunUntilIdle();
+            string drawn = ui.Sink.Describe();
+            StringAssert.Contains(drawn, "stroke=3 nonScaling=1", $"zoom {0.2 + step * 0.15}");
+        }
+    }
+
+    // line-dasharray (v8.json paint_line): dash and gap lengths in line widths, so [2, 1] on a line 4 pixels wide is
+    // 8 pixels on and 4 off, along the vertical line at x = 200.
+    [TestMethod]
+    public void ADashArrayCutsTheLineInLineWidths()
+    {
+        const string style = """
+            { "version": 8, "sources": { "w": { "type": "vector", "tiles": ["t://{z}/{x}/{y}"] } },
+              "layers": [
+                { "id": "bg", "type": "background", "paint": { "background-color": "#ffffff" } },
+                { "id": "road", "type": "line", "source": "w", "source-layer": "roads",
+                  "paint": { "line-color": "#ff0000", "line-width": 4, "line-dasharray": [2, 1] } } ] }
+            """;
+        byte[] tile = Proto.Tile(Proto.Layer("roads", 2, [Proto.Command(1, 1), Proto.ZigZag(2048), Proto.ZigZag(-100), Proto.Command(2, 1), 0, Proto.ZigZag(4296)]));
+        MapNode map = MapsUI.Map(MapStyle.Parse(style), TestWorld.Loader(tile));
+        map.Renderer.DecodesInBackground = false;
+        map.Camera = new MapCamera(new LngLat(0, 0), 0);
+        using UITest ui = UITest.Mount(() => map, s_size);
+        ui.AdvanceTime(TimeSpan.FromSeconds(1));
+        Image image = ui.Capture();
+        Pixel red = Pixel.Of(Color.Hex(0xFF0000)), white = Pixel.Of(Color.White);
+        var runs = new List<(bool On, int Length)>();
+        for (int y = 30; y < 270; y++)
+        {
+            Pixel p = image[200, y];
+            bool on = Pixel.Distance(p, red) < 40, off = Pixel.Distance(p, white) < 40;
+            if (!on && !off)
+                continue; // A dash's anti-aliased end.
+            if (runs.Count > 0 && runs[^1].On == on)
+                runs[^1] = (on, runs[^1].Length + 1);
+            else
+                runs.Add((on, 1));
+        }
+
+        // Whole runs only, the first and last being cut by the window.
+        List<(bool On, int Length)> inner = runs.GetRange(1, runs.Count - 2);
+        Assert.IsTrue(inner.Count >= 30, $"{inner.Count} runs");
+        foreach ((bool on, int length) in inner)
+            Assert.IsTrue(on ? length is >= 6 and <= 8 : length is >= 3 and <= 5, $"{(on ? "dash" : "gap")} of {length} pixels");
+    }
+
     // text-halo-blur (v8.json paint_symbol): the halo's edge fades into the map instead of ending sharp, so a blurred
     // halo leaves more pixels between the map's black and the halo's white, and reaches further from the glyphs.
     [TestMethod]

@@ -317,7 +317,7 @@ internal sealed class LineStyleLayer(JsonValue json, int index) : StyleLayer(Sty
 
     public PropertyValue<float> Blur { get; private set; } = null!;
 
-    /// <summary>Dash and gap lengths in line widths; empty for a solid line (v8.json line-dasharray, default null).</summary>
+    /// <summary>Dash and gap lengths in line widths; empty for a solid line (v8.json line-dasharray, default null: "The lengths are later scaled by the line width").</summary>
     public PropertyValue<float[]> DashArray { get; private set; } = null!;
 
     public PropertyValue<float[]> Translate { get; private set; } = null!;
@@ -340,7 +340,6 @@ internal sealed class LineStyleLayer(JsonValue json, int index) : StyleLayer(Sty
         DashArray = paint.Read("line-dasharray", new NumberArrayType(0), [], false);
         Translate = paint.Read("line-translate", new NumberArrayType(2), [0, 0], true);
         TranslateAnchor = paint.Enum("line-translate-anchor", TranslateAnchors, 0);
-                UndrawnIf(paint, "line-dasharray", "Fuju strokes have no dashes.");
         UndrawnIf(paint, "line-pattern", "Fuju has no pattern brush, and sprites are not loaded.");
         UndrawnIf(paint, "line-gradient", "not yet in this map.");
         paint.NotDrawn("line-offset", "not yet in this map.");

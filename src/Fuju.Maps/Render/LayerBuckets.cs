@@ -81,7 +81,8 @@ internal sealed class FillBucket(FillStyleLayer layer, VectorTileLayer data, int
 /// <summary>The lines of a tile (maplibre-gl-js v6.22.0 src/data/bucket/line_bucket.ts; src/webgl/draw/draw_line.ts).</summary>
 internal sealed class LineBucket(LineStyleLayer layer, VectorTileLayer data, int[] features, LineBucket.Run[] runs, StrokeCap cap, float miterLimit) : LayerBucket(layer, data, features)
 {
-    internal readonly struct Run(RetainedPath path, PaintSlot<Color> color, PaintSlot<float> width, PaintSlot<float> opacity, StrokeJoin join, float[][]? pieces = null, PaintSlot<float> gap = default)
+    internal readonly struct Run(RetainedPath path, PaintSlot<Color> color, PaintSlot<float> width, PaintSlot<float> opacity, StrokeJoin join, float[][]? pieces = null,
+        PaintSlot<float> gap = default, PaintSlot<float[]> dash = default, LineDash? dashes = null)
     {
         public RetainedPath Path { get; } = path;
 
@@ -97,6 +98,11 @@ internal sealed class LineBucket(LineStyleLayer layer, VectorTileLayer data, int
         public float[][]? Pieces { get; } = pieces;
 
         public PaintSlot<float> Gap { get; } = gap;
+
+        public PaintSlot<float[]> Dash { get; } = dash;
+
+        /// <summary>The run's dash pattern in pixels, for a layer with a line-dasharray; null otherwise.</summary>
+        public LineDash? Dashes { get; } = dashes;
     }
 
     private static readonly PathBuilder s_casing = new();
@@ -110,18 +116,21 @@ internal sealed class LineBucket(LineStyleLayer layer, VectorTileLayer data, int
         PaintFrame<float> width = line.Width.Prepare(view.Zoom, view.Evaluation);
         PaintFrame<float> opacity = line.Opacity.Prepare(view.Zoom, view.Evaluation);
         PaintFrame<float> gap = line.GapWidth.Prepare(view.Zoom, view.Evaluation);
+        PaintFrame<float[]> dash = line.DashArray.Prepare(view.Zoom, view.Evaluation);
         foreach (Run run in Runs)
         {
             float alpha = Math.Clamp(line.Opacity.Resolve(run.Opacity, opacity), 0, 1);
             Color c = line.Color.Resolve(run.Color, color);
+            float w = line.Width.Resolve(run.Width, width);
+            DashPattern? pattern = run.Dashes?.For(line.DashArray.Resolve(run.Dash, dash), w);
             float gapWidth = run.Pieces is null ? 0 : line.GapWidth.Resolve(run.Gap, gap);
             if (gapWidth > 0)
             {
-                DrawCasing(view, run, c.WithAlpha(c.A * alpha), line.Width.Resolve(run.Width, width), gapWidth);
+                DrawCasing(view, run, c.WithAlpha(c.A * alpha), w, gapWidth, pattern);
                 continue;
             }
 
-            run.Path.Stroke(view.Context, view.Origin, view.Scale, c.WithAlpha(c.A * alpha), line.Width.Resolve(run.Width, width), run.Join, cap, miterLimit);
+            run.Path.Stroke(view.Context, view.Origin, view.Scale, c.WithAlpha(c.A * alpha), w, run.Join, cap, miterLimit, pattern);
         }
     }
 
@@ -131,7 +140,7 @@ internal sealed class LineBucket(LineStyleLayer layer, VectorTileLayer data, int
     /// between them (line.vertex.glsl: the vertex extrudes from gapwidth / 2 out to gapwidth / 2 + width). Their paths are
     /// the path offset by (gap + width) / 2 pixels, made again each frame, as the offset in tile units changes with the scale.
     /// </summary>
-    private static void DrawCasing(in TileView view, Run run, Color color, float width, float gap)
+    private static void DrawCasing(in TileView view, Run run, Color color, float width, float gap, DashPattern? dash)
     {
         float d = (gap + width) / 2 / view.Scale; // Tile units.
         foreach (float sign in stackalloc float[] { 1, -1 })
@@ -139,7 +148,7 @@ internal sealed class LineBucket(LineStyleLayer layer, VectorTileLayer data, int
             s_casing.Clear();
             foreach (float[] piece in run.Pieces!)
                 AddOffset(s_casing, piece, sign * d);
-            view.Context.StrokePath(s_casing, view.Origin, view.Scale, color, width / view.Scale, run.Join, StrokeCap.Butt, 2);
+            view.Context.StrokePath(s_casing, view.Origin, view.Scale, color, width, run.Join, StrokeCap.Butt, 2, dash, nonScaling: true);
         }
     }
 
@@ -196,6 +205,35 @@ internal sealed class LineBucket(LineStyleLayer layer, VectorTileLayer data, int
 
         (x, y) = (-dy / len, dx / len);
         return true;
+    }
+}
+
+/// <summary>
+/// A run's line-dasharray as a dash pattern in pixels: v8.json paint_line line-dasharray, "The lengths are later scaled by
+/// the line width". Made again only when the lengths or the width change, so that a pan allocates nothing.
+/// </summary>
+internal sealed class LineDash
+{
+    private float[] _lengths = [];
+    private float _width;
+    private DashPattern? _pattern;
+
+    /// <summary>The pattern for <paramref name="lengths"/> (in line widths) of a line <paramref name="width"/> pixels wide; null for a solid line.</summary>
+    public DashPattern? For(float[] lengths, float width)
+    {
+        if (lengths.Length < 2 || !(width > 0))
+            return null;
+        if (_pattern is null || width != _width || !lengths.AsSpan().SequenceEqual(_lengths))
+        {
+            _lengths = lengths.ToArray();
+            _width = width;
+            Span<float> pixels = lengths.Length <= 32 ? stackalloc float[lengths.Length] : new float[lengths.Length];
+            for (int i = 0; i < lengths.Length; i++)
+                pixels[i] = lengths[i] * width;
+            _pattern = new DashPattern(pixels);
+        }
+
+        return _pattern.IsSolid ? null : _pattern;
     }
 }
 

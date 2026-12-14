@@ -5,13 +5,15 @@ MapLibre style. The application supplies both, the style as JSON and the tiles t
 provider, no key and no network code of its own. It is Native AOT and trim safe.
 
 - **Style.** Background, fill, line, circle and symbol layers (text only), with MapLibre's expressions, legacy filters,
-  zoom functions and layer properties, read after maplibre-style-spec v8. What a style sets that the map does not draw
-  is listed in `MapStyle.Diagnostics` (dashed lines, fill and line patterns, icons and sprites, raster, hillshade,
-  heatmap and fill-extrusion layers).
+  zoom functions and layer properties, read after maplibre-style-spec v8. Lines are dashed by `line-dasharray`, its
+  lengths in line widths. What a style sets that the map does not draw is listed in `MapStyle.Diagnostics` (fill and
+  line patterns, icons and sprites, raster, hillshade, heatmap and fill-extrusion layers).
 - **Tiles.** Vector tiles at any zoom: a loaded ancestor or its children stand in for a tile while it loads, loads that
   leave the view are cancelled, and the least recently used tiles are dropped beyond a capacity. A tile's shapes are built
-  once and a pan only moves them, but Fuju has no stroke whose width stays in screen pixels under a changing scale, so
-  every step of a zoom strokes the lines in view again at their new scale.
+  once and a pan only moves them. Lines are drawn with Fuju's non-scaling stroke, their width in screen pixels, so a zoom
+  moves their outlines to the new scale and width instead of stroking them again (until a width doubles); fills are
+  triangulated again at each new scale, and dashed lines, whose dashes are in pixels, and lines with a gap width, whose
+  two sides lie a number of pixels from the path, are made again at each step of a zoom.
 - **Labels.** Placed across tiles in a fixed order with collision detection, so which labels show does not depend on the
   order tiles arrive in; they fade in and out on the window's clock, with halos, sharp or blurred. Labels along lines
   turn with the line as a whole.
