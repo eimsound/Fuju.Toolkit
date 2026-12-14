@@ -14,6 +14,7 @@
 
   <!-- The components, one reference each, in the order of their pages. -->
   <ItemGroup>
+    <ProjectReference Include="../../src/Fuju.Camera/Fuju.Camera.csproj" />
     <ProjectReference Include="../../src/Fuju.Charts/Fuju.Charts.csproj" />
     <ProjectReference Include="../../src/Fuju.Editor/Fuju.Editor.csproj" />
     <ProjectReference Include="../../src/Fuju.FlipView/Fuju.FlipView.csproj" />
@@ -25,6 +26,15 @@
     <ProjectReference Include="../../src/Fuju.Rating/Fuju.Rating.csproj" />
     <ProjectReference Include="../../src/Fuju.RichText/Fuju.RichText.csproj" />
     <ProjectReference Include="../../src/Fuju.Swipe/Fuju.Swipe.csproj" />
+  </ItemGroup>
+
+  <!--
+    The text macOS shows when the Camera page asks for the camera. Fuju.Camera declares the key; only the application
+    writes the sentence. A packaged Gallery (dotnet publish -c Release -p:FujuPackage=true, then the .app) can ask; one
+    started with dotnet run has no Info.plist and is denied.
+  -->
+  <ItemGroup>
+    <FujuUsageDescription Include="NSCameraUsageDescription" Text="The Gallery shows your camera on the Camera page." />
   </ItemGroup>
 
 </Project>

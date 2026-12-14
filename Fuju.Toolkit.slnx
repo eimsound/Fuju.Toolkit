@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Fuju.Camera/Fuju.Camera.csproj" />
     <Project Path="src/Fuju.Charts/Fuju.Charts.csproj" />
     <Project Path="src/Fuju.Editor/Fuju.Editor.csproj" />
     <Project Path="src/Fuju.FlipView/Fuju.FlipView.csproj" />
@@ -13,6 +14,7 @@
     <Project Path="src/Fuju.Swipe/Fuju.Swipe.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Fuju.Camera.Tests/Fuju.Camera.Tests.csproj" />
     <Project Path="tests/Fuju.Charts.Tests/Fuju.Charts.Tests.csproj" />
     <Project Path="tests/Fuju.Editor.Tests/Fuju.Editor.Tests.csproj" />
     <Project Path="tests/Fuju.FlipView.Tests/Fuju.FlipView.Tests.csproj" />

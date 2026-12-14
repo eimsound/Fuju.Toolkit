@@ -1,0 +1,8 @@
+<Project Sdk="MSTest.Sdk">
+
+  <!-- A button to click, for the test of the settings page's button. -->
+  <ItemGroup>
+    <PackageReference Include="Fuju.Fluent" Version="$(FujuVersion)" />
+  </ItemGroup>
+
+</Project>

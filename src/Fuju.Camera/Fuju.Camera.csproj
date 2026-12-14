@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Description>A live camera preview for Fuju: the system's cameras, their formats and hot-plug, the camera permission, and a preview drawn from the capture's own GPU surfaces where the system allows (AVFoundation on macOS and iOS, Media Foundation on Windows, PipeWire's camera portal or V4L2 on Linux, Camera2 on Android, getUserMedia on the web). Works under Native AOT.</Description>
+    <PackageTags>ui;gui;native-aot;fuju;camera;webcam;video;avfoundation;mediafoundation;pipewire;v4l2;camera2;getusermedia</PackageTags>
+  </PropertyGroup>
+
+  <!--
+    net11.0 for every system but Android, whose manifest declarations (UsesPermission, UsesFeature) are the Android
+    bindings' attributes: net11.0-android, built where the .NET android workload is installed (-p:FujuCameraAndroid=false builds
+    without it where it is).
+  -->
+  <PropertyGroup>
+    <_FujuCameraAndroidPacks>$(NetCoreRoot)packs/Microsoft.Android.Sdk.</_FujuCameraAndroidPacks>
+    <FujuCameraAndroid Condition="'$(FujuCameraAndroid)' == '' and (Exists('$(_FujuCameraAndroidPacks)Darwin') or Exists('$(_FujuCameraAndroidPacks)Linux') or Exists('$(_FujuCameraAndroidPacks)Windows'))">true</FujuCameraAndroid>
+    <TargetFramework />
+    <TargetFrameworks>net11.0</TargetFrameworks>
+    <TargetFrameworks Condition="'$(FujuCameraAndroid)' == 'true'">$(TargetFrameworks);net11.0-android</TargetFrameworks>
+    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">30.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'android'">
+    <Compile Remove="Android/**" />
+    <!-- The NDK declarations use no Android bindings: compiled everywhere, so that the tests check them. -->
+    <Compile Include="Android/AndroidNative.cs" />
+  </ItemGroup>
+
+  <!-- The libraries bound directly, which FUJU0202 checks the native imports against. -->
+  <ItemGroup>
+    <AdditionalFiles Include="build/*.targets" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Fuju.Graphics" />
+    <Using Include="Fuju.Platform" />
+    <Using Include="Fuju.Theming" />
+    <InternalsVisibleTo Include="Fuju.Camera.Tests" />
+  </ItemGroup>
+
+  <!-- In the package: build/ as buildTransitive/, imported by every executable that references it; js/ for the web. -->
+  <ItemGroup>
+    <None Include="build/**/*" Pack="true" PackagePath="buildTransitive/%(RecursiveDir)" Visible="false" />
+    <None Include="js/**/*" Pack="true" PackagePath="js/%(RecursiveDir)" Visible="false" />
+  </ItemGroup>
+
+</Project>

@@ -2,6 +2,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../../samples/Gallery/Gallery.csproj" />
+    <!-- The camera page's tests simulate cameras and answer the camera permission: Gallery's references are not transitive here. -->
+    <ProjectReference Include="../../src/Fuju.Camera/Fuju.Camera.csproj" />
   </ItemGroup>
 
 </Project>

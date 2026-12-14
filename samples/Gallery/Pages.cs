@@ -10,6 +10,7 @@ public static class Pages
     /// <summary>Every component's page, in alphabetical order.</summary>
     public static readonly Page[] All =
     [
+        new("Fuju.Camera", CameraPage.Content),
         new("Fuju.Charts", ChartsPage.Content),
         new("Fuju.Editor", EditorPage.Content),
         new("Fuju.FlipView", FlipViewPage.Content),

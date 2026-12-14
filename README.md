@@ -37,9 +37,11 @@ components it uses. The components, written and planned, are:
   layers and the hard mix blend mode are not drawn.
 - **`Fuju.Maps`**: an interactive vector map: Mapbox Vector Tiles and a MapLibre style, both supplied by the application,
   with pan, zoom and rotation by pointer, touch and keyboard, labels with halos, markers and feature queries.
-- **`Fuju.Camera`**: a live camera preview.
+- **`Fuju.Camera`**: a live camera preview: the system's cameras, their formats and hot-plug, the camera permission,
+  and a preview that opens the camera while its window is shown, drawn from the capture's own GPU surfaces where the
+  system allows (AVFoundation, Media Foundation, PipeWire or V4L2, Camera2, `getUserMedia`).
 
-**Status:** `Fuju.Charts`, `Fuju.Editor`, `Fuju.FlipView`, `Fuju.Glass`, `Fuju.Lottie`, `Fuju.Maps`, `Fuju.Markdown`, `Fuju.PullToRefresh`, `Fuju.Rating`, `Fuju.RichText` and `Fuju.Swipe` have been added; the others are added here as they are written.
+**Status:** `Fuju.Camera`, `Fuju.Charts`, `Fuju.Editor`, `Fuju.FlipView`, `Fuju.Glass`, `Fuju.Lottie`, `Fuju.Maps`, `Fuju.Markdown`, `Fuju.PullToRefresh`, `Fuju.Rating`, `Fuju.RichText` and `Fuju.Swipe` have been added; the others are added here as they are written.
 
 ## Building and testing
 
@@ -51,7 +53,11 @@ dotnet test --solution Fuju.Toolkit.slnx             # all tests
 dotnet test --project tests/Fuju.Charts.Tests        # one component's tests
 dotnet run --project samples/Gallery                 # the gallery: a page for each component
 dotnet pack src/Fuju.Charts                          # one package, in artifacts/package/release/
+dotnet publish samples/Gallery -c Release -p:FujuPackage=true   # the packaged gallery (a .app on macOS)
 ```
+
+The Camera page can ask for the camera on macOS only from the packaged gallery: a program started with `dotnet run` has
+no `Info.plist` to say why it wants the camera, so Fuju.Camera reports the permission denied there.
 
 The repository builds against Fuju's packages on nuget.org, at the version of `Fuju.Sdk` in `global.json`. Adding a
 component and releasing one are described in [AGENTS.md](AGENTS.md).
