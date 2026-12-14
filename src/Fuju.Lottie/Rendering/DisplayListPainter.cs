@@ -10,7 +10,7 @@ internal enum LottieFallbacks
 {
     None = 0,
 
-    /// <summary>A layer with a blend mode Fuju has no layer for (add, hard mix), composited normally.</summary>
+    /// <summary>A layer with a blend mode Fuju has no layer for (hard mix), composited normally.</summary>
     BlendMode = 1 << 0,
 
     /// <summary>An image layer, not drawn.</summary>
@@ -37,7 +37,7 @@ internal enum LottieFallbacks
 /// </para>
 /// <para>
 /// What Fuju's renderer does not offer yet is drawn as <see cref="LottieFallbacks"/> says, all of it in the methods marked
-/// as the fallback seam, and recorded in <see cref="Fallbacks"/>: the add and hard mix blend modes and images.
+/// as the fallback seam, and recorded in <see cref="Fallbacks"/>: the hard mix blend mode and images.
 /// </para>
 /// </remarks>
 internal sealed class DisplayListPainter
@@ -683,18 +683,20 @@ internal sealed class DisplayListPainter
     // ---- The fallback seam: what Fuju's renderer does not offer yet ----
 
     /// <summary>
-    /// Fuju's blend mode for a layer's <c>bm</c>: 1 to 15 are Fuju's, in the same order (multiply to luminosity). Add (16,
-    /// plus-lighter) and hard mix (17) wait for Fuju's renderer; the layer is composited normally.
+    /// Fuju's blend mode for a layer's <c>bm</c>: 1 to 15 are Fuju's, in the same order (multiply to luminosity), and add
+    /// (16) is Fuju's plus-lighter. Hard mix (17) waits for Fuju's renderer; the layer is composited normally.
     /// </summary>
     private BlendMode BlendOf(BlendKind kind)
     {
         if (kind is >= BlendKind.Multiply and <= BlendKind.Luminosity)
             return (BlendMode)(int)kind;
+        if (kind == BlendKind.Add)
+            return BlendMode.PlusLighter;
         if (kind != BlendKind.Normal)
             Fallbacks |= LottieFallbacks.BlendMode;
         return BlendMode.Normal;
     }
 
-    /// <summary>An image layer: waits for a node's own access to decoded images in Fuju; it is not drawn.</summary>
+    /// <summary>An image layer: it is not drawn.</summary>
     private void ImageFallback() => Fallbacks |= LottieFallbacks.Image;
 }

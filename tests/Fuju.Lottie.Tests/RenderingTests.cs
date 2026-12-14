@@ -350,6 +350,10 @@ public sealed class RenderingTests
         Assert.IsTrue(Pixel.Distance(image[50, 50], white) <= 24, $"{image[50, 50]}");
         image = Blended(0, out _);
         Assert.IsTrue(Pixel.Distance(image[50, 50], cyan) <= 24, $"{image[50, 50]}");
+        image = Blended(16, out fallbacks); // Add: cyan plus yellow is white, each at most 1.
+        Assert.IsTrue(Pixel.Distance(image[50, 50], white) <= 24, $"{image[50, 50]}");
+        Assert.IsTrue(Pixel.Distance(image[20, 50], yellow) <= 24, $"{image[20, 50]}");
+        Assert.AreEqual(LottieFallbacks.None, fallbacks);
     }
 
     private static Image Matted(int tt, string matteFill, out LottieFallbacks fallbacks)
@@ -405,7 +409,7 @@ public sealed class RenderingTests
     [TestMethod]
     public void WhatTheRendererLacksIsRecorded()
     {
-        string blended = ShapeLayer(Rect(50, 50, 40, 40) + "," + Fill(1, 0, 0), extra: ""","bm":16""");
+        string blended = ShapeLayer(Rect(50, 50, 40, 40) + "," + Fill(1, 0, 0), extra: ""","bm":17""");
         Draw(AnimationJson(blended), out LottieFallbacks fallbacks);
         Assert.AreEqual(LottieFallbacks.BlendMode, fallbacks);
 

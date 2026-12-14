@@ -4,12 +4,10 @@ Lottie (Bodymovin) animations for [Fuju](https://github.com/eimsound/Fuju): read
 clock, with loops, segments, markers, speed, scrubbing and reduced motion. Part of
 [Fuju.Toolkit](https://github.com/eimsound/Fuju.Toolkit).
 
-**Status:** it draws with Fuju's renderer, which is ahead of the published 0.1.0-preview.16: the package needs the next
-Fuju release. Paths are filled and stroked with colours and linear and radial gradients under any transform, layers
-and groups composited at their opacity and blend mode, dashes, focal radial gradients, track mattes, masks, precompositions
-clipped, and text whose glyphs the file does not carry drawn and stroked with a system font. Image layers and the add
-blend mode wait for Fuju's renderer and are drawn the nearest way meanwhile (see
-[What the renderer does not draw yet](#what-the-renderer-does-not-draw-yet)).
+**Status:** paths are filled and stroked with colours and linear and radial gradients under any transform, layers and
+groups composited at their opacity and blend mode, dashes, focal radial gradients, track mattes, masks, precompositions
+clipped, and text whose glyphs the file does not carry drawn and stroked with a system font. Image layers and the hard
+mix blend mode are not drawn yet (see [What it does not draw yet](#what-it-does-not-draw-yet)).
 
 ```sh
 dotnet add package Fuju.Lottie --prerelease
@@ -120,12 +118,12 @@ lottie-spec, and Skottie where lottie-web has none or the two disagree. Where th
   circular arcs (lottie-web compares the limit with a distance and draws wider round joins).
 - **Playback** forwards is lottie-web's; backwards mirrors it from the last frame, and `Loop(n)` plays n times.
 
-## What the renderer does not draw yet
+## What it does not draw yet
 
-Each waits for a capability of Fuju's renderer, and is drawn meanwhile as follows; the frame is otherwise complete.
+Each is drawn as follows; the frame is otherwise complete.
 
-- **The add blend mode** (plus-lighter, `bm` 16) and hard mix (17): the layer is composited normally. Multiply to
-  luminosity (1 to 15) are Fuju's layer blend modes.
+- **The hard mix blend mode** (`bm` 17), which Fuju's renderer does not have: the layer is composited normally. Multiply
+  to luminosity (1 to 15) and add (16, plus-lighter) are Fuju's layer blend modes.
 - **Image layers** are not drawn.
 
 ## What it does not play
