@@ -5,6 +5,7 @@
     <Project Path="src/Fuju.FlipView/Fuju.FlipView.csproj" />
     <Project Path="src/Fuju.Glass/Fuju.Glass.csproj" />
     <Project Path="src/Fuju.Markdown/Fuju.Markdown.csproj" />
+    <Project Path="src/Fuju.PullToRefresh/Fuju.PullToRefresh.csproj" />
     <Project Path="src/Fuju.Rating/Fuju.Rating.csproj" />
     <Project Path="src/Fuju.Swipe/Fuju.Swipe.csproj" />
   </Folder>
@@ -14,6 +15,7 @@
     <Project Path="tests/Fuju.FlipView.Tests/Fuju.FlipView.Tests.csproj" />
     <Project Path="tests/Fuju.Glass.Tests/Fuju.Glass.Tests.csproj" />
     <Project Path="tests/Fuju.Markdown.Tests/Fuju.Markdown.Tests.csproj" />
+    <Project Path="tests/Fuju.PullToRefresh.Tests/Fuju.PullToRefresh.Tests.csproj" />
     <Project Path="tests/Fuju.Rating.Tests/Fuju.Rating.Tests.csproj" />
     <Project Path="tests/Fuju.Swipe.Tests/Fuju.Swipe.Tests.csproj" />
     <Project Path="tests/Gallery.Tests/Gallery.Tests.csproj" />

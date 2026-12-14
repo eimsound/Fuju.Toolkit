@@ -26,12 +26,14 @@ components it uses. The components, written and planned, are:
   with a finger, the mouse or a touchpad, inside a scrolling list, and offered to assistive technology as actions.
 - **`Fuju.FlipView`**: one item of a collection at a time, flipped through with buttons, the keyboard, the wheel or a
   swipe, as WinUI's `FlipView`.
-- **`Fuju.PullToRefresh`**: pulling a scrolled list past its start to refresh it.
+- **`Fuju.PullToRefresh`**: pulling a scrolled list past its start to refresh it, as WinUI's `RefreshContainer`: a
+  finger or a trackpad pulls in any of four directions, an arrow turns, pulses past the threshold and spins while the
+  application refreshes, ended by a deferral; a refresh action for the keyboard and assistive technology.
 - **`Fuju.Lottie`**: plays Lottie animations.
 - **`Fuju.Maps`**: an interactive map.
 - **`Fuju.Camera`**: a live camera preview.
 
-**Status:** `Fuju.Charts`, `Fuju.Editor`, `Fuju.FlipView`, `Fuju.Glass`, `Fuju.Markdown`, `Fuju.Rating` and `Fuju.Swipe` have been added; the others are added here as they are written.
+**Status:** `Fuju.Charts`, `Fuju.Editor`, `Fuju.FlipView`, `Fuju.Glass`, `Fuju.Markdown`, `Fuju.PullToRefresh`, `Fuju.Rating` and `Fuju.Swipe` have been added; the others are added here as they are written.
 
 ## Building and testing
 

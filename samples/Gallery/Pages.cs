@@ -15,6 +15,7 @@ public static class Pages
         new("Fuju.FlipView", FlipViewPage.Content),
         new("Fuju.Glass", GlassPage.Content),
         new("Fuju.Markdown", MarkdownPage.Content),
+        new("Fuju.PullToRefresh", PullToRefreshPage.Content),
         new("Fuju.Rating", RatingPage.Content),
         new("Fuju.Swipe", SwipePage.Content),
     ];

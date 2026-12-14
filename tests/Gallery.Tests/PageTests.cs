@@ -23,4 +23,18 @@ public sealed class PageTests
             }
         });
     }
+
+    // The pull direction rebuilds the list: while a refresh runs the choice is disabled, so the Refresh button cannot be
+    // left disabled by a refresh that belonged to the list the choice replaced.
+    [TestMethod]
+    public void ThePullDirectionCannotBeChangedWhileARefreshRuns()
+    {
+        using UITest ui = UITest.Mount(PullToRefreshPage.Content, new Size(700, 900));
+        Node radio = ui.FindByText("Left to right");
+        Assert.IsTrue(radio.IsEffectivelyEnabled);
+        ui.Click(ui.FindByTestId("refresh-button"));
+        Assert.IsFalse(radio.IsEffectivelyEnabled);
+        Assert.IsFalse(ui.FindByTestId("refresh-button").IsEffectivelyEnabled);
+        Assert.IsFalse(ui.FindByText("Right to left").IsEffectivelyEnabled);
+    }
 }
