@@ -6,8 +6,9 @@ clock, with loops, segments, markers, speed, scrubbing and reduced motion. Part 
 
 **Status:** it draws with Fuju's renderer, which is ahead of the published 0.1.0-preview.16: the package needs the next
 Fuju release. Paths are filled and stroked with colours and linear and radial gradients under any transform, layers
-and groups composited at their opacity, precompositions clipped, and text whose glyphs the file does not carry drawn
-with a system font. A few things wait for Fuju's renderer and are drawn the nearest way meanwhile (see
+and groups composited at their opacity and blend mode, dashes, focal radial gradients, track mattes, masks, precompositions
+clipped, and text whose glyphs the file does not carry drawn and stroked with a system font. Image layers and the add
+blend mode wait for Fuju's renderer and are drawn the nearest way meanwhile (see
 [What the renderer does not draw yet](#what-the-renderer-does-not-draw-yet)).
 
 ```sh
