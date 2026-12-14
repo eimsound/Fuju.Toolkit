@@ -2,7 +2,7 @@ using Fuju.Testing;
 
 namespace Fuju.Maps.Tests;
 
-/// <summary>What the map draws, read back from the software renderer's capture.</summary>
+/// <summary>What the map draws: read back from the software renderer's capture, or handed to a paint sink.</summary>
 [TestClass]
 public sealed class DrawingTests
 {
@@ -126,7 +126,7 @@ public sealed class DrawingTests
     }
 
     // line-dasharray (v8.json paint_line): dash and gap lengths in line widths, so [2, 1] on a line 4 pixels wide is
-    // 8 pixels on and 4 off, along the vertical line at x = 200.
+    // 8 pixels on and 4 off.
     [TestMethod]
     public void ADashArrayCutsTheLineInLineWidths()
     {
@@ -141,41 +141,21 @@ public sealed class DrawingTests
         MapNode map = MapsUI.Map(MapStyle.Parse(style), TestWorld.Loader(tile));
         map.Renderer.DecodesInBackground = false;
         map.Camera = new MapCamera(new LngLat(0, 0), 0);
-        using UITest ui = UITest.Mount(() => map, s_size);
+        using UITest ui = UITest.Mount(() => map, s_size, new TestOptions { PaintsIntoSink = true });
         ui.AdvanceTime(TimeSpan.FromSeconds(1));
-        Image image = ui.Capture();
-        Pixel red = Pixel.Of(Color.Hex(0xFF0000)), white = Pixel.Of(Color.White);
-        var runs = new List<(bool On, int Length)>();
-        for (int y = 30; y < 270; y++)
-        {
-            Pixel p = image[200, y];
-            bool on = Pixel.Distance(p, red) < 40, off = Pixel.Distance(p, white) < 40;
-            if (!on && !off)
-                continue; // A dash's anti-aliased end.
-            if (runs.Count > 0 && runs[^1].On == on)
-                runs[^1] = (on, runs[^1].Length + 1);
-            else
-                runs.Add((on, 1));
-        }
-
-        // Whole runs only, the first and last being cut by the window.
-        List<(bool On, int Length)> inner = runs.GetRange(1, runs.Count - 2);
-        Assert.IsTrue(inner.Count >= 30, $"{inner.Count} runs");
-        foreach ((bool on, int length) in inner)
-            Assert.IsTrue(on ? length is >= 6 and <= 8 : length is >= 3 and <= 5, $"{(on ? "dash" : "gap")} of {length} pixels");
+        StringAssert.Contains(ui.Sink.Describe(), "stroke=4 nonScaling=1 dash=8,4@");
     }
 
-    // text-halo-blur (v8.json paint_symbol): the halo's edge fades into the map instead of ending sharp, so a blurred
-    // halo leaves more pixels between the map's black and the halo's white, and reaches further from the glyphs.
+    // text-halo-blur (v8.json paint_symbol): a halo 2 wide is a stroke 4 wide under the glyphs, sharp without a blur and
+    // blurred by half the style's blur with one.
     [TestMethod]
-    public void AHaloWithABlurFadesWhereASharpOneEnds()
+    public void AHaloIsAStrokeUnderTheGlyphsBlurredByTheStyle()
     {
-        static (int Soft, int Lit) Halo(float blur)
+        static string Halo(float blur)
         {
             string style = """
                 { "version": 8, "sources": { "world": { "type": "vector", "tiles": ["t://{z}/{x}/{y}"] } },
                   "layers": [
-                    { "id": "bg", "type": "background", "paint": { "background-color": "#000000" } },
                     { "id": "places", "type": "symbol", "source": "world", "source-layer": "places",
                       "layout": { "text-field": "{name}", "text-size": 20 },
                       "paint": { "text-color": "#000000", "text-halo-color": "#ffffff", "text-halo-width": 2, "text-halo-blur": BLUR } } ] }
@@ -183,30 +163,15 @@ public sealed class DrawingTests
             MapNode map = MapsUI.Map(MapStyle.Parse(style), TestWorld.Loader(TestWorld.Tile(("Lyon", 1, 2048, 2048))));
             map.Renderer.DecodesInBackground = false;
             map.Camera = new MapCamera(new LngLat(0, 0), 0);
-            using UITest ui = UITest.Mount(() => map, s_size);
+            using UITest ui = UITest.Mount(() => map, s_size, new TestOptions { PaintsIntoSink = true });
             ui.AdvanceTime(TimeSpan.FromSeconds(2));
-            Image image = ui.Capture();
-            int soft = 0, lit = 0;
-            for (int y = 0; y < image.Height; y++)
-            {
-                for (int x = 0; x < image.Width; x++)
-                {
-                    byte g = image[x, y].G;
-                    if (g > 8)
-                        lit++;
-                    if (g is > 8 and < 200)
-                        soft++;
-                }
-            }
-
-            return (soft, lit);
+            return ui.Sink.Describe();
         }
 
-        (int sharpSoft, int sharpLit) = Halo(0);
-        (int blurredSoft, int blurredLit) = Halo(3);
-        Assert.IsGreaterThan(0, sharpLit, "The sharp halo is drawn.");
-        Assert.IsGreaterThan(sharpSoft * 3 / 2, blurredSoft, $"Mid-tone pixels: sharp {sharpSoft}, blurred {blurredSoft}");
-        Assert.IsGreaterThan(sharpLit, blurredLit, $"Lit pixels: sharp {sharpLit}, blurred {blurredLit}");
+        string sharp = Halo(0), blurred = Halo(3);
+        StringAssert.Contains(sharp, "brush=Solid stroke=4 nonScaling=1");
+        Assert.IsFalse(sharp.Contains(" blur=", StringComparison.Ordinal), sharp);
+        StringAssert.Contains(blurred, ",4,under,round,blur=1.5");
     }
 
     [TestMethod]

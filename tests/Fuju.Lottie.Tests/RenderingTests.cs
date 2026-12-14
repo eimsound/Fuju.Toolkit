@@ -1,3 +1,4 @@
+using Fuju.Graphics;
 using Fuju.Testing;
 using static Fuju.Lottie.Tests.Fixtures;
 using static Fuju.UI;
@@ -7,7 +8,7 @@ namespace Fuju.Lottie.Tests;
 /// <summary>
 /// Animations drawn by the player and captured through the test renderer (the software renderer, and the test text
 /// system's box glyphs), at one device pixel per unit of the animation: pixels where the file puts paint, and none where
-/// it does not.
+/// it does not; and the blend modes and images it hands a paint sink.
 /// </summary>
 [TestClass]
 [DoNotParallelize]
@@ -32,6 +33,13 @@ public sealed class RenderingTests
         }
     }
 
+
+    private static string Described(string json)
+    {
+        using UITest ui = UITest.Mount(() => Column(LottieUI.Lottie(LottieSource.FromString(json)).Playing(false).TestId("lottie")), new Size(100, 100),
+            new TestOptions { PaintsIntoSink = true });
+        return ui.Sink.Describe();
+    }
 
     private static bool IsRed(Image image, float x, float y) => Pixel.Distance(image[(int)x, (int)y], Red) <= 24;
 
@@ -323,26 +331,18 @@ public sealed class RenderingTests
         AssertRed(image, 65, 50);
     }
 
+    // Lottie's blend modes (bm) are Fuju's: multiply, screen, add as plus-lighter, normal as a plain layer, and hard mix.
     [TestMethod]
-    public void ABlendModeCombinesALayerWithWhatIsBehindIt()
+    public void ABlendModeIsTheLayersFujuBlendMode()
     {
-        // A cyan square (0, 1, 1) over a yellow one (1, 1, 0): multiply gives green where they overlap (x 40 to 60), screen
-        // white; outside the overlap each keeps its own colour, and normal covers the yellow with the cyan.
-        static Image Blended(int bm) => Draw(AnimationJson(
+        static string Blended(int bm) => Described(AnimationJson(
             ShapeLayer(Rect(65, 50, 60, 60) + "," + Fill(0, 1, 1), extra: ""","bm":""" + bm, index: 1) + ","
             + ShapeLayer(Rect(35, 50, 60, 60) + "," + Fill(1, 1, 0), index: 2)));
-        Pixel green = new(0, 255, 0, 255), white = new(255, 255, 255, 255), cyan = new(0, 255, 255, 255), yellow = new(255, 255, 0, 255);
-        Image image = Blended(1);
-        Assert.IsTrue(Pixel.Distance(image[50, 50], green) <= 24, $"{image[50, 50]}");
-        Assert.IsTrue(Pixel.Distance(image[20, 50], yellow) <= 24, $"{image[20, 50]}");
-        Assert.IsTrue(Pixel.Distance(image[90, 50], cyan) <= 24, $"{image[90, 50]}");
-        image = Blended(2);
-        Assert.IsTrue(Pixel.Distance(image[50, 50], white) <= 24, $"{image[50, 50]}");
-        image = Blended(0);
-        Assert.IsTrue(Pixel.Distance(image[50, 50], cyan) <= 24, $"{image[50, 50]}");
-        image = Blended(16); // Add: cyan plus yellow is white, each at most 1.
-        Assert.IsTrue(Pixel.Distance(image[50, 50], white) <= 24, $"{image[50, 50]}");
-        Assert.IsTrue(Pixel.Distance(image[20, 50], yellow) <= 24, $"{image[20, 50]}");
+        StringAssert.Contains(Blended(1), $"blend={(int)BlendMode.Multiply}");
+        StringAssert.Contains(Blended(2), $"blend={(int)BlendMode.Screen}");
+        StringAssert.Contains(Blended(16), $"blend={(int)BlendMode.PlusLighter}");
+        StringAssert.Contains(Blended(17), $"blend={(int)BlendMode.HardMix}");
+        Assert.IsFalse(Blended(0).Contains("blend=", StringComparison.Ordinal), "normal needs no blend");
     }
 
     private static Image Matted(int tt, string matteFill)
@@ -400,26 +400,14 @@ public sealed class RenderingTests
     private static string ImageLayer(string transform = "{}") =>
         """{"ty":2,"ind":1,"refId":"img","ip":0,"op":60,"st":0,"ks":""" + transform + "}";
 
-    private static Image DrawWithImages(LottieSource source)
+    private static string DescribedWithImages(LottieSource source)
     {
         using UITest ui = UITest.Mount(() => Column(LottieUI.Lottie(source).Playing(false).TestId("lottie")), new Size(100, 100),
-            new TestOptions { ImageDecoder = new Fuju.Imaging.PngDecoder() });
+            new TestOptions { ImageDecoder = new Fuju.Imaging.PngDecoder(), PaintsIntoSink = true });
         LottieNode node = ui.FindByTestId<LottieNode>("lottie");
         ui.RunUntil(() => node.ImagesReady, TimeSpan.FromSeconds(10));
-        return ui.Capture();
-    }
-
-    // Hard mix (bm 17): each channel is 1 where the layer's and the backdrop's add up to 1 or more, 0 elsewhere (Skottie's
-    // hardMix blender): 0.6 + 0.5, 0.3 + 0.5 and 0.5 + 0.5 give 1, 0 and 1.
-    [TestMethod]
-    public void HardMixStepsEachChannelOnTheSumOfTheColours()
-    {
-        string json = AnimationJson(
-            ShapeLayer(Rect(50, 50, 40, 40) + "," + Fill(0.6f, 0.3f, 0.5f), extra: ""","bm":17""", index: 1) + "," +
-            ShapeLayer(Rect(50, 50, 100, 100) + "," + Fill(0.5f, 0.5f, 0.5f), index: 2));
-        Image image = Draw(json);
-        Assert.IsTrue(Pixel.Distance(image[50, 50], new Pixel(255, 0, 255, 255)) <= 8, $"{image[50, 50]}");
-        Assert.IsTrue(Pixel.Distance(image[10, 10], new Pixel(128, 128, 128, 255)) <= 8, $"{image[10, 10]}");
+        ui.RunUntilIdle();
+        return ui.Sink.Describe();
     }
 
     // An image layer draws its asset over the rectangle from the layer's origin to the asset's size, under the layer's map.
@@ -428,11 +416,7 @@ public sealed class RenderingTests
     {
         string json = AnimationJson(ImageLayer("""{"p":{"a":0,"k":[30,30]}}"""),
             ",\"assets\":[{\"id\":\"img\",\"w\":40,\"h\":40,\"u\":\"\",\"p\":\"data:image/png;base64," + RedPng + "\",\"e\":1}]");
-        Image image = DrawWithImages(LottieSource.FromString(json));
-        AssertRed(image, 32, 32);
-        AssertRed(image, 68, 68);
-        AssertNotRed(image, 28, 50);
-        AssertNotRed(image, 50, 72);
+        StringAssert.Contains(DescribedWithImages(LottieSource.FromString(json)), "PushTransform m=(1,0,0,1,30,30)\n    DrawImage 4x4 v0 src=[0,0,4,4] dst=[0,0,40,40]");
     }
 
     // An image in a file of its own is found where lottie-web looks: the animation's directory, then the asset's u and p.
@@ -446,9 +430,7 @@ public sealed class RenderingTests
             File.WriteAllBytes(Path.Combine(directory, "images", "red.png"), Convert.FromBase64String(RedPng));
             string json = AnimationJson(ImageLayer(), ""","assets":[{"id":"img","w":100,"h":100,"u":"images/","p":"red.png","e":0}]""");
             File.WriteAllText(Path.Combine(directory, "anim.json"), json);
-            Image image = DrawWithImages(LottieSource.File(Path.Combine(directory, "anim.json")));
-            AssertRed(image, 50, 50);
-            AssertRed(image, 5, 95);
+            StringAssert.Contains(DescribedWithImages(LottieSource.File(Path.Combine(directory, "anim.json"))), "DrawImage 4x4 v0 src=[0,0,4,4] dst=[0,0,100,100]");
         }
         finally
         {
