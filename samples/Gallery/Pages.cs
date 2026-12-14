@@ -17,6 +17,7 @@ public static class Pages
         new("Fuju.Markdown", MarkdownPage.Content),
         new("Fuju.PullToRefresh", PullToRefreshPage.Content),
         new("Fuju.Rating", RatingPage.Content),
+        new("Fuju.RichText", RichTextPage.Content),
         new("Fuju.Swipe", SwipePage.Content),
     ];
 }

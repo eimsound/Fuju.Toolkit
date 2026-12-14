@@ -99,6 +99,12 @@ around it where there is one (`.SelectionArea()`). A copy puts three formats on 
 (`text/plain`), the HTML of the blocks the selection touches (`text/html`, as cmark-gfm renders it), and their Markdown
 source (`text/markdown`). A code block's copy button copies its code.
 
+## Reading the syntax tree
+
+`MarkdownSyntax.Parse(text)` parses a document as GitHub Flavored Markdown and returns its blocks (headings,
+paragraphs, lists, quotes, code, tables), each with its inlines (text, emphasis, links, images, code, breaks): the tree
+the view shows, for a program that reads a document instead of showing it, such as an importer or an outline.
+
 ## What is not supported
 
 - **Math**: LaTeX (`$...$`, `$$...$$`) is shown as written. Support is planned.

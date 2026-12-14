@@ -7,7 +7,9 @@ components it uses. The components, written and planned, are:
 - **`Fuju.Editor`**: a code editor: a rope document that opens and edits a hundred thousand lines without lag,
   incremental syntax highlighting (C#, JSON, JavaScript, TypeScript, XML, HTML, CSS, Markdown, and grammars of an
   application's own), multiple carets, find and replace, brackets in pairs and input methods.
-- **`Fuju.RichText`**: a rich text editor.
+- **`Fuju.RichText`**: a rich text editor as WinUI's `RichEditBox`: paragraphs with alignment, lists and spacing; bold,
+  italic, underline, strikethrough and links; inline images; undo and redo; plain text, Markdown and HTML in and out; a
+  Fluent formatting toolbar.
 - **`Fuju.Charts`**: line, column, bar and scatter charts, segmented bars and sparklines that follow a
   data-visualisation method by construction: a colour-vision-safe palette whose colours follow the series, quiet axes,
   thin marks, a legend, a crosshair and tooltips, reading with the keyboard and assistive technology, a table view of
@@ -33,7 +35,7 @@ components it uses. The components, written and planned, are:
 - **`Fuju.Maps`**: an interactive map.
 - **`Fuju.Camera`**: a live camera preview.
 
-**Status:** `Fuju.Charts`, `Fuju.Editor`, `Fuju.FlipView`, `Fuju.Glass`, `Fuju.Markdown`, `Fuju.PullToRefresh`, `Fuju.Rating` and `Fuju.Swipe` have been added; the others are added here as they are written.
+**Status:** `Fuju.Charts`, `Fuju.Editor`, `Fuju.FlipView`, `Fuju.Glass`, `Fuju.Markdown`, `Fuju.PullToRefresh`, `Fuju.Rating`, `Fuju.RichText` and `Fuju.Swipe` have been added; the others are added here as they are written.
 
 ## Building and testing
 

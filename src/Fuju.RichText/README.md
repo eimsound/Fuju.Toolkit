@@ -1,0 +1,53 @@
+# Fuju.RichText
+
+A rich text editor for [Fuju](https://github.com/eimsound/Fuju), as WinUI's `RichEditBox`, in Fluent's style: paragraphs
+with alignment, indents, lists and spacing; bold, italic, underline, strikethrough, fonts, sizes, colours and links;
+inline images; undo and redo; and a toolbar of Fluent buttons. Part of
+[Fuju.Toolkit](https://github.com/eimsound/Fuju.Toolkit).
+
+```sh
+dotnet add package Fuju.RichText --prerelease
+```
+
+```csharp
+using Fuju;
+using Fuju.RichText;
+using static Fuju.RichText.RichTextUI;
+
+public sealed class Notes
+{
+    private readonly RichTextDocument _document = new("Hello, world");
+
+    public Node Build()
+    {
+        ColumnLayout editor = RichTextEditor(_document, out RichTextNode box);   // the box with its toolbar above it
+        box.AccessibleName("Notes");                                              // name the box for screen readers
+        return editor;
+    }
+
+    // The box alone, or the toolbar separately:
+    //   RichEditBox(_document)     Toolbar(box)
+    public string Markdown => RichTextMarkdown.Write(_document);
+}
+```
+
+- **The document** is a `RichTextDocument`: text with the formats of its characters and paragraphs. Several editors may
+  share one; code may change it (`Replace`, `ApplyCharacterFormat`, `FormatParagraphs`...) and every editor follows.
+  Its undo history groups typing into words.
+- **Formats** follow WinUI: `CharacterFormat` (bold, italic, underline, strikethrough, font, size, colours, link, inline
+  object) and `ParagraphFormat` (alignment, indents, list, spacing, heading level, direction). `SelectionFormat` gives
+  a selection's format with the properties that differ marked mixed (`FormatEffect.Undefined`), as `ITextCharacterFormat`
+  does; at a caret, a format set applies to what is typed next.
+- **Keys**: `Ctrl`+`B`, `I`, `U` (`Cmd` on a Mac) toggle bold, italic and underline; `Enter` starts a paragraph and
+  `Shift`+`Enter` breaks the line within it; on Windows and Linux `Ctrl`+`L`, `E`, `R`, `J` align and `Ctrl`+`Shift`+`L`
+  makes a bulleted list. `Ctrl`+click follows a link (`LinkInvoked`).
+- **Reading and writing**: `RichTextPlainText`, `RichTextMarkdown` (a subset that round-trips, parsed by
+  `Fuju.Markdown`) and `RichTextHtml`, which writes HTML and reads only a safe subset: no scripts, styles, event
+  attributes or `javascript:` links. Copy puts plain text and HTML on the clipboard; paste reads plain text, because the
+  core reads no other clipboard format yet. RTF is not supported.
+- **Inline objects**: `InlineImage`, or your own `InlineObject`, drawn by the object, are one character that is
+  selected, copied and deleted as such.
+- **Accessibility**: a multiline text input with its text, lines and selection; the toolbar's buttons are named and show
+  their state. `RichTextStrings.Current` translates what they say.
+- **Colours and sizes** follow Fluent's tokens (`RichTextTokens`), in light, dark and high contrast; text and layout
+  mirror in right-to-left interfaces and each paragraph takes the direction of its text.

@@ -21,6 +21,7 @@
     <ProjectReference Include="../../src/Fuju.Markdown/Fuju.Markdown.csproj" />
     <ProjectReference Include="../../src/Fuju.PullToRefresh/Fuju.PullToRefresh.csproj" />
     <ProjectReference Include="../../src/Fuju.Rating/Fuju.Rating.csproj" />
+    <ProjectReference Include="../../src/Fuju.RichText/Fuju.RichText.csproj" />
     <ProjectReference Include="../../src/Fuju.Swipe/Fuju.Swipe.csproj" />
   </ItemGroup>
 
