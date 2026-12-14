@@ -84,7 +84,14 @@ internal sealed class LinuxCameraBackend : ICameraBackend, ICameraPermission
         try
         {
             int response = CameraPortal.RequestAccess(out int remote);
-            permission = response == 0 ? PermissionStatus.Granted : PermissionStatus.Denied;
+            // Request.xml: 0 granted, 1 refused by the user; 2, ended another way (the dialog closed with its window),
+            // leaves the question unanswered, to be asked again.
+            permission = response switch
+            {
+                0 => PermissionStatus.Granted,
+                2 => PermissionStatus.NotDetermined,
+                _ => PermissionStatus.Denied,
+            };
             if (remote >= 0)
             {
                 PipeWireCameras? pipewire = PipeWireCameras.Connect(remote);

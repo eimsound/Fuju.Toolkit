@@ -37,7 +37,9 @@ public sealed partial class Booth : Component
 - **Permission**: `Cameras.Permission` is Fuju's own `SystemPermission` for the camera. Its `Status` (tracked) is
   `NotDetermined`, `Granted`, `Denied` or `Restricted`, `RequestAsync()` asks the user where the system asks,
   and `CanOpenSettings` and `OpenSettingsAsync()` open the system's settings for a refusal. A preview asks by itself,
-  once, when it is first shown.
+  once, when it is first shown. Fuju.Camera answers through AVFoundation's authorisation on macOS and iOS, the camera
+  portal on Linux (V4L2 asks nothing) and `getUserMedia` on the web; Fuju answers on Android (the `CAMERA` runtime
+  permission) and Windows (the camera's privacy setting).
 - **The preview** opens its camera while the user can see its window (`AppWindow.IsOnScreen`: shown, not minimised,
   not covered or on another space where the system says so) and the system has not suspended the application, and
   closes it otherwise. `.Resolution(...)` picks the camera's smallest format that covers the size (else
@@ -64,9 +66,9 @@ binding as well.
 
 | System | Capture | How a frame reaches the screen |
 |---|---|---|
-| macOS, iOS | AVFoundation | The capture's IOSurface-backed BGRA buffer, drawn as an external texture: no copy |
-| Windows | Media Foundation source reader, its video processor converting to BGRA on the GPU | One GPU copy into a shared D3D11 texture, drawn as an external texture |
-| Linux | PipeWire through the camera portal (Flatpak, Snap) or directly; V4L2 where PipeWire has no camera | NV12 uploaded into a video texture; YUY2 converted to NV12 first |
+| macOS, iOS | AVFoundation | The capture's IOSurface-backed NV12 buffer ('420v' or '420f', as the device gives), drawn as a video texture with its colorimetry: no copy |
+| Windows | Media Foundation source reader | The reader's NV12 textures shared under a keyed mutex, copied NV12 to NV12 on the GPU where they are not shared, drawn as a video texture |
+| Linux | PipeWire through the camera portal (Flatpak, Snap) or directly; V4L2 where PipeWire has no camera | NV12 or YUY2 uploaded as it is into a video texture |
 | Android | Camera2 (NDK) and an image reader | The image's hardware buffer, drawn as a video texture: no copy |
 | The web | `getUserMedia` into a hidden video element | The browser copies the element's picture into the texture on the GPU |
 
