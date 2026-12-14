@@ -84,14 +84,30 @@ jobs:
           if echo "$versions" | grep -qi "\"$VERSION\""; then echo "::error::nuget.org already has $COMPONENT $VERSION"; exit 1; fi
           echo "nuget.org has no $COMPONENT $VERSION"
 
+      # Fuju.Camera also targets net11.0-android (its manifest declarations are the Android bindings' attributes), which
+      # is built with the .NET Android workload and the SDK platform it compiles against; no other component needs them.
+      - name: Install the Android SDK platform
+        if: inputs.component == 'Fuju.Camera'
+        run: |
+          sdkmanager=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          set +o pipefail
+          yes | "$sdkmanager" --licenses >/dev/null 2>&1 || true
+          set -o pipefail
+          "$sdkmanager" "platforms;android-37.0"
+
+      - name: Install the .NET Android workload
+        if: inputs.component == 'Fuju.Camera'
+        run: dotnet workload install android
+
       - name: Pack
         env:
           COMPONENT: ${{ inputs.component }}
-        run: dotnet pack "src/$COMPONENT" -c Release ${{ steps.version.outputs.properties }}
+          ANDROID: ${{ inputs.component == 'Fuju.Camera' && '-p:FujuCameraAndroid=true' || '' }}
+        run: dotnet pack "src/$COMPONENT" -c Release ${{ steps.version.outputs.properties }} $ANDROID
 
       # The one package and its symbols, at the version worked out above, packed from this commit, with the licence and
       # NOTICE of this commit and the component's README; each dependency on nuget.org already; the symbols with source
-      # link to this commit and no build machine's paths.
+      # link to this commit and no build machine's paths; Fuju.Camera with its net11.0 and net11.0-android assemblies.
       - name: Check the package
         env:
           COMPONENT: ${{ inputs.component }}
@@ -111,6 +127,12 @@ jobs:
           echo "$nuspec" | grep -q "commit=\"$GITHUB_SHA\"" || { echo "::error::$package: not from commit $GITHUB_SHA"; exit 1; }
           echo "$nuspec" | grep -q '<license type="expression">Apache-2.0</license>' || { echo "::error::$package: not Apache-2.0"; exit 1; }
           echo "$nuspec" | grep -q '<readme>README.md</readme>' || { echo "::error::$package: no readme"; exit 1; }
+          if [ "$COMPONENT" = Fuju.Camera ]; then
+            for framework in net11.0 net11.0-android; do
+              unzip -l "$package" | grep -q " lib/$framework/Fuju.Camera.dll$" || { echo "::error::$package: no lib/$framework/Fuju.Camera.dll"; exit 1; }
+              echo "$package has lib/$framework"
+            done
+          fi
           for file in LICENSE NOTICE; do
             unzip -p "$package" "$file" | cmp -s - "$GITHUB_WORKSPACE/$file" || { echo "::error::$package: $file differs from the commit's"; exit 1; }
           done

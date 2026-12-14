@@ -77,7 +77,9 @@ bitmap.
 
 ## Packaging
 
-The package declares what each system must be told, as assembly attributes Fuju's build reads from every assembly the
+The package holds two assemblies: `net11.0`, for every system but Android, and `net11.0-android`, which an Android
+application takes and whose manifest declarations are the Android bindings' attributes. The package declares what each
+system must be told, as assembly attributes Fuju's build reads from every assembly the
 application references (`AppleUsageDescription`, `MacEntitlement`, `AppleFramework`, `FlatpakPermission`, and
 Android's `UsesPermission` and `UsesFeature`). The application gives only what is its own, the sentence the system shows
 when it asks:
