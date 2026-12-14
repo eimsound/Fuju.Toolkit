@@ -32,10 +32,11 @@ components it uses. The components, written and planned, are:
   finger, a pen or a trackpad pulls in any of four directions, an arrow turns, pulses past the threshold and spins while the
   application refreshes, ended by a deferral; a refresh action for the keyboard and assistive technology.
 - **`Fuju.Lottie`**: plays Lottie animations.
-- **`Fuju.Maps`**: an interactive map.
+- **`Fuju.Maps`**: an interactive vector map: Mapbox Vector Tiles and a MapLibre style, both supplied by the application,
+  with pan, zoom and rotation by pointer, touch and keyboard, labels with halos, markers and feature queries.
 - **`Fuju.Camera`**: a live camera preview.
 
-**Status:** `Fuju.Charts`, `Fuju.Editor`, `Fuju.FlipView`, `Fuju.Glass`, `Fuju.Markdown`, `Fuju.PullToRefresh`, `Fuju.Rating`, `Fuju.RichText` and `Fuju.Swipe` have been added; the others are added here as they are written.
+**Status:** `Fuju.Charts`, `Fuju.Editor`, `Fuju.FlipView`, `Fuju.Glass`, `Fuju.Maps`, `Fuju.Markdown`, `Fuju.PullToRefresh`, `Fuju.Rating`, `Fuju.RichText` and `Fuju.Swipe` have been added; the others are added here as they are written.
 
 ## Building and testing
 
