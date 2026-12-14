@@ -31,12 +31,15 @@ components it uses. The components, written and planned, are:
 - **`Fuju.PullToRefresh`**: pulling a scrolled list past its start to refresh it, as WinUI's `RefreshContainer`: a
   finger, a pen or a trackpad pulls in any of four directions, an arrow turns, pulses past the threshold and spins while the
   application refreshes, ended by a deferral; a refresh action for the keyboard and assistive technology.
-- **`Fuju.Lottie`**: plays Lottie animations.
+- **`Fuju.Lottie`**: reads Lottie (Bodymovin) animations and plays them on the window's clock, with loops, segments,
+  markers, speed, scrubbing and reduced motion, working out every frame (layers, masks, mattes, shapes and all their
+  modifiers) and drawing it with Fuju's renderer, blend modes, track mattes, masks, dashes and text included; image
+  layers and the hard mix blend mode are not drawn.
 - **`Fuju.Maps`**: an interactive vector map: Mapbox Vector Tiles and a MapLibre style, both supplied by the application,
   with pan, zoom and rotation by pointer, touch and keyboard, labels with halos, markers and feature queries.
 - **`Fuju.Camera`**: a live camera preview.
 
-**Status:** `Fuju.Charts`, `Fuju.Editor`, `Fuju.FlipView`, `Fuju.Glass`, `Fuju.Maps`, `Fuju.Markdown`, `Fuju.PullToRefresh`, `Fuju.Rating`, `Fuju.RichText` and `Fuju.Swipe` have been added; the others are added here as they are written.
+**Status:** `Fuju.Charts`, `Fuju.Editor`, `Fuju.FlipView`, `Fuju.Glass`, `Fuju.Lottie`, `Fuju.Maps`, `Fuju.Markdown`, `Fuju.PullToRefresh`, `Fuju.Rating`, `Fuju.RichText` and `Fuju.Swipe` have been added; the others are added here as they are written.
 
 ## Building and testing
 
