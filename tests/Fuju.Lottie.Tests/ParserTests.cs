@@ -216,8 +216,8 @@ public sealed class ParserTests
 
         foreach (string feature in new[]
                  {
-                     "3D layers", "Layer effects", "Layer styles", "Motion blur", "Shapes of type 'xx'", "Conic gradients",
-                     "Camera layers", "Video layers", "Text animators", "Text on a path", "Text box wrapping",
+                     "3D layers", "Layer effects", "Layer styles", "Motion blur", "Shapes of type 'xx'",
+                     "Camera layers", "Video layers", "Text animators", "Text box wrapping",
                      "Expressions (their static values play)",
                  })
         {

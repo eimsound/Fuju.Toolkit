@@ -85,12 +85,14 @@ internal enum PaintKind : byte
     Solid,
     LinearGradient,
     RadialGradient,
+    ConicGradient,
 }
 
 /// <summary>
 /// A paint, in the coordinates of the path it paints: a colour, a linear gradient from <see cref="Start"/> to
 /// <see cref="End"/>, or a radial gradient about <see cref="Start"/> of <see cref="Radius"/> whose focal point is
-/// <see cref="Focal"/>. Gradients pad beyond their ends. Colours are straight sRGB; <see cref="Opacity"/> multiplies them.
+/// <see cref="Focal"/>. A conic gradient turns clockwise from <see cref="Angle"/> degrees around <see cref="Start"/>.
+/// Colours are straight sRGB and <see cref="Opacity"/> multiplies them.
 /// </summary>
 internal struct DisplayPaint
 {
@@ -101,6 +103,7 @@ internal struct DisplayPaint
     public Vector2 End;
     public Vector2 Focal;
     public float Radius;
+    public float Angle;
     public int StopStart;
     public int StopCount;
 }
@@ -154,6 +157,7 @@ internal struct DisplayText
 {
     public TextDocumentModel Document;
     public FontModel? Font;
+    public TextPath? Path;
 }
 
 /// <summary>
@@ -174,6 +178,8 @@ internal sealed class DisplayList
     private float[] _dashes = new float[16];
     private DisplayMask[] _masks = new DisplayMask[8];
     private DisplayText[] _texts = new DisplayText[4];
+    private TextPath?[] _textPaths = new TextPath?[2];
+    private int _textPathCount;
     private int _commandCount, _pathCount, _contourCount, _pointCount, _paintCount, _stopCount, _strokeCount, _dashCount, _maskCount, _textCount;
 
     /// <summary>The frame this list holds.</summary>
@@ -201,6 +207,7 @@ internal sealed class DisplayList
 
     public void Clear()
     {
+        _textPathCount = 0;
         Array.Clear(_texts, 0, _textCount); // Lets go of the documents.
         _commandCount = _pathCount = _contourCount = _pointCount = _paintCount = _stopCount = _strokeCount = _dashCount = _maskCount = _textCount = 0;
     }
@@ -293,6 +300,14 @@ internal sealed class DisplayList
     }
 
     public int MaskCount => _maskCount;
+
+    // Each use of a precomposition may have a different time. Keep a separate measured contour
+    // for each occurrence until the painter has finished drawing this frame.
+    public TextPath NextTextPath()
+    {
+        Grow(ref _textPaths, _textPathCount);
+        return _textPaths[_textPathCount++] ??= new TextPath();
+    }
 
     public int AddText(in DisplayText text)
     {

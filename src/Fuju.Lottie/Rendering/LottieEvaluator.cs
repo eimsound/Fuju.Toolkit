@@ -921,8 +921,6 @@ internal sealed class LottieEvaluator
                 stroked = true;
                 break;
             case GradientShape g:
-                if (g.Kind == GradientKind.Conic)
-                    return;
                 Gradient(g, t, ref display);
                 if (g.Stroke is { } gs)
                 {
@@ -1032,7 +1030,14 @@ internal sealed class LottieEvaluator
         Vector2 end = g.End.EvaluateVector(t);
         paint.Start = start;
         paint.End = end;
-        if (g.Kind == GradientKind.Radial)
+        if (g.Kind == GradientKind.Conic)
+        {
+            // Source: lottie-spec dev, Values, Gradient, Conic Gradient. The angle a alone sets
+            // the first ray. The end point e does not set the angle or limit the radius.
+            paint.Kind = PaintKind.ConicGradient;
+            paint.Angle = g.HighlightAngle?.EvaluateScalar(t) ?? 0;
+        }
+        else if (g.Kind == GradientKind.Radial)
         {
             paint.Kind = PaintKind.RadialGradient;
             float radius = Vector2.Distance(start, end);
@@ -1127,12 +1132,24 @@ internal sealed class LottieEvaluator
         while (index + 1 < text.Documents.Length && text.Times[index + 1] <= t)
             index++;
         TextDocumentModel document = text.Documents[index];
+        // A mode "n" mask still supplies its contour to text. Measure the path at the same
+        // layer time as the mask, before the glyph outlines reuse the geometry buffer.
+        TextPath? path = null;
+        if (text.Path is { } options && (uint)options.Mask < layer.Model.Masks.Length)
+        {
+            _geometry.Clear();
+            EvaluatePath(layer.Model.Masks[options.Mask].Path, t);
+            TextPath measured = _list.NextTextPath();
+            if (measured.Measure(_geometry, options, t))
+                path = measured;
+        }
+
         TextGlyphs? glyphs = layer.Glyphs;
         int fontSlot = glyphs?.FontSlots[index] ?? -1;
         if (glyphs is null || !glyphs.HasGlyphs(fontSlot))
         {
             ref DisplayCommand draw = ref _list.Add(DisplayOp.DrawText);
-            draw.Text = _list.AddText(new DisplayText { Document = document, Font = glyphs?.Fonts[index] });
+            draw.Text = _list.AddText(new DisplayText { Document = document, Font = glyphs?.Fonts[index], Path = path });
             return;
         }
 
@@ -1149,9 +1166,15 @@ internal sealed class LottieEvaluator
         {
             int end = remaining.IndexOfAny('\r', '\n', '\u0003');
             ReadOnlySpan<char> line = end < 0 ? remaining : remaining[..end];
-            float width = 0;
+            float width = 0, firstWidth = 0, lastWidth = 0;
+            int count = 0;
             foreach (Rune rune in line.EnumerateRunes())
-                width += (glyphs.TryGet(fontSlot, rune, out _, out float w) ? w * scale : 0) + tracking;
+            {
+                lastWidth = glyphs.TryGet(fontSlot, rune, out _, out float w) ? w * scale : 0;
+                if (count++ == 0)
+                    firstWidth = lastWidth;
+                width += lastWidth + tracking;
+            }
             float boxWidth = document.BoxSize?.X ?? 0;
             float x = document.Justify switch
             {
@@ -1159,17 +1182,29 @@ internal sealed class LottieEvaluator
                 TextJustify.Center or TextJustify.JustifyLastCenter => (boxWidth - width) / 2,
                 _ => 0,
             };
+            TextPath.Line layout = default;
+            if (path is not null)
+            {
+                layout = path.Layout(document.Justify, width - tracking, count, firstWidth, lastWidth);
+                x = 0;
+            }
+            int ordinal = 0;
             foreach (Rune rune in line.EnumerateRunes())
             {
                 if (glyphs.TryGet(fontSlot, rune, out ShapeNode[] program, out float w))
                 {
-                    Matrix3x2 place = Matrix3x2.CreateScale(scale) * Matrix3x2.CreateTranslation(origin + new Vector2(x, y - document.BaselineShift));
+                    float half = w * scale / 2;
+                    Matrix3x2 position = path is null
+                        ? Matrix3x2.CreateTranslation(origin + new Vector2(x, y - document.BaselineShift))
+                        : Matrix3x2.CreateTranslation(-half, y - document.BaselineShift) * layout.At(ordinal, x + half);
+                    Matrix3x2 place = Matrix3x2.CreateScale(scale) * position;
                     int child = NewInstance(root, place, 1);
                     EvaluateItems(program, child, t);
                     x += w * scale;
                 }
 
                 x += tracking;
+                ordinal++;
             }
 
             if (end < 0)

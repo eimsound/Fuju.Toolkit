@@ -606,8 +606,6 @@ internal sealed class LottieParser
 
         if (text is { HasAnimators: true })
             Unsupported("Text animators");
-        if (text is { HasPath: true })
-            Unsupported("Text on a path");
         return new LayerModel
         {
             Kind = kind,
@@ -805,7 +803,8 @@ internal sealed class LottieParser
 
         List<TextDocumentModel> documents = [];
         List<double> times = [];
-        bool animators = false, path = false;
+        bool animators = false;
+        TextPathModel? path = null;
         while (r.Read() && r.TokenType != JsonTokenType.EndObject)
         {
             if (r.ValueTextEquals("d"u8))
@@ -885,13 +884,44 @@ internal sealed class LottieParser
             else if (r.ValueTextEquals("p"u8))
             {
                 JsonValues.Value(ref r);
-                path = r.TokenType == JsonTokenType.StartObject && JsonValues.Has(r, "m"u8);
-                r.Skip();
+                path = ReadTextPath(ref r);
             }
             else { JsonValues.Value(ref r); JsonValues.Skip(ref r); }
         }
 
-        return new TextModel { Documents = [.. documents], Times = [.. times], HasAnimators = animators, HasPath = path };
+        return new TextModel { Documents = [.. documents], Times = [.. times], HasAnimators = animators, Path = path };
+    }
+
+    // Source: lottie-web 5.12.2 TextAnimatorProperty.searchProperties. Older exports give switches
+    // as plain numbers or booleans. ReadProperty accepts these as well as animated properties.
+    private TextPathModel? ReadTextPath(ref Utf8JsonReader r)
+    {
+        if (r.TokenType != JsonTokenType.StartObject)
+        {
+            r.Skip();
+            return null;
+        }
+        int mask = -1;
+        AnimatedProperty? first = null, last = null, reverse = null, perpendicular = null, align = null;
+        while (r.Read() && r.TokenType != JsonTokenType.EndObject)
+        {
+            if (r.ValueTextEquals("m"u8)) { JsonValues.Value(ref r); mask = JsonValues.Integer(ref r, -1); }
+            else if (r.ValueTextEquals("f"u8)) { JsonValues.Value(ref r); first = ReadProperty(ref r); }
+            else if (r.ValueTextEquals("l"u8)) { JsonValues.Value(ref r); last = ReadProperty(ref r); }
+            else if (r.ValueTextEquals("r"u8)) { JsonValues.Value(ref r); reverse = ReadProperty(ref r); }
+            else if (r.ValueTextEquals("p"u8)) { JsonValues.Value(ref r); perpendicular = ReadProperty(ref r); }
+            else if (r.ValueTextEquals("a"u8)) { JsonValues.Value(ref r); align = ReadProperty(ref r); }
+            else { JsonValues.Value(ref r); JsonValues.Skip(ref r); }
+        }
+        return mask < 0 ? null : new TextPathModel
+        {
+            Mask = mask,
+            FirstMargin = first,
+            LastMargin = last,
+            Reverse = reverse,
+            Perpendicular = perpendicular,
+            ForceAlignment = align,
+        };
     }
 
     private TextDocumentModel ReadTextDocumentModel(ref Utf8JsonReader r)
@@ -1140,8 +1170,6 @@ internal sealed class LottieParser
                 return new StrokeShape { Name = name, Hidden = hidden, BlendMode = blend, Color = c ?? white, Opacity = o, Stroke = Stroke() };
             case "gf" or "gs":
                 GradientKind kind = gradientType switch { 2 => GradientKind.Radial, 3 => GradientKind.Conic, _ => GradientKind.Linear };
-                if (kind == GradientKind.Conic)
-                    Unsupported("Conic gradients");
                 return new GradientShape
                 {
                     Name = name,

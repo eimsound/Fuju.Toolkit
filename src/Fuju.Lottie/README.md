@@ -4,10 +4,9 @@ Lottie (Bodymovin) animations for [Fuju](https://github.com/eimsound/Fuju): read
 clock, with loops, segments, markers, speed, scrubbing and reduced motion. Part of
 [Fuju.Toolkit](https://github.com/eimsound/Fuju.Toolkit).
 
-**Status:** paths are filled and stroked with colours and linear and radial gradients under any transform, layers and
-groups composited at their opacity and every blend mode of the format (hard mix included), dashes, focal radial
-gradients, track mattes, masks, precompositions clipped, image layers, and text whose glyphs the file does not carry
-drawn and stroked with a system font.
+Paths support solid colours and linear, radial and conic gradients for both fill and stroke. Text follows a
+straight baseline or a mask path, with glyphs from the file or a system font. The player composites layers
+and groups at their opacity with every blend mode of the format.
 
 ```sh
 dotnet add package Fuju.Lottie --prerelease
@@ -85,19 +84,26 @@ the older files that carry end values in their keyframes:
 - **Masks**: add, subtract, intersect, lighten, darken and difference, inverted, with opacity, feather and expansion.
 - **Track mattes**: alpha, inverted alpha, luma and inverted luma, by the layer above or by index (`tp`).
 - **Shapes**: rectangles, ellipses, polygons and stars, paths; groups and their transforms; fills, strokes (width,
-  caps, joins, miter limit, dashes), linear and radial gradients (with the highlight's focal point) for both.
+  caps, joins, miter limit, dashes), linear, radial (with a focal highlight) and conic gradients for both.
 - **Modifiers**, all worked out on the CPU: trim paths (simultaneous and individual), rounded corners, merge paths
   (all five modes), offset path, pucker and bloat, twist, zig zag and repeater.
 - **Keyframes**: Bézier easing per dimension, hold keyframes, spatial tangents (motion along a curve at the eased
   speed), split positions, shapes of different vertex counts.
 - **Text**: documents changing over time; glyphs given as shapes in the file are filled and stroked; other text is
   shaped with a system font (the file's family and style) and drawn with its size, colours, tracking, line height and
-  justification.
+  justification. Text path options (`t.p`) select a mask by zero-based index (`m`). A mask with mode `n` guides text
+  without clipping it. First and last margins, reversal, perpendicular orientation and forced alignment can animate.
 - **Slots** (`sid`) and embedded images.
 
 Each behaviour follows a reference, named in the code where it is implemented: lottie-web 5.12.2 first, then
 lottie-spec, and Skottie where lottie-web has none or the two disagree. Where they differ, these choices were made:
 
+- **Conic gradients** follow [lottie-spec, Gradient](https://lottie.github.io/lottie-spec/dev/specs/values/).
+  Type `3` turns clockwise around `s`, starting at `a` degrees (zero when omitted). The stops span one full turn.
+- **Text on a path** uses the centre of each glyph advance, keeping a system font's shaping clusters together.
+  Closed paths wrap. Open paths extend along the end tangents. As in Skottie, the first margin adjusts left
+  alignment, the last adjusts right alignment and both adjust centred text. Forced alignment spaces centres
+  evenly as in lottie-web. An empty or missing mask leaves the text on its ordinary baseline.
 - **Layer time**: a layer's own properties run on its composition's time, and a precomposition's layers on
   `(t − st) / sr`, as lottie-web and Skottie do (lottie-spec writes `t / sr − st`).
 - **Transforms and polystars** follow lottie-web: the skew turns about its axis as lottie-web's `skewFromAxis` and is
@@ -132,7 +138,6 @@ Named in `UnsupportedFeatures` when a file uses it:
   AOT package does not bring.
 - **Layer effects and layer styles** (drop shadows, blurs, fills, tints and the rest): each is a renderer of its own.
 - **3D layers, cameras and lights**: Fuju draws in 2D; the 2D part of a 3D layer's transform plays.
-- **Text animators, text on a path and text box wrapping**: the text plays as its documents say, unanimated, on a
-  straight baseline, its lines broken only where the text breaks them.
-- **Conic gradients** (a Bodymovin extension), **motion blur**, **audio, video and image-sequence layers**,
+- **Text animators and text box wrapping**. Text follows the document keyframes and explicit line breaks.
+- **Motion blur**, **audio, video and image-sequence layers**,
   **adjustment and data layers**, and **glyphs drawn with precompositions**.

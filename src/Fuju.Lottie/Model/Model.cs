@@ -197,8 +197,19 @@ internal sealed class TextModel
     /// <summary>Whether the layer animates its characters with text animators (<c>a</c>), which are not played.</summary>
     public bool HasAnimators { get; init; }
 
-    /// <summary>Whether the text follows a path (<c>p</c>), which is not played.</summary>
-    public bool HasPath { get; init; }
+    /// <summary>How to place this layer's text on one of its masks.</summary>
+    public TextPathModel? Path { get; init; }
+}
+
+/// <summary>Bodymovin text path options (<c>t.p</c>). The mask index is zero based.</summary>
+internal sealed class TextPathModel
+{
+    public int Mask { get; init; }
+    public AnimatedProperty? FirstMargin { get; init; }
+    public AnimatedProperty? LastMargin { get; init; }
+    public AnimatedProperty? Reverse { get; init; }
+    public AnimatedProperty? Perpendicular { get; init; }
+    public AnimatedProperty? ForceAlignment { get; init; }
 }
 
 /// <summary>What a text layer shows at a time: the text and its style.</summary>

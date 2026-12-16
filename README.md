@@ -33,8 +33,8 @@ components it uses. The components are:
   the application refreshes, ended by a deferral; a refresh action for the keyboard and assistive technology.
 - **`Fuju.Lottie`**: reads Lottie (Bodymovin) animations and plays them on the window's clock, with loops, segments,
   markers, speed, scrubbing and reduced motion, working out every frame (layers, masks, mattes, shapes and all their
-  modifiers) and drawing it with Fuju's renderer, every blend mode, track mattes, masks, dashes, images and text
-  included.
+  modifiers) and drawing it with Fuju's renderer, including conic gradients, every blend mode, track mattes, masks,
+  dashes, images and text on a path.
 - **`Fuju.Maps`**: an interactive vector map: Mapbox Vector Tiles and a MapLibre style, both supplied by the
   application, with pan, zoom and rotation by pointer, touch and keyboard, lines in screen pixels (dashed ones
   included) that a zoom does not stroke again, sprite patterns and icons, labels with halos, markers and feature queries.

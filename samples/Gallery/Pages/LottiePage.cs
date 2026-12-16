@@ -17,7 +17,7 @@ public static class LottiePage
     // Ease out then in, for one-dimensional keyframes.
     private const string Ease = "\"o\":{\"x\":[0.4],\"y\":[0]},\"i\":{\"x\":[0.2],\"y\":[1]}";
 
-    /// <summary>A ring whose stroke grows and shrinks round it as the ring turns: two trimmed ends and a rotation.</summary>
+    /// <summary>A ring with a conic stroke, two trimmed ends and a rotation.</summary>
     internal static readonly LottieSource Spinner = LottieSource.FromString("""
         {"v":"5.7.4","nm":"Spinner","fr":60,"ip":0,"op":90,"w":100,"h":100,"layers":[
          {"ty":4,"nm":"Ring","ind":1,"ip":0,"op":90,"st":0,
@@ -31,7 +31,9 @@ public static class LottiePage
            },{"t":90,"s":[100]}]},"e":{"a":1,"k":[{"t":0,"s":[0],
         """ + Ease + """
            },{"t":45,"s":[100]}]},"o":{"a":0,"k":0},"m":1},
-           {"ty":"st","c":{"a":0,"k":[0.18,0.42,0.93,1]},"o":{"a":0,"k":100},"w":{"a":0,"k":9},"lc":2,"lj":2}
+           {"ty":"gs","t":3,"s":{"k":[50,50]},"a":{"a":1,"k":[{"t":0,"s":[0]},{"t":90,"s":[360]}]},
+            "g":{"p":4,"k":{"k":[0,0.18,0.42,0.93, 0.33,0.10,0.72,0.74, 0.67,0.56,0.26,0.91, 1,0.18,0.42,0.93]}},
+            "o":{"a":0,"k":100},"w":{"a":0,"k":9},"lc":2,"lj":2}
           ]}]}
         """);
 
@@ -75,20 +77,22 @@ public static class LottiePage
           ]}]}
         """);
 
-    /// <summary>A word in the system's sans-serif font that slides in and fades.</summary>
+    /// <summary>A word in the system's sans-serif font that follows an open Bézier and fades.</summary>
     internal static readonly LottieSource Greeting = LottieSource.FromString("""
         {"v":"5.7.4","nm":"Greeting","fr":60,"ip":0,"op":120,"w":200,"h":100,
          "fonts":{"list":[{"fName":"Sans","fFamily":"sans-serif","fStyle":"Semibold","ascent":75}]},
          "layers":[
          {"ty":5,"nm":"Hello","ind":1,"ip":0,"op":120,"st":0,
-          "ks":{"p":{"a":1,"k":[{"t":0,"s":[20,64],"o":{"x":0.3,"y":0},"i":{"x":0.2,"y":1}},{"t":40,"s":[46,64],"h":1},{"t":120,"s":[46,64]}]},
-                "o":{"a":1,"k":[{"t":0,"s":[0],
+          "masksProperties":[{"mode":"n","pt":{"k":{"c":false,"v":[[8,72],[192,72]],
+             "i":[[0,0],[-60,-34]],"o":[[60,-34],[0,0]]}}}],
+          "ks":{"o":{"a":1,"k":[{"t":0,"s":[0],
         """ + Ease + """
                 },{"t":30,"s":[100],"h":1},{"t":90,"s":[100],
         """ + Ease + """
                 },{"t":120,"s":[0]}]}},
           "t":{"d":{"k":[{"s":{"t":"Hello","f":"Sans","s":40,"fc":[0.18,0.42,0.93],"j":0,"tr":0,"lh":48},"t":0}]},
-               "p":{},"m":{"a":{"a":0,"k":[0,0]}},"a":[]}}]}
+               "p":{"m":0,"p":{"k":1},"f":{"a":1,"k":[{"t":0,"s":[0],"o":{"x":0.3,"y":0},"i":{"x":0.2,"y":1}},
+                   {"t":50,"s":[43],"h":1},{"t":90,"s":[43]},{"t":120,"s":[76]}]}},"a":[]}}]}
         """);
 }
 
@@ -102,7 +106,7 @@ internal sealed partial class LottieDemo : Component
     protected override Node Build() =>
         Column(
             Text("Lottie").TextStyle(FluentTextStyles.Title),
-            Text("Plays Lottie animations (Bodymovin JSON): shapes, gradients, trims, masks, precompositions and text, evaluated every frame without allocating and drawn with Fuju's renderer.")
+            Text("The spinner uses a conic gradient. The greeting follows a curved path. Adjust playback speed to see how the shapes and text move.")
                 .Wrap()
                 .TextStyle(FluentTextStyles.Body),
 

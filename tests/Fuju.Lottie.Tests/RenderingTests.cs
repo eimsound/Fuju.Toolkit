@@ -93,6 +93,44 @@ public sealed class RenderingTests
     }
 
     [TestMethod]
+    public void AConicFillAndStrokeSweepAFullTurnFromTheAnimatedAngle()
+    {
+        string fill = Gradient(3, "[30,40]", "[30,40]", ""","a":{"a":1,"k":[{"t":0,"s":[30]},{"t":10,"s":[120]}]}""");
+        string stroke = fill.Replace("\"gf\"", "\"gs\",\"w\":{\"k\":2}", StringComparison.Ordinal);
+        string json = AnimationJson(ShapeLayer(Rect(50, 50, 80, 80) + "," + fill + "," + stroke));
+        Assert.IsEmpty(Parse(json).Unsupported);
+        DisplayList list = Evaluate(json, 10);
+        foreach (DisplayCommand command in Commands(list, DisplayOp.FillPath, DisplayOp.StrokePath))
+        {
+            DisplayPaint paint = list.Paints[command.Paint];
+            Assert.AreEqual(PaintKind.ConicGradient, paint.Kind);
+            AreNear(new Vector2(30, 40), paint.Start);
+            Assert.AreEqual(120f, paint.Angle);
+            Assert.AreEqual(2, paint.StopCount);
+        }
+        string drawn = Described(json);
+        StringAssert.Contains(drawn, "brush=SweepGradient from=0 to=360 stroke=0");
+        StringAssert.Contains(drawn, "brush=SweepGradient from=0 to=360 stroke=2");
+    }
+
+    [TestMethod]
+    public void ASystemFontTurnsAndStrokesEachClusterOnTheMask()
+    {
+        string json = AnimationJson("""
+            {"ty":5,"ind":1,"ip":0,"op":60,"ks":{},
+             "masksProperties":[{"mode":"n","pt":{"k":{"c":false,"v":[[10,30],[50,30],[50,70]],
+               "i":[[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0]]}}}],
+             "t":{"d":{"k":[{"s":{"t":"HH","f":"Sans","s":20,"fc":[1,0,0],"sc":[0,0,1],"sw":2,"tr":100},"t":0}]},
+                 "p":{"m":0,"p":1,"f":30}}}
+            """);
+        string drawn = Described(json);
+        StringAssert.Contains(drawn, "PushTransform m=(1,0,0,1,45,30)");
+        StringAssert.Contains(drawn, "PushTransform m=(0,1,-1,0,50,37)");
+        Assert.AreEqual(2, drawn.Split("DrawGlyphs ").Length - 1, drawn);
+        Assert.AreEqual(2, drawn.Split("stroke=rgba(0,0,1,1),2").Length - 1, drawn);
+    }
+
+    [TestMethod]
     public void ALinearGradientRunsFromItsStartToItsEnd()
     {
         Image image = Draw(AnimationJson(ShapeLayer(Rect(50, 50, 100, 100) + "," + Gradient(1, "[10,50]", "[90,50]"))));

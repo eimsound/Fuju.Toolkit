@@ -51,6 +51,7 @@ internal sealed class DisplayListPainter
         public ShapedGlyph[] Glyphs = [];
         public int[] LineStarts = [];
         public Vector2[] LineOrigins = [];
+        public float[] LineWidths = [];
     }
 
     /// <summary>Draws <paramref name="list"/>, whose root transform maps it into the node's coordinates.</summary>
@@ -384,6 +385,16 @@ internal sealed class DisplayListPainter
             return true;
         }
 
+        if (paint.Kind == PaintKind.ConicGradient)
+        {
+            // SweepGradient pads outside its angles. Rotate the whole turn, including its seam,
+            // in the shape's coordinates before applying the layer's scale, skew and rotation.
+            float angle = float.IsFinite(paint.Angle) ? paint.Angle % 360 : 0;
+            var circle = Matrix3x2.CreateRotation(angle * MathF.PI / 180) * Matrix3x2.CreateTranslation(paint.Start);
+            brush = PaintBrush.SweepGradient(Affine(circle * m), 0, 360, stops, alpha);
+            return true;
+        }
+
         if (!(paint.Radius > 0))
         {
             brush = PaintBrush.Solid(ColorOf(source[^1].Color, alpha)); // SVG: a zero radius paints the last stop.
@@ -579,23 +590,57 @@ internal sealed class DisplayListPainter
         // earlier ones): Fuju's stroked glyphs (an outline of each glyph, mitered as lottie-web's canvas draws them); a
         // transparent fill draws the stroke alone.
         Color fill = document.FillColor is { } f ? ColorOf(f, opacity) : default;
+        TextStroke stroke = stroked
+            ? new TextStroke(ColorOf(document.StrokeColor!.Value, opacity), document.StrokeWidth, document.StrokeOverFill, StrokeJoin.Miter)
+            : default;
         for (int line = 0; line + 1 < shaped.LineStarts.Length; line++)
         {
             int start = shaped.LineStarts[line];
             Vector2 origin = shaped.LineOrigins[line];
             ReadOnlySpan<ShapedGlyph> glyphs = shaped.Glyphs.AsSpan(start, shaped.LineStarts[line + 1] - start);
-            if (stroked)
-            {
-                var stroke = new TextStroke(ColorOf(document.StrokeColor!.Value, opacity), document.StrokeWidth, document.StrokeOverFill, StrokeJoin.Miter);
-                context.DrawGlyphs(glyphs, new Point(origin.X, origin.Y), document.Size, fill, stroke);
-            }
+            if (text.Path is { } path)
+                DrawOnPath(context, path, document, glyphs, shaped.LineWidths[line], origin.Y - (document.BoxPosition?.Y ?? 0), fill, stroke);
             else
-            {
-                context.DrawGlyphs(glyphs, new Point(origin.X, origin.Y), document.Size, fill);
-            }
+                context.DrawGlyphs(glyphs, new Point(origin.X, origin.Y), document.Size, fill, stroke);
         }
 
         context.PopTransform(saved);
+    }
+
+    // A ligature or a base letter and its combining marks turn as a unit. Keep every glyph's offset
+    // inside that cluster and place the centre of the cluster's advance on the path.
+    private static void DrawOnPath(PaintContext context, TextPath path, TextDocumentModel document,
+        ReadOnlySpan<ShapedGlyph> glyphs, float width, float baseline, Color fill, in TextStroke stroke)
+    {
+        if (glyphs.IsEmpty)
+            return;
+        float tracking = document.Tracking / 1000 * document.Size;
+        int count = 1;
+        float firstWidth = width, lastStart = 0;
+        for (int i = 1; i < glyphs.Length; i++)
+        {
+            if (glyphs[i].Cluster == glyphs[i - 1].Cluster)
+                continue;
+            if (count++ == 1)
+                firstWidth = glyphs[i].X - tracking;
+            lastStart = glyphs[i].X;
+        }
+
+        TextPath.Line layout = path.Layout(document.Justify, width, count, firstWidth, width - lastStart);
+        int ordinal = 0;
+        for (int start = 0; start < glyphs.Length;)
+        {
+            int end = start + 1;
+            while (end < glyphs.Length && glyphs[end].Cluster == glyphs[start].Cluster)
+                end++;
+            float left = start == 0 ? 0 : glyphs[start].X;
+            float right = end == glyphs.Length ? width : glyphs[end].X - tracking;
+            float centre = (left + right) / 2;
+            PaintContext.TransformState saved = context.PushTransform(Affine(layout.At(ordinal++, centre)));
+            context.DrawGlyphs(glyphs[start..end], new Point(-centre, baseline), document.Size, fill, stroke);
+            context.PopTransform(saved);
+            start = end;
+        }
     }
 
     /// <summary>
@@ -626,6 +671,7 @@ internal sealed class DisplayListPainter
         List<ShapedGlyph> glyphs = [];
         List<int> starts = [];
         List<Vector2> origins = [];
+        List<float> widths = [];
         ReadOnlySpan<char> remaining = document.Text;
         while (true)
         {
@@ -658,6 +704,7 @@ internal sealed class DisplayListPainter
                 TextJustify.Center or TextJustify.JustifyLastCenter => (boxWidth - width) / 2,
                 _ => 0,
             };
+            widths.Add(line.IsEmpty ? 0 : width - tracking);
             origins.Add(at + new Vector2(x, y - document.BaselineShift));
             if (end < 0)
                 break;
@@ -667,7 +714,7 @@ internal sealed class DisplayListPainter
         }
 
         starts.Add(glyphs.Count);
-        var shaped = new ShapedText { Font = id, Glyphs = [.. glyphs], LineStarts = [.. starts], LineOrigins = [.. origins] };
+        var shaped = new ShapedText { Font = id, Glyphs = [.. glyphs], LineStarts = [.. starts], LineOrigins = [.. origins], LineWidths = [.. widths] };
         _shaped[document] = shaped;
         return shaped;
     }
