@@ -43,8 +43,8 @@ public sealed class Notes
   makes a bulleted list. `Ctrl`+click follows a link (`LinkInvoked`).
 - **Reading and writing**: `RichTextPlainText`, `RichTextMarkdown` (a subset that round-trips, parsed by
   `Fuju.Markdown`) and `RichTextHtml`, which writes HTML and reads only a safe subset: no scripts, styles, event
-  attributes or `javascript:` links. Copy puts plain text and HTML on the clipboard; paste reads plain text, because the
-  core reads no other clipboard format yet. RTF is not supported.
+  attributes or `javascript:` links. Copy puts plain text and HTML on the clipboard. Paste reads HTML through the same
+  parser and falls back to plain text when the HTML is missing or yields no text. RTF is not supported.
 - **Inline objects**: `InlineImage`, or your own `InlineObject`, drawn by the object, are one character that is
   selected, copied and deleted as such.
 - **Accessibility**: a multiline text input with its text, lines and selection; the toolbar's buttons are named and show

@@ -107,7 +107,7 @@ the view shows, for a program that reads a document instead of showing it, such 
 
 ## What is not supported
 
-- **Math**: LaTeX (`$...$`, `$$...$$`) is shown as written. Support is planned.
+- **Math**: LaTeX (`$...$`, `$$...$$`) is shown as written.
 - **Raw HTML**: HTML blocks and inline HTML are shown as text, as written; only `<br>` breaks a line.
 - **Images** load only through `Images(...)`; the view makes no network or file access of its own.
 - **Syntax highlighting**: code blocks are shown in one colour; use `Render<CodeBlock>(...)` for your own.
