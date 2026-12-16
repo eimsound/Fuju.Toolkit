@@ -24,7 +24,7 @@ public static class LottieUI
     /// Accessibility: an image named by <c>.AccessibleName(...)</c>; without a name it is decoration, which a screen
     /// reader skips.
     /// </para>
-    /// <para>This version plays and evaluates the animation but draws nothing yet (see <see cref="LottieNode"/>).</para>
+    /// <para>See <see cref="LottieNode"/> for how the player draws each frame.</para>
     /// </remarks>
     public static LottieNode Lottie(LottieSource source)
     {

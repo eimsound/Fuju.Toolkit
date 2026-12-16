@@ -14,11 +14,10 @@ namespace Fuju.Lottie;
 /// masks, mattes and painted paths, every shape modifier applied.
 /// </para>
 /// <para>
-/// The display list is drawn with Fuju's paint context: paths filled and stroked with colours and linear and radial
-/// gradients (with the highlight's focal point) and dashes, layers composited at their opacity and blend mode,
-/// precompositions clipped, track mattes and masks (as clips or layer operators), images (each asset loaded through
-/// Fuju's image cache while the player is shown, drawn once it is decoded), and text in a system font, stroked where the
-/// file says, where the file does not carry its glyphs.
+/// Fuju paints fills and strokes with solid colours or linear, radial and conic gradients. It draws text on a
+/// straight baseline or along a mask path, using glyphs in the file or a system font. It composites layers at their
+/// opacity and blend mode, clips precompositions and applies track mattes and masks. Images load through Fuju's
+/// image cache while the player is shown and appear as they are decoded.
 /// </para>
 /// </remarks>
 public sealed class LottieNode : Node, IAnimator

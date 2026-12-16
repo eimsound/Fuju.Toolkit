@@ -236,7 +236,7 @@ public sealed class MapNode : Layout
 
     /// <summary>
     /// The features drawn under a point of the map, top layer first: fills that contain it, lines and circles within their
-    /// width of it (and <paramref name="radius"/> more), and labels whose text box holds it.
+    /// width of it (and <paramref name="radius"/> more), and symbols whose text or icon bounds contain it.
     /// </summary>
     public IReadOnlyList<MapFeature> QueryFeatures(Point point, float radius = 0) => _renderer.QueryFeatures(point, radius);
 
