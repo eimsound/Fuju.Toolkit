@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <VersionPrefix>0.1.0</VersionPrefix>
-    <Description>Lottie for Fuju: reads Lottie (Bodymovin) animations and plays their timing on the window's clock, with loops, segments, markers, speed, scrubbing and reduced motion. It does not draw them yet.</Description>
+    <Description>Fuju reads and renders Lottie (Bodymovin) animations with gradients, masks, blend modes, images and text on a path. Playback follows the window's clock and supports loops, segments, markers, variable speed, scrubbing and reduced motion.</Description>
     <PackageTags>ui;gui;native-aot;fuju;lottie;bodymovin;animation</PackageTags>
   </PropertyGroup>
 
