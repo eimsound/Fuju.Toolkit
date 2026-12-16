@@ -83,7 +83,6 @@ public sealed class MapNode : Layout
         _loader = loader;
         _renderer = new MapRenderer(_transform);
         _renderer.Changed += OnTilesChanged;
-        _renderer.SetStyle(style, loader);
         _animator = new MapAnimator(this);
         if (style.Camera is { } camera)
             _transform.Jump(camera);
@@ -119,7 +118,8 @@ public sealed class MapNode : Layout
         {
             ArgumentNullException.ThrowIfNull(value);
             _style = value;
-            _renderer.SetStyle(value, _loader);
+            if (IsMounted)
+                _renderer.SetStyle(value, _loader);
             InvalidatePaint();
         }
     }
@@ -132,7 +132,8 @@ public sealed class MapNode : Layout
         {
             ArgumentNullException.ThrowIfNull(value);
             _loader = value;
-            _renderer.SetStyle(_style, value);
+            if (IsMounted)
+                _renderer.SetStyle(_style, value);
             InvalidatePaint();
         }
     }
@@ -627,10 +628,10 @@ public sealed class MapNode : Layout
             running |= _easing;
         }
 
-        if (_renderer.Fade(now, reduceMotion))
+        if (_renderer.Placement.IsFading)
         {
-            InvalidatePaint();
-            running = true;
+            running |= _renderer.Fade(now, reduceMotion);
+            InvalidatePaint(); // Include the frame which reaches the target, also under reduced motion.
         }
 
         if (_announcePending)
@@ -660,12 +661,15 @@ public sealed class MapNode : Layout
         base.OnMount();
         if (WindowHost is { } host)
             _renderer.Shaper = new TextSystemShaper(host.TextSystem);
+        _renderer.SetStyle(_style, _loader);
     }
 
     /// <inheritdoc/>
     protected override void OnUnmount()
     {
         _animator.Stop();
+        _renderer.SetStyle(null, null);
+        _renderer.Shaper = null;
         base.OnUnmount();
     }
 

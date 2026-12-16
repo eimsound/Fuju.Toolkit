@@ -1,7 +1,46 @@
 namespace Fuju.Maps;
 
-/// <summary>A label of a tile: its anchor in tile units, its text laid out, its priority and its paint.</summary>
-internal sealed class SymbolInstance(float x, float y, float angle, ShapedLabel label, string text, int feature, float sortKey,
+/// <summary>The image of one feature, shared by the anchors along a line.</summary>
+internal sealed class SymbolIcon(string name, SpriteCell cell, SymbolStyleLayer layer, EvaluationContext context)
+{
+    public string Name { get; } = name;
+    public SpriteCell Cell { get; } = cell;
+    public PaintSlot<float> Size { get; } = layer.IconSize.Capture(context);
+    public PaintSlot<float> Rotation { get; } = layer.IconRotate.Capture(context);
+    public PaintSlot<float> Opacity { get; } = layer.IconOpacity.Capture(context);
+    public PaintSlot<Color> Color { get; } = layer.IconColor.Capture(context);
+    private readonly int _anchor = layer.IconAnchor.EvaluateFeature(context);
+    private readonly float[] _offset = layer.IconOffset.EvaluateFeature(context);
+    private readonly int _fit = layer.IconTextFit.EvaluateFeature(context);
+    private readonly float[] _padding = layer.IconTextFitPadding.EvaluateFeature(context);
+
+    // Source: maplibre-gl-js v6.22.0 shaping.ts shapeIcon and fitIconToText. An icon fitted to
+    // text is centred on that text and stretches only in the directions requested. Padding is in px.
+    public Rect Bounds(float size, Rect text)
+    {
+        float w = Cell.Width * size, h = Cell.Height * size, dx = _offset[0] * size, dy = _offset[1] * size;
+        if (_fit == 0 || text.IsEmpty)
+            return new Rect(dx - (w * SymbolShaping.HorizontalAlign[_anchor]), dy - (h * SymbolShaping.VerticalAlign[_anchor]), w, h);
+        if (_fit is 1 or 3)
+        {
+            dx += text.X - _padding[3];
+            w = text.Width + _padding[3] + _padding[1];
+        }
+        else
+            dx += text.X + ((text.Width - w) / 2);
+        if (_fit is 2 or 3)
+        {
+            dy += text.Y - _padding[0];
+            h = text.Height + _padding[0] + _padding[2];
+        }
+        else
+            dy += text.Y + ((text.Height - h) / 2);
+        return new Rect(dx, dy, w, h);
+    }
+}
+
+/// <summary>A symbol of a tile: its anchor in tile units, its text and icon, its priority and its paint.</summary>
+internal sealed class SymbolInstance(float x, float y, float angle, ShapedLabel? label, string text, SymbolIcon? icon, int feature, float sortKey,
     PaintSlot<Color> color, PaintSlot<float> opacity, PaintSlot<float> size, PaintSlot<Color> haloColor, PaintSlot<float> haloWidth, PaintSlot<float> haloBlur)
 {
     public float X { get; } = x;
@@ -11,7 +50,9 @@ internal sealed class SymbolInstance(float x, float y, float angle, ShapedLabel 
     /// <summary>The direction of the line at the anchor, in radians on the tile (y down); NaN for a label not along a line.</summary>
     public float Angle { get; } = angle;
 
-    public ShapedLabel Label { get; } = label;
+    public ShapedLabel? Label { get; } = label;
+
+    public SymbolIcon? Icon { get; } = icon;
 
     public string Text { get; } = text;
 
@@ -58,7 +99,7 @@ internal sealed class SymbolBucket(SymbolStyleLayer layer, OverscaledTileId tile
     public static SymbolBucket? Build(SymbolStyleLayer layer, VectorTileLayer data, int[] features, float[] keys, OverscaledTileId tile,
         EvaluationContext context, TileFeatureAccessor accessor, ISymbolShaper? shaper)
     {
-        if (shaper is null)
+        if (shaper is null && !layer.IconImage.IsSet)
             return null;
         List<SymbolInstance> instances = [];
         double zoom = context.Zoom;
@@ -78,19 +119,24 @@ internal sealed class SymbolBucket(SymbolStyleLayer layer, OverscaledTileId tile
             // symbol_layout.ts: the layout size is text-size at the tile's zoom + 1.
             context.Zoom = zoom + 1;
             float layoutSize = layer.TextSize.EvaluateFeature(context);
+            float iconSize = layer.IconSize.EvaluateFeature(context);
             context.Zoom = zoom;
             string text = SymbolShaping.Transform(layer.TextField.EvaluateFeature(context), layer.TextTransform.EvaluateFeature(context));
-            if (text.Length == 0 || !(layoutSize > 0))
-                continue;
-            bool alongLine = placement != 0 && layer.TextRotationAlignment.EvaluateFeature(context) != 1;
-            float[] offset = layer.TextOffset.EvaluateFeature(context);
-            ShapedLabel? label = SymbolShaping.Shape(shaper, text, layer.TextFont.EvaluateFeature(context), layoutSize,
-                placement == 0 ? layer.TextMaxWidth.EvaluateFeature(context) * layoutSize : float.PositiveInfinity,
-                layer.TextLineHeight.EvaluateFeature(context), layer.TextLetterSpacing.EvaluateFeature(context),
-                alongLine ? 2 : layer.TextJustify.EvaluateFeature(context),
-                alongLine ? 0 : layer.TextAnchor.EvaluateFeature(context),
-                offset.Length == 2 ? offset[0] : 0, offset.Length == 2 ? offset[1] : 0);
-            if (label is null)
+            string image = layer.IconImage.EvaluateFeature(context);
+            SymbolIcon? icon = image.Length != 0 && iconSize > 0 && context.Style?.Image(image) is { } cell
+                ? new SymbolIcon(image, cell, layer, context) : null;
+            ShapedLabel? label = null;
+            if (text.Length != 0 && layoutSize > 0 && shaper is not null)
+            {
+                bool alongLine = placement != 0 && layer.TextRotationAlignment.EvaluateFeature(context) != 1;
+                float[] offset = layer.TextOffset.EvaluateFeature(context);
+                label = SymbolShaping.Shape(shaper, text, layer.TextFont.EvaluateFeature(context), layoutSize,
+                    placement == 0 ? layer.TextMaxWidth.EvaluateFeature(context) * layoutSize : float.PositiveInfinity,
+                    layer.TextLineHeight.EvaluateFeature(context), layer.TextLetterSpacing.EvaluateFeature(context),
+                    alongLine ? 2 : layer.TextJustify.EvaluateFeature(context),
+                    alongLine ? 0 : layer.TextAnchor.EvaluateFeature(context), offset[0], offset[1]);
+            }
+            if (label is null && icon is null)
                 continue;
 
             PaintSlot<Color> color = layer.TextColor.Capture(context);
@@ -103,13 +149,16 @@ internal sealed class SymbolBucket(SymbolStyleLayer layer, OverscaledTileId tile
             {
                 if (x < 0 || x >= TileClip.Extent || y < 0 || y >= TileClip.Extent)
                     return; // symbol_layout.ts addSymbolAtAnchor: isOutsideTile.
-                instances.Add(new SymbolInstance(x, y, angle, label, text, feature, keys[n], color, opacity, size, haloColor, haloWidth, haloBlur));
+                instances.Add(new SymbolInstance(x, y, angle, label, text, icon, feature, keys[n], color, opacity, size, haloColor, haloWidth, haloBlur));
             }
 
             GeometryType type = data.GetGeometryType(feature);
             (int first, int count) = data.GetParts(feature);
             if (placement != 0 && type != GeometryType.Point)
             {
+                float width = Math.Max(label?.Width ?? 0, (icon?.Cell.Width ?? 0) * iconSize);
+                if (label is null)
+                    layoutSize = icon!.Cell.Height * iconSize;
                 float spacing = layer.Spacing.EvaluateFeature(context) * tilePixelRatio;
                 float maxAngle = layer.TextMaxAngle.EvaluateFeature(context) / 180f * MathF.PI;
                 for (int p = first; p < first + count; p++)
@@ -117,10 +166,10 @@ internal sealed class SymbolBucket(SymbolStyleLayer layer, OverscaledTileId tile
                     Load(data.GetPart(p), scale, line, type == GeometryType.Polygon);
                     if (placement == 1)
                     {
-                        foreach ((float x, float y, float angle) in LineAnchors.GetAnchors(line, spacing, maxAngle, label.Width, layoutSize, tilePixelRatio, overscaling))
+                        foreach ((float x, float y, float angle) in LineAnchors.GetAnchors(line, spacing, maxAngle, width, layoutSize, tilePixelRatio, overscaling))
                             Add(x, y, angle);
                     }
-                    else if (LineAnchors.GetCenterAnchor(line, maxAngle, label.Width, layoutSize, tilePixelRatio) is { } c)
+                    else if (LineAnchors.GetCenterAnchor(line, maxAngle, width, layoutSize, tilePixelRatio) is { } c)
                     {
                         Add(c.X, c.Y, c.Angle);
                     }

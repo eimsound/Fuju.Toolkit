@@ -119,7 +119,7 @@ internal abstract class StyleLayer
     public Expression? Filter { get; private set; }
 
     /// <summary>
-    /// Whether the layer is left undrawn: it needs something Fuju cannot draw yet (a dash or a pattern), and drawing it
+    /// Whether the layer is left undrawn: it needs something Fuju cannot draw yet (such as a line gradient), and drawing it
     /// without would draw something else (a solid line, a black fill).
     /// </summary>
     public bool IsUndrawn { get; private set; }
@@ -242,6 +242,8 @@ internal abstract class StyleLayer
 /// <summary>A background layer (v8.json paint_background).</summary>
 internal sealed class BackgroundStyleLayer(JsonValue json, int index) : StyleLayer(StyleLayerType.Background, json, index)
 {
+    public PropertyValue<string> Pattern { get; private set; } = null!;
+
     public PropertyValue<Color> Color { get; private set; } = null!;
 
     public PropertyValue<float> Opacity { get; private set; } = null!;
@@ -250,13 +252,15 @@ internal sealed class BackgroundStyleLayer(JsonValue json, int index) : StyleLay
     {
         Color = paint.Color("background-color", Black);
         Opacity = paint.Number("background-opacity", 1);
-        UndrawnIf(paint, "background-pattern", "Fuju has no pattern brush, and sprites are not loaded.");
+        Pattern = paint.Read("background-pattern", TextType.Instance, "", false, tokens: true);
     }
 }
 
 /// <summary>A fill layer (v8.json layout_fill, paint_fill).</summary>
 internal sealed class FillStyleLayer(JsonValue json, int index) : StyleLayer(StyleLayerType.Fill, json, index)
 {
+    public PropertyValue<string> Pattern { get; private set; } = null!;
+
     public PropertyValue<float> SortKey { get; private set; } = null!;
 
     public PropertyValue<bool> Antialias { get; private set; } = null!;
@@ -285,13 +289,15 @@ internal sealed class FillStyleLayer(JsonValue json, int index) : StyleLayer(Sty
         Translate = paint.Read("fill-translate", new NumberArrayType(2), [0, 0], true);
         TranslateAnchor = paint.Enum("fill-translate-anchor", TranslateAnchors, 0);
         paint.NotDrawn("fill-translate", "not yet in this map.");
-        UndrawnIf(paint, "fill-pattern", "Fuju has no pattern brush, and sprites are not loaded.");
+        Pattern = paint.Read("fill-pattern", TextType.Instance, "", false, tokens: true);
     }
 }
 
 /// <summary>A line layer (v8.json layout_line, paint_line).</summary>
 internal sealed class LineStyleLayer(JsonValue json, int index) : StyleLayer(StyleLayerType.Line, json, index)
 {
+    public PropertyValue<string> Pattern { get; private set; } = null!;
+
     public static readonly EnumType Caps = new("butt", "round", "square");
     public static readonly EnumType Joins = new("bevel", "round", "miter");
 
@@ -340,7 +346,7 @@ internal sealed class LineStyleLayer(JsonValue json, int index) : StyleLayer(Sty
         DashArray = paint.Read("line-dasharray", new NumberArrayType(0), [], false);
         Translate = paint.Read("line-translate", new NumberArrayType(2), [0, 0], true);
         TranslateAnchor = paint.Enum("line-translate-anchor", TranslateAnchors, 0);
-        UndrawnIf(paint, "line-pattern", "Fuju has no pattern brush, and sprites are not loaded.");
+        Pattern = paint.Read("line-pattern", TextType.Instance, "", false, tokens: true);
         UndrawnIf(paint, "line-gradient", "not yet in this map.");
         paint.NotDrawn("line-offset", "not yet in this map.");
         paint.NotDrawn("line-blur", "not yet in this map.");
@@ -391,11 +397,11 @@ internal sealed class CircleStyleLayer(JsonValue json, int index) : StyleLayer(S
 }
 
 /// <summary>
-/// A symbol layer's text (v8.json layout_symbol, paint_symbol). Icons need a sprite sheet, which this map does not load:
-/// <c>icon-*</c> properties are recorded as not supported, and a symbol is its text.
+/// A symbol layer's text and icons (v8.json layout_symbol, paint_symbol).
 /// </summary>
 internal sealed class SymbolStyleLayer(JsonValue json, int index) : StyleLayer(StyleLayerType.Symbol, json, index)
 {
+    public static readonly EnumType Fits = new("none", "width", "height", "both");
     public static readonly EnumType Placements = new("point", "line", "line-center");
     public static readonly EnumType Anchors = new("center", "left", "right", "top", "bottom", "top-left", "top-right", "bottom-left", "bottom-right");
     public static readonly EnumType Justifications = new("auto", "left", "center", "right");
@@ -409,6 +415,36 @@ internal sealed class SymbolStyleLayer(JsonValue json, int index) : StyleLayer(S
     public PropertyValue<bool> AvoidEdges { get; private set; } = null!;
 
     public PropertyValue<float> SortKey { get; private set; } = null!;
+
+    public PropertyValue<string> IconImage { get; private set; } = null!;
+
+    public PropertyValue<float> IconSize { get; private set; } = null!;
+
+    public PropertyValue<int> IconAnchor { get; private set; } = null!;
+
+    public PropertyValue<float[]> IconOffset { get; private set; } = null!;
+
+    public PropertyValue<float> IconRotate { get; private set; } = null!;
+
+    public PropertyValue<float> IconPadding { get; private set; } = null!;
+
+    public PropertyValue<bool> IconAllowOverlap { get; private set; } = null!;
+
+    public PropertyValue<bool> IconIgnorePlacement { get; private set; } = null!;
+
+    public PropertyValue<bool> IconOptional { get; private set; } = null!;
+
+    public PropertyValue<bool> IconKeepUpright { get; private set; } = null!;
+
+    public PropertyValue<int> IconRotationAlignment { get; private set; } = null!;
+
+    public PropertyValue<int> IconTextFit { get; private set; } = null!;
+
+    public PropertyValue<float[]> IconTextFitPadding { get; private set; } = null!;
+
+    public PropertyValue<Color> IconColor { get; private set; } = null!;
+
+    public PropertyValue<float> IconOpacity { get; private set; } = null!;
 
     public PropertyValue<string> TextField { get; private set; } = null!;
 
@@ -464,6 +500,22 @@ internal sealed class SymbolStyleLayer(JsonValue json, int index) : StyleLayer(S
         Spacing = layout.Number("symbol-spacing", 250);
         AvoidEdges = layout.Boolean("symbol-avoid-edges", false);
         SortKey = layout.Number("symbol-sort-key", float.NaN, interpolatable: false);
+        IconImage = layout.Read("icon-image", TextType.Instance, "", false, tokens: true);
+        IconSize = layout.Number("icon-size", 1);
+        IconAnchor = layout.Enum("icon-anchor", Anchors, 0);
+        IconOffset = layout.Read("icon-offset", new NumberArrayType(2), [0, 0], true);
+        IconRotate = layout.Number("icon-rotate", 0);
+        IconPadding = layout.Number("icon-padding", 2);
+        IconAllowOverlap = layout.Boolean("icon-allow-overlap", false);
+        IconIgnorePlacement = layout.Boolean("icon-ignore-placement", false);
+        IconOptional = layout.Boolean("icon-optional", false);
+        IconKeepUpright = layout.Boolean("icon-keep-upright", false);
+        IconRotationAlignment = layout.Enum("icon-rotation-alignment", Alignments, 3);
+        IconTextFit = layout.Enum("icon-text-fit", Fits, 0);
+        IconTextFitPadding = layout.Read("icon-text-fit-padding", new NumberArrayType(4), [0, 0, 0, 0], true);
+        IconColor = paint.Color("icon-color", Black);
+        IconOpacity = paint.Number("icon-opacity", 1);
+        layout.Skip("icon-pitch-alignment"); // No pitch.
         TextField = layout.Read("text-field", TextType.Instance, "", false, tokens: true);
         TextFont = layout.Read("text-font", StringArrayType.Instance, ["Open Sans Regular", "Arial Unicode MS Regular"], false);
         TextSize = layout.Number("text-size", 16);

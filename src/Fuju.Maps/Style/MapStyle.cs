@@ -64,12 +64,12 @@ public sealed class MapSource
 /// be read at all.
 /// </summary>
 /// <remarks>
-/// Fill, line, circle, symbol (text) and background layers are read; raster layers are declared. Pitch, terrain, sky,
+/// Fill, line, circle, symbol (text and icons) and background layers are read; raster layers are declared. Pitch, terrain, sky,
 /// light, projection and 3D (fill-extrusion, hillshade, heatmap) are outside this map's scope. Fonts named by
 /// <c>text-font</c> are taken from the system through Fuju's text system, not from the style's <c>glyphs</c> URL; the
-/// style's <c>sprite</c> is not loaded, so icons are not drawn.
+/// application supplies each sprite sheet through <see cref="ApplySprite"/>.
 /// </remarks>
-public sealed class MapStyle
+public sealed partial class MapStyle
 {
     private readonly List<StyleDiagnostic> _diagnostics;
     private readonly List<MapSource> _sources = [];
@@ -189,8 +189,8 @@ public sealed class MapStyle
 
         if (root.GetNumber("pitch") is { } pitch && pitch != 0)
             _diagnostics.Add(new StyleDiagnostic("pitch", "This map has no pitch; the map is shown from straight above."));
-        if (root.Get("sprite") is not null)
-            _diagnostics.Add(new StyleDiagnostic("sprite", "Sprites are not loaded: icons and patterns are not drawn."));
+        if (root.Get("sprite") is { } sprites)
+            ReadSpriteUrls(sprites);
 
         if (root.Get("sources") is { Kind: JsonKind.Object } sources)
         {

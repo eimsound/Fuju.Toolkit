@@ -77,12 +77,26 @@ internal sealed class MapRenderer
         if (ReferenceEquals(style, _style) && loader == _loader)
             return;
         if (_style is not null)
+        {
             _style.SourceChanged -= OnSourceChanged;
+            _style.SpritesChanged -= OnSpritesChanged;
+        }
         _style = style;
+        _evaluation.Style = style;
         _loader = loader;
         if (style is not null)
+        {
             style.SourceChanged += OnSourceChanged;
+            style.SpritesChanged += OnSpritesChanged;
+        }
         Rebuild();
+    }
+
+    private void OnSpritesChanged()
+    {
+        foreach (TileStore store in _stores)
+            store.InvalidateBuckets();
+        OnTileChanged();
     }
 
     private void OnSourceChanged(MapSource source) => Rebuild();
@@ -240,6 +254,19 @@ internal sealed class MapRenderer
     {
         Color color = layer.Color.Evaluate(_transform.Zoom, _evaluation);
         float opacity = Math.Clamp(layer.Opacity.Evaluate(_transform.Zoom, _evaluation), 0, 1);
+        if (layer.Pattern.IsSet)
+        {
+            double zoom = _transform.Zoom;
+            if (_style!.Image(layer.Pattern.Evaluate(Math.Floor(zoom), _evaluation)) is { } cell)
+            {
+                (double cx, double cy) = _transform.CenterWorld;
+                Point middle = new(_transform.Width / 2, _transform.Height / 2);
+                var turn = AffineTransform.CreateRotation((float)(-_transform.Bearing * Math.PI / 180), middle);
+                var brush = cell.Pattern(cx - middle.X, cy - middle.Y, zoom, 1, opacity, turn);
+                context.FillRect(new Rect(0, 0, _transform.Width, _transform.Height), brush);
+            }
+            return;
+        }
         if (color.A * opacity > 0)
             context.FillRect(new Rect(0, 0, _transform.Width, _transform.Height), color.WithAlpha(color.A * opacity));
     }
@@ -292,7 +319,10 @@ internal sealed class MapRenderer
             if (!context.PushClip(clip, default))
                 continue;
             (Point origin, float scale) = Place(tile.Id.Canonical, render.Wrap);
-            TileView view = new(context, origin, scale, _transform.Zoom, _evaluation);
+            TileId canonical = tile.Id.Canonical;
+            double world = _transform.WorldSize, tileSize = world / (1L << canonical.Z);
+            TileView view = new(context, origin, scale, _transform.Zoom, _evaluation,
+                canonical.X * tileSize + render.Wrap * world, canonical.Y * tileSize);
             for (int l = first; l < end; l++)
             {
                 if (layers[l].ShowsAt(_transform.Zoom) && !layers[l].IsUndrawn && tile.BucketOf(layers[l]) is { } bucket)
@@ -327,31 +357,61 @@ internal sealed class MapRenderer
             context.PopTransform(state);
     }
 
+    private void PaintIcons(PaintContext context, SymbolStyleLayer layer)
+    {
+        double world = _transform.WorldSize;
+        PaintFrame<float> opacity = layer.IconOpacity.Prepare(_transform.Zoom, _evaluation);
+        PaintFrame<Color> color = layer.IconColor.Prepare(_transform.Zoom, _evaluation);
+        foreach (LabelState state in _placement.Labels)
+        {
+            if (state.Bucket.Layer != layer || state.IconOpacity <= 0 || state.Instance.Icon is not { } icon ||
+                icon.Cell.Bitmap.IsDisposed || state.IconBounds.IsEmpty)
+                continue;
+            float alpha = Math.Clamp(layer.IconOpacity.Resolve(icon.Opacity, opacity), 0, 1) * state.IconOpacity;
+            if (alpha <= 0)
+                continue;
+            (double sx, double sy) = _transform.WorldToScreen(state.WorldX * world, state.WorldY * world);
+            Point anchor = new((float)sx, (float)sy);
+            Rect destination = state.IconBounds.Offset(anchor.X, anchor.Y);
+            SpriteCell cell = icon.Cell;
+            Bitmap image = cell.Sdf ? cell.Mask() : cell.Bitmap;
+            Rect source = cell.Sdf ? new Rect(0, 0, image.Width, image.Height) : cell.Source;
+            Color tint = cell.Sdf ? layer.IconColor.Resolve(icon.Color, color) : Color.White;
+            PaintContext.TransformState saved = default;
+            if (state.IconAngle != 0)
+                saved = context.PushTransform(AffineTransform.CreateRotation(state.IconAngle, anchor));
+            context.DrawImage(image, source, destination, default, tint.WithAlpha(alpha * tint.A));
+            if (state.IconAngle != 0)
+                context.PopTransform(saved);
+        }
+    }
+
     private void PaintLabels(PaintContext context, SymbolStyleLayer layer)
     {
+        if (layer.IconImage.IsSet)
+            PaintIcons(context, layer);
+        if (!layer.TextField.IsSet)
+            return;
         double zoom = _transform.Zoom;
         double world = _transform.WorldSize;
         PaintFrame<Color> colorFrame = layer.TextColor.Prepare(zoom, _evaluation);
         PaintFrame<float> opacityFrame = layer.TextOpacity.Prepare(zoom, _evaluation);
-        PaintFrame<float> sizeFrame = layer.TextSize.Prepare(zoom, _evaluation);
         PaintFrame<Color> haloColorFrame = layer.TextHaloColor.Prepare(zoom, _evaluation);
         PaintFrame<float> haloWidthFrame = layer.TextHaloWidth.Prepare(zoom, _evaluation);
         PaintFrame<float> haloBlurFrame = layer.TextHaloBlur.Prepare(zoom, _evaluation);
         foreach (LabelState state in _placement.Labels)
         {
-            if (state.Bucket.Layer != layer || state.Opacity <= 0)
+            if (state.Bucket.Layer != layer || state.TextOpacity <= 0 || state.TextScale <= 0 || state.Instance.Label is not { } label)
                 continue;
             SymbolInstance instance = state.Instance;
-            ShapedLabel label = instance.Label;
             Color color = layer.TextColor.Resolve(instance.Color, colorFrame);
-            float alpha = Math.Clamp(layer.TextOpacity.Resolve(instance.Opacity, opacityFrame), 0, 1) * state.Opacity;
+            float alpha = Math.Clamp(layer.TextOpacity.Resolve(instance.Opacity, opacityFrame), 0, 1) * state.TextOpacity;
             if (color.A * alpha <= 0)
                 continue;
             color = color.WithAlpha(color.A * alpha);
-            float size = layer.TextSize.Resolve(instance.Size, sizeFrame);
             (double sx, double sy) = _transform.WorldToScreen(state.WorldX * world, state.WorldY * world);
-            float angle = SymbolPlacement.ScreenAngle(instance, layer, _transform, _evaluation);
-            float scale = size / label.Size;
+            float angle = state.TextAngle;
+            float scale = state.TextScale;
             Point anchor = new((float)sx, (float)sy);
             bool transformed = angle != 0 || scale != 1;
             PaintContext.TransformState saved = default;
@@ -437,21 +497,22 @@ internal sealed class MapRenderer
     private void QueryLabels(SymbolStyleLayer layer, Point point, List<MapFeature> found)
     {
         double world = _transform.WorldSize;
-        PaintFrame<float> sizeFrame = layer.TextSize.Prepare(_transform.Zoom, _evaluation);
         foreach (LabelState state in _placement.Labels)
         {
             if (state.Bucket.Layer != layer || !state.Placed)
                 continue;
             (double sx, double sy) = _transform.WorldToScreen(state.WorldX * world, state.WorldY * world);
-            ShapedLabel label = state.Instance.Label;
-            float scale = layer.TextSize.Resolve(state.Instance.Size, sizeFrame) / label.Size;
-            float angle = SymbolPlacement.ScreenAngle(state.Instance, layer, _transform, _evaluation);
             float dx = point.X - (float)sx, dy = point.Y - (float)sy;
-            float cos = MathF.Cos(-angle), sin = MathF.Sin(-angle);
-            float lx = ((dx * cos) - (dy * sin)) / scale, ly = ((dx * sin) + (dy * cos)) / scale;
-            if (lx >= label.Left && lx <= label.Right && ly >= label.Top && ly <= label.Bottom)
+            if ((state.TextPlaced && Contains(state.TextBounds, dx, dy, state.TextAngle)) ||
+                (state.IconPlaced && Contains(state.IconBounds, dx, dy, state.IconAngle)))
                 MapFeature.AddOnce(found, new MapFeature(layer.Id, state.Bucket.Data, state.Instance.Feature));
         }
+    }
+
+    private static bool Contains(Rect bounds, float dx, float dy, float angle)
+    {
+        float cos = MathF.Cos(-angle), sin = MathF.Sin(-angle);
+        return bounds.Contains(new Point((dx * cos) - (dy * sin), (dx * sin) + (dy * cos)));
     }
 
     private static bool InSquare(TileId square, int wrap, double x, double y)

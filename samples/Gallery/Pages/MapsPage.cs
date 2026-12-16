@@ -1,6 +1,7 @@
 using System.Globalization;
 using Fuju;
 using Fuju.Fluent;
+using Fuju.Graphics;
 using Fuju.Maps;
 using static Fuju.UI;
 
@@ -27,7 +28,7 @@ internal sealed partial class MapsDemo : Component
 
     protected override Node Build()
     {
-        MapNode map = MapsUI.Map(s_style ??= MapStyle.Parse(SyntheticTiles.Style), SyntheticTiles.Load)
+        MapNode map = MapsUI.Map(s_style ??= SyntheticTiles.CreateStyle(), SyntheticTiles.Load)
             .Camera(() => Camera, c => Camera = c)
             .Markers(
                 MapsUI.Marker(new LngLat(0, 0), Marker("0, 0")).AccessibleName("Null Island"),
@@ -42,7 +43,7 @@ internal sealed partial class MapsDemo : Component
 
         return Column(
             Text("Maps").TextStyle(FluentTextStyles.Title),
-            Text("A vector map drawn from a MapLibre style and Mapbox Vector Tiles the application supplies. Drag to pan, scroll or pinch to zoom, double-click to zoom in; with the keyboard, the arrows pan, + and - zoom, Shift with the left and right arrows turns.")
+            Text("A vector map drawn from a MapLibre style and Mapbox Vector Tiles the application supplies. Drag to pan, scroll or pinch to zoom, double-click to zoom in. Arrow keys pan, + and - zoom, Shift with the left and right arrows turns.")
                 .Wrap()
                 .TextStyle(FluentTextStyles.Body),
             map,
@@ -70,6 +71,40 @@ internal static class SyntheticTiles
     private const int Extent = 4096;
     private const int Buffer = 256;
 
+    // Two cells in one local sprite. The top half marks a crossing, the lower half tiles the water.
+    public static MapStyle CreateStyle()
+    {
+        const int width = 16;
+        byte[] pixels = new byte[width * 32 * 4];
+        void Pixel(int x, int y, int rgb)
+        {
+            int i = ((y * width) + x) * 4;
+            pixels[i] = (byte)(rgb >> 16);
+            pixels[i + 1] = (byte)(rgb >> 8);
+            pixels[i + 2] = (byte)rgb;
+            pixels[i + 3] = 255;
+        }
+
+        for (int y = 0; y < width; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                float radius = Math.Abs(x - 7.5f) + Math.Abs(y - 7.5f);
+                if (radius <= 8)
+                    Pixel(x, y, radius is > 2 and < 7 ? 0x1F4E79 : 0xFFFFFF);
+                bool crest = y == 8 + (int)Math.Round(1.5 * Math.Sin(x * Math.PI / 8));
+                Pixel(x, 16 + y, crest ? 0xD8EBFA : 0x9CC0E2);
+            }
+        }
+
+        MapStyle style = MapStyle.Parse(Style);
+        style.ApplySprite("""
+            {"crossing":{"x":0,"y":0,"width":16,"height":16,"pixelRatio":2},
+             "waves":{"x":0,"y":16,"width":16,"height":16}}
+            """u8, new Bitmap(16, 32, pixels));
+        return style;
+    }
+
     public const string Style = """
         {
           "version": 8,
@@ -79,6 +114,9 @@ internal static class SyntheticTiles
             { "id": "land", "type": "background", "paint": { "background-color": "#efe9dc" } },
             { "id": "water", "type": "fill", "source": "world", "source-layer": "water",
               "paint": { "fill-color": ["match", ["get", "class"], "ocean", "#9cc0e2", "#b4d3ef"], "fill-outline-color": "#7fa6cc" } },
+            { "id": "waves", "type": "fill", "source": "world", "source-layer": "water",
+              "filter": ["==", ["get", "class"], "ocean"],
+              "paint": { "fill-pattern": "waves" } },
             { "id": "roads-casing", "type": "line", "source": "world", "source-layer": "roads",
               "filter": ["!=", ["get", "class"], "minor"],
               "layout": { "line-cap": "round", "line-join": "round" },
@@ -93,11 +131,9 @@ internal static class SyntheticTiles
               "filter": ["==", ["get", "class"], "primary"],
               "layout": { "symbol-placement": "line", "text-field": ["get", "name"], "text-size": 11 },
               "paint": { "text-color": "#5a4632", "text-halo-color": "#efe9dc", "text-halo-width": 1.5 } },
-            { "id": "places-dots", "type": "circle", "source": "world", "source-layer": "places",
-              "paint": { "circle-radius": ["step", ["get", "rank"], 4, 2, 3, 3, 2], "circle-color": "#3a3a3a",
-                         "circle-stroke-width": 1, "circle-stroke-color": "#ffffff" } },
             { "id": "places", "type": "symbol", "source": "world", "source-layer": "places",
-              "layout": { "text-field": "{name}", "text-size": ["step", ["get", "rank"], 15, 2, 13, 3, 11],
+              "layout": { "icon-image": "crossing", "icon-size": ["step", ["get", "rank"], 1.5, 2, 1, 3, 0.75],
+                          "text-optional": true, "text-field": "{name}", "text-size": ["step", ["get", "rank"], 15, 2, 13, 3, 11],
                           "text-anchor": "top", "text-offset": [0, 0.5], "symbol-sort-key": ["get", "rank"] },
               "paint": { "text-color": "#202020", "text-halo-color": "#ffffff", "text-halo-width": 1.5 } }
           ]

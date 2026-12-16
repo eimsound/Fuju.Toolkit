@@ -13,11 +13,11 @@ namespace Fuju.Maps;
 /// </remarks>
 internal sealed class TileBuilder
 {
-    private readonly PathBuilder _path = new();
+    private PathBuilder _path = new();
     private readonly List<float> _ring = [];
     private readonly List<float> _scratch = [];
     private readonly List<float> _piece = [];
-    private List<float[]>? _casing; // The pieces of the lines of a run, kept where the layer has a line-gap-width.
+    private List<float[]>? _pieces; // Kept for a line-gap-width or a line-pattern.
     private readonly List<int> _features = [];
     private readonly List<float> _keys = [];
     private readonly TileFeatureAccessor _accessor = new();
@@ -29,6 +29,7 @@ internal sealed class TileBuilder
         List<LayerBucket> buckets = [];
         List<SymbolBucket> symbols = [];
         double zoom = id.OverscaledZ;
+        _context.Style = style;
         _context.Zoom = zoom;
         foreach (StyleLayer layer in style.Layers)
         {
@@ -122,7 +123,8 @@ internal sealed class TileBuilder
     private FillBucket BuildFill(FillStyleLayer layer, VectorTileLayer data)
     {
         List<FillBucket.Run> runs = [];
-        bool outline = layer.Antialias.Evaluate(_context.Zoom, _context) && layer.HasOutlineColor;
+        PaintSlot<string> pattern = default;
+        bool outline = !layer.Pattern.IsSet && layer.Antialias.Evaluate(_context.Zoom, _context) && layer.HasOutlineColor;
         PaintSlot<Color> color = default, outlineColor = default;
         PaintSlot<float> opacity = default;
         bool open = false;
@@ -132,31 +134,42 @@ internal sealed class TileBuilder
             PaintSlot<Color> c = layer.Color.Capture(_context);
             PaintSlot<float> o = layer.Opacity.Capture(_context);
             PaintSlot<Color> oc = layer.OutlineColor.Capture(_context);
-            if (open && !(layer.Color.Same(c, color) && layer.Opacity.Same(o, opacity) && layer.OutlineColor.Same(oc, outlineColor)))
+            PaintSlot<string> image = layer.Pattern.Capture(_context);
+            if (open && !(layer.Color.Same(c, color) && layer.Opacity.Same(o, opacity) && layer.OutlineColor.Same(oc, outlineColor) && layer.Pattern.Same(image, pattern)))
             {
-                CloseFill(runs, outline, color, opacity, outlineColor);
+                CloseFill(runs, outline, color, opacity, outlineColor, layer.Pattern.IsSet, pattern);
                 open = false;
             }
 
             if (!open)
             {
                 _path.Clear();
-                (color, opacity, outlineColor, open) = (c, o, oc, true);
+                (color, opacity, outlineColor, open, pattern) = (c, o, oc, true, image);
             }
 
             AddPolygon(data, feature);
         }
 
         if (open)
-            CloseFill(runs, outline, color, opacity, outlineColor);
+            CloseFill(runs, outline, color, opacity, outlineColor, layer.Pattern.IsSet, pattern);
         return new FillBucket(layer, data, _features.ToArray(), runs.ToArray());
     }
 
-    private void CloseFill(List<FillBucket.Run> runs, bool outline, PaintSlot<Color> color, PaintSlot<float> opacity, PaintSlot<Color> outlineColor)
+    private void CloseFill(List<FillBucket.Run> runs, bool outline, PaintSlot<Color> color, PaintSlot<float> opacity,
+        PaintSlot<Color> outlineColor, bool patterned, PaintSlot<string> pattern)
     {
+        // A bitmap brush draws a PathBuilder. Keep this one intact for the run and reuse the builder
+        // for solid paths, which are retained by Fuju as VectorPaths.
+        if (patterned)
+        {
+            _path.FillRule = FillRule.NonZero;
+            runs.Add(new FillBucket.Run(null, null, color, opacity, outlineColor, _path, pattern));
+            _path = new PathBuilder();
+            return;
+        }
         RetainedPath fill = new(_path);
         RetainedPath? stroke = outline ? new RetainedPath(_path) : null;
-        runs.Add(new FillBucket.Run(fill, stroke, color, opacity, outlineColor));
+        runs.Add(new FillBucket.Run(fill, stroke, color, opacity, outlineColor, null, default));
     }
 
     /// <summary>
@@ -223,11 +236,12 @@ internal sealed class TileBuilder
         PaintSlot<Color> color = default;
         PaintSlot<float> width = default, opacity = default, gapSlot = default;
         PaintSlot<float[]> dashSlot = default;
+        PaintSlot<string> pattern = default;
         StrokeJoin join = StrokeJoin.Miter;
         bool open = false;
         bool gap = !layer.GapWidth.IsConstant || layer.GapWidth.Constant > 0;
-        bool dashed = layer.DashArray.IsSet;
-        _casing = gap ? [] : null;
+        bool dashed = !layer.Pattern.IsSet && layer.DashArray.IsSet;
+        _pieces = gap || layer.Pattern.IsSet ? [] : null;
         foreach (int feature in _features)
         {
             MoveTo(data, feature);
@@ -235,27 +249,28 @@ internal sealed class TileBuilder
             PaintSlot<float> w = layer.Width.Capture(_context);
             PaintSlot<float> o = layer.Opacity.Capture(_context);
             PaintSlot<float> g = layer.GapWidth.Capture(_context);
+            PaintSlot<string> image = layer.Pattern.Capture(_context);
             PaintSlot<float[]> d = dashed ? layer.DashArray.Capture(_context) : default;
             StrokeJoin j = layer.Join.EvaluateFeature(_context) switch { 0 => StrokeJoin.Bevel, 1 => StrokeJoin.Round, _ => StrokeJoin.Miter };
             if (open && !(layer.Color.Same(c, color) && layer.Width.Same(w, width) && layer.Opacity.Same(o, opacity) && layer.GapWidth.Same(g, gapSlot) && j == join &&
-                SameLengths(d, dashSlot)))
+                SameLengths(d, dashSlot) && layer.Pattern.Same(image, pattern)))
             {
-                runs.Add(new LineBucket.Run(new RetainedPath(_path), color, width, opacity, join, TakeCasing(), gapSlot, dashSlot, dashed ? new LineDash() : null));
+                runs.Add(new LineBucket.Run(layer.Pattern.IsSet ? null : new RetainedPath(_path), color, width, opacity, join, TakePieces(), gapSlot, dashSlot, dashed ? new LineDash() : null, pattern));
                 open = false;
             }
 
             if (!open)
             {
                 _path.Clear();
-                (color, width, opacity, join, open, gapSlot, dashSlot) = (c, w, o, j, true, g, d);
+                (color, width, opacity, join, open, gapSlot, dashSlot, pattern) = (c, w, o, j, true, g, d, image);
             }
 
             AddLine(data, feature);
         }
 
         if (open)
-            runs.Add(new LineBucket.Run(new RetainedPath(_path), color, width, opacity, join, TakeCasing(), gapSlot, dashSlot, dashed ? new LineDash() : null));
-        _casing = null;
+            runs.Add(new LineBucket.Run(layer.Pattern.IsSet ? null : new RetainedPath(_path), color, width, opacity, join, TakePieces(), gapSlot, dashSlot, dashed ? new LineDash() : null, pattern));
+        _pieces = null;
         return new LineBucket(layer, data, _features.ToArray(), runs.ToArray(), cap, miter);
     }
 
@@ -281,18 +296,18 @@ internal sealed class TileBuilder
         }
     }
 
-    private float[][]? TakeCasing()
+    private float[][]? TakePieces()
     {
-        if (_casing is null)
+        if (_pieces is null)
             return null;
-        float[][] pieces = _casing.ToArray();
-        _casing.Clear();
+        float[][] pieces = _pieces.ToArray();
+        _pieces.Clear();
         return pieces;
     }
 
     private void AddPiece(List<float> piece)
     {
-        _casing?.Add(piece.ToArray());
+        _pieces?.Add(piece.ToArray());
         _path.MoveTo(piece[0], piece[1]);
         for (int i = 2; i < piece.Count; i += 2)
             _path.LineTo(piece[i], piece[i + 1]);

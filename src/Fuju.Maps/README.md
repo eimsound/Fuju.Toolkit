@@ -4,10 +4,10 @@ An interactive vector map for [Fuju](https://github.com/eimsound/Fuju) applicati
 MapLibre style. The application supplies both, the style as JSON and the tiles through a loader, so the map has no built-in
 provider, no key and no network code of its own. It is Native AOT and trim safe.
 
-- **Style.** Background, fill, line, circle and symbol layers (text only), with MapLibre's expressions, legacy filters,
-  zoom functions and layer properties, read after maplibre-style-spec v8. Lines are dashed by `line-dasharray`, its
-  lengths in line widths. What a style sets that the map does not draw is listed in `MapStyle.Diagnostics` (fill and
-  line patterns, icons and sprites, raster, hillshade, heatmap and fill-extrusion layers).
+- **Style.** Background, fill, line, circle and symbol layers with MapLibre expressions, legacy filters,
+  zoom functions and layer properties. Lines can use dashes in units of line width. The application can supply
+  sprite sheets for icons and repeating background, fill and line patterns. `MapStyle.Diagnostics` lists the
+  properties and layers the map cannot draw.
 - **Tiles.** Vector tiles at any zoom: a loaded ancestor or its children stand in for a tile while it loads, loads that
   leave the view are cancelled, and the least recently used tiles are dropped beyond a capacity. A tile's shapes are built
   once and a pan only moves them. Lines are drawn with Fuju's non-scaling stroke, their width in screen pixels, so a zoom
@@ -50,3 +50,34 @@ Node Content() => Map(style, LoadTile)
 ```
 
 `MapNode.EaseTo`, `FitBounds`, `ScreenToLngLat` and `LngLatToScreen` move and read the camera from code.
+
+
+### Icons and patterns
+
+`style.SpriteUrls` gives each sprite ID and base URL. For a single sheet the ID is `default`. Read the
+matching JSON and PNG at the same resolution, for example `places@2x.json` and `places@2x.png`. A local
+sheet can also be supplied to a style without a URL. For example, given the bytes of each file,
+
+```csharp
+using Fuju.Graphics;
+using Fuju.Imaging;
+
+DecodedImage decoded = new PngDecoder().Decode(pngBytes, default, CancellationToken.None);
+Bitmap sheet = new(decoded.Width, decoded.Height, decoded.Frames[0].Pixels);
+if (!style.ApplySprite(indexBytes, sheet))
+    throw new InvalidDataException("The sprite index does not match the image.");
+```
+
+Apply the sheet on the UI thread and keep the bitmap alive while the style uses it. The map can already
+be on screen. Replacing the sheet updates the symbols and patterns without fetching the tiles again.
+An invalid index leaves the current sheet intact. For additional sheets, pass the ID as the third argument
+and prefix each name with the ID, as in `rail:station`.
+
+A symbol layer can give `icon-image` a name, a template such as `"{category}-pin"` or an expression
+such as `["coalesce", ["image", ["get", "category"]], ["image", "pin"]]`. Icons respect the index's
+`pixelRatio`. A regular icon keeps its colours and a signed distance field icon uses `icon-color`.
+Set `icon-anchor`, `icon-offset`, `icon-size` and `icon-rotate` for placement. Text and icon test
+for collisions independently. With `text-optional`, an icon can remain when its text does not fit.
+
+`background-pattern` and `fill-pattern` tile a named image from the map origin. `line-pattern` scales
+the image to the width of the line and repeats it along the path.

@@ -86,6 +86,10 @@ internal sealed class ExpressionParser(List<StyleDiagnostic> diagnostics)
                 return ParseMatch(json, path, expectColor);
             case "case":
                 return ParseCase(json, path, expectColor);
+            case "image":
+                if (argc != 1)
+                    return Fail(path, "An image takes one name.");
+                return Parse(json[1], path) is { } nameExpression ? new ImageExpression(nameExpression) : null;
             case "coalesce":
             {
                 Expression[]? args = ParseArgs(json, 1, path, expectColor);

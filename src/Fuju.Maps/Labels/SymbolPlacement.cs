@@ -6,9 +6,8 @@ namespace Fuju.Maps;
 /// layer the labels by <c>symbol-sort-key</c> across tiles when it is set (placement.ts getBucketParts with
 /// sortAcrossTiles), else tile by tile (in the order of src/tile/tile_manager_in_view_tiles.ts getRenderableIds for
 /// symbol layers: lower zoom first, then by the tile's position turned with the bearing, bottom and right first), each in
-/// its own order; a label is placed when its box, grown by
-/// <c>text-padding</c>, meets no box placed before it (collision_index.ts placeCollisionBox), unless
-/// <c>text-allow-overlap</c>; with <c>text-ignore-placement</c> it keeps no box for those after it.
+/// its own order. Text and icons have separate padded boxes, overlap rules and fades
+/// (collision_index.ts placeCollisionBox, placement.ts).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -19,7 +18,7 @@ namespace Fuju.Maps;
 /// </para>
 /// <para>
 /// A label that appears or goes fades over 300 ms (maplibre-gl-js src/ui/map.ts <c>fadeDuration: 300</c>), at once under
-/// reduced motion. A label is the same label across placements, tiles and zoom levels when its layer and text are the
+/// reduced motion. A label is the same label across placements, tiles and zoom levels when its layer, text and icon are the
 /// same and its anchor is within a few pixels (as src/symbol/cross_tile_symbol_index.ts matches symbols by key and
 /// position), so that it keeps its opacity as tiles change.
 /// </para>
@@ -98,21 +97,44 @@ internal sealed class SymbolPlacement
             SymbolStyleLayer layer = candidate.Bucket.Layer;
             SymbolInstance instance = candidate.Instance;
             (double sx, double sy) = transform.WorldToScreen(candidate.WorldX * world, candidate.WorldY * world);
-            float size = layer.TextSize.Resolve(instance.Size, layer.TextSize.Prepare(zoom, evaluation));
-            float angle = ScreenAngle(instance, layer, transform, evaluation);
-            Box box = Bounds(instance.Label, (float)sx, (float)sy, size / instance.Label.Size, angle, layer.TextPadding.Evaluate(zoom, evaluation));
-
-            bool allowOverlap = layer.TextAllowOverlap.Evaluate(zoom, evaluation);
-            bool placed = allowOverlap || !Collides(box);
-            if (placed && !layer.TextIgnorePlacement.Evaluate(zoom, evaluation))
-                Insert(box);
-
             LabelState state = Match(layer, instance, candidate.WorldX, candidate.WorldY, world);
+            Box textBox = default, iconBox = default;
+            bool textFits = false, iconFits = false;
+            state.TextBounds = default;
+            state.IconBounds = default;
+            if (instance.Label is { } label)
+            {
+                float scale = layer.TextSize.Resolve(instance.Size, layer.TextSize.Prepare(zoom, evaluation)) / label.Size;
+                state.TextScale = scale;
+                state.TextAngle = ScreenAngle(instance.Angle, bearing, layer.TextRotationAlignment.Evaluate(zoom, evaluation),
+                    layer.TextKeepUpright.Evaluate(zoom, evaluation), layer.TextRotate.Evaluate(zoom, evaluation));
+                state.TextBounds = new Rect(label.Left * scale, label.Top * scale, label.Width * scale, (label.Bottom - label.Top) * scale);
+                textBox = Bounds(state.TextBounds, (float)sx, (float)sy, state.TextAngle, layer.TextPadding.Evaluate(zoom, evaluation));
+                textFits = scale > 0 && (layer.TextAllowOverlap.Evaluate(zoom, evaluation) || !Collides(textBox));
+            }
+            if (instance.Icon is { } icon)
+            {
+                float scale = layer.IconSize.Resolve(icon.Size, layer.IconSize.Prepare(zoom, evaluation));
+                state.IconAngle = ScreenAngle(instance.Angle, bearing, layer.IconRotationAlignment.Evaluate(zoom, evaluation),
+                    layer.IconKeepUpright.Evaluate(zoom, evaluation), layer.IconRotate.Resolve(icon.Rotation, layer.IconRotate.Prepare(zoom, evaluation)));
+                state.IconBounds = icon.Bounds(scale, state.TextBounds);
+                iconBox = Bounds(state.IconBounds, (float)sx, (float)sy, state.IconAngle, layer.IconPadding.Evaluate(zoom, evaluation));
+                iconFits = scale > 0 && (layer.IconAllowOverlap.Evaluate(zoom, evaluation) || !Collides(iconBox));
+            }
+
+            // Source: placement.ts placeLayerBucketPart. Test both against earlier symbols before inserting
+            // either. An optional part may yield to a collision without hiding its partner.
+            state.TextPlaced = textFits && (instance.Icon is null || iconFits || layer.IconOptional.Evaluate(zoom, evaluation));
+            state.IconPlaced = iconFits && (instance.Label is null || textFits || layer.TextOptional.Evaluate(zoom, evaluation));
+            if (state.TextPlaced && !layer.TextIgnorePlacement.Evaluate(zoom, evaluation))
+                Insert(textBox);
+            if (state.IconPlaced && !layer.IconIgnorePlacement.Evaluate(zoom, evaluation))
+                Insert(iconBox);
+
             state.Bucket = candidate.Bucket;
             state.Instance = instance;
             state.WorldX = candidate.WorldX;
             state.WorldY = candidate.WorldY;
-            state.Placed = placed;
             state.Generation = _generation;
             state.Order = order;
         }
@@ -124,8 +146,8 @@ internal sealed class SymbolPlacement
             foreach (LabelState state in list)
             {
                 if (state.Generation != _generation)
-                    state.Placed = false;
-                if (state.Placed || state.Opacity > 0)
+                    state.TextPlaced = state.IconPlaced = false;
+                if (state.Placed || state.Visible)
                     _shown.Add(state);
             }
         }
@@ -146,14 +168,17 @@ internal sealed class SymbolPlacement
         for (int i = 0; i < _shown.Count; i++)
         {
             LabelState state = _shown[i];
-            float target = state.Placed ? 1 : 0;
-            if (state.Opacity == target)
-                continue;
-            state.Opacity = state.Opacity < target ? MathF.Min(target, state.Opacity + step) : MathF.Max(target, state.Opacity - step);
-            moving |= state.Opacity != target;
+            moving |= Advance(ref state.TextOpacity, state.TextPlaced, step);
+            moving |= Advance(ref state.IconOpacity, state.IconPlaced, step);
         }
 
         return moving;
+    }
+
+    private static bool Advance(ref float opacity, bool shown, float step)
+    {
+        opacity = shown ? MathF.Min(1, opacity + step) : MathF.Max(0, opacity - step);
+        return opacity != (shown ? 1 : 0);
     }
 
     /// <summary>Whether a label is between shown and hidden.</summary>
@@ -163,7 +188,7 @@ internal sealed class SymbolPlacement
         {
             foreach (LabelState state in _shown)
             {
-                if (state.Opacity != (state.Placed ? 1 : 0))
+                if (state.TextOpacity != (state.TextPlaced ? 1 : 0) || state.IconOpacity != (state.IconPlaced ? 1 : 0))
                     return true;
             }
 
@@ -199,34 +224,23 @@ internal sealed class SymbolPlacement
         return x >= square.X && x < square.X + 1 && y >= square.Y && y < square.Y + 1;
     }
 
-    /// <summary>
-    /// The angle a label is drawn at on the screen: along its line (turned with the map, kept upright when
-    /// <c>text-keep-upright</c>), or text-rotate degrees, turned with the map when its rotation alignment is "map".
-    /// </summary>
-    internal static float ScreenAngle(SymbolInstance instance, SymbolStyleLayer layer, MapTransform transform, EvaluationContext evaluation)
+    // Auto aligns to the line when there is one, otherwise to the viewport.
+    private static float ScreenAngle(float line, double bearing, int alignment, bool keepUpright, float degrees)
     {
-        float bearing = (float)(transform.Bearing * Math.PI / 180);
-        double zoom = transform.Zoom;
-        if (!float.IsNaN(instance.Angle))
-        {
-            float angle = instance.Angle - bearing;
-            if (layer.TextKeepUpright.Evaluate(zoom, evaluation))
-            {
-                float a = MathF.IEEERemainder(angle, 2 * MathF.PI);
-                if (a > MathF.PI / 2 || a < -MathF.PI / 2)
-                    angle += MathF.PI;
-            }
-
-            return angle;
-        }
-
-        float rotate = layer.TextRotate.Evaluate(zoom, evaluation) * MathF.PI / 180;
-        return layer.TextRotationAlignment.Evaluate(zoom, evaluation) == 0 ? rotate - bearing : rotate;
+        float rotate = degrees * MathF.PI / 180;
+        if (alignment == 1)
+            return rotate;
+        if (float.IsNaN(line))
+            return alignment == 0 ? rotate - (float)bearing : rotate;
+        float angle = line - (float)bearing;
+        if (keepUpright && MathF.Abs(MathF.IEEERemainder(angle, 2 * MathF.PI)) > MathF.PI / 2)
+            angle += MathF.PI;
+        return angle + rotate;
     }
 
-    private static Box Bounds(ShapedLabel label, float x, float y, float scale, float angle, float padding)
+    private static Box Bounds(Rect bounds, float x, float y, float angle, float padding)
     {
-        float l = label.Left * scale, t = label.Top * scale, r = label.Right * scale, b = label.Bottom * scale;
+        float l = bounds.Left, t = bounds.Top, r = bounds.Right, b = bounds.Bottom;
         if (angle != 0)
         {
             float cos = MathF.Cos(angle), sin = MathF.Sin(angle);
@@ -313,7 +327,7 @@ internal sealed class SymbolPlacement
 
     private LabelState Match(SymbolStyleLayer layer, SymbolInstance instance, double wx, double wy, double world)
     {
-        LabelKey key = new(layer.Index, instance.Text);
+        LabelKey key = new(layer.Index, instance.Text, instance.Icon?.Name);
         if (!_states.TryGetValue(key, out List<LabelState>? list))
         {
             list = [];
@@ -339,7 +353,7 @@ internal sealed class SymbolPlacement
         _emptyKeys.Clear();
         foreach (KeyValuePair<LabelKey, List<LabelState>> pair in _states)
         {
-            pair.Value.RemoveAll(static s => !s.Placed && s.Opacity <= 0);
+            pair.Value.RemoveAll(static s => !s.Placed && !s.Visible);
             if (pair.Value.Count == 0)
                 _emptyKeys.Add(pair.Key);
         }
@@ -348,17 +362,19 @@ internal sealed class SymbolPlacement
             _states.Remove(key);
     }
 
-    private readonly struct LabelKey(int layer, string text) : IEquatable<LabelKey>
+    private readonly struct LabelKey(int layer, string text, string? icon) : IEquatable<LabelKey>
     {
         public int Layer { get; } = layer;
 
         public string Text { get; } = text;
 
-        public bool Equals(LabelKey other) => Layer == other.Layer && string.Equals(Text, other.Text, StringComparison.Ordinal);
+        public string? Icon { get; } = icon;
+
+        public bool Equals(LabelKey other) => Layer == other.Layer && Text == other.Text && Icon == other.Icon;
 
         public override bool Equals(object? obj) => obj is LabelKey other && Equals(other);
 
-        public override int GetHashCode() => HashCode.Combine(Layer, StringComparer.Ordinal.GetHashCode(Text));
+        public override int GetHashCode() => HashCode.Combine(Layer, Text, Icon);
     }
 
     private readonly struct Candidate(SymbolBucket bucket, SymbolInstance instance, double worldX, double worldY, int z, double rotatedX, double rotatedY, int index)
@@ -399,8 +415,17 @@ internal sealed class LabelState
     public SymbolInstance Instance = null!;
     public double WorldX;
     public double WorldY;
-    public bool Placed;
-    public float Opacity;
+    public bool TextPlaced;
+    public bool IconPlaced;
+    public bool Placed => TextPlaced || IconPlaced;
+    public float TextOpacity;
+    public float IconOpacity;
+    public bool Visible => TextOpacity > 0 || IconOpacity > 0;
+    public Rect TextBounds;
+    public Rect IconBounds;
+    public float TextScale;
+    public float TextAngle;
+    public float IconAngle;
     public int Generation;
     public int Order;
 }

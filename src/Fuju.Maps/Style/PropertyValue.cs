@@ -181,11 +181,11 @@ internal sealed class PropertyValue<T>
             Kind = PropertyKind.Constant;
             _constant = Convert(expression.Evaluate(new EvaluationContext()));
         }
-        else if (d == Dependencies.Zoom)
+        else if ((d & Dependencies.Feature) == 0)
         {
             Kind = PropertyKind.Camera;
         }
-        else if (d == Dependencies.Feature)
+        else if ((d & Dependencies.Zoom) == 0)
         {
             Kind = PropertyKind.Source;
         }

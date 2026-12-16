@@ -73,6 +73,9 @@ internal sealed class TileStore
 
     internal int BuiltCount => _built.Count;
 
+    /// <summary>A sheet changed. Keep decoded tiles and pending loads, and rebuild only the drawing data.</summary>
+    internal void InvalidateBuckets() => _built.Clear();
+
     /// <summary>Drops every tile and cancels every load (a new loader, a new style).</summary>
     public void Clear()
     {

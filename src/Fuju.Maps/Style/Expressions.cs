@@ -10,6 +10,7 @@ internal enum Dependencies : byte
     None = 0,
     Zoom = 1,
     Feature = 2,
+    Images = 4,
 }
 
 /// <summary>
@@ -37,6 +38,25 @@ internal abstract class Expression
 
     protected static Dependencies Of(Expression? a, Expression? b = null, Expression? c = null) =>
         (a?.Dependencies ?? 0) | (b?.Dependencies ?? 0) | (c?.Dependencies ?? 0);
+}
+
+// MapLibre image.ts and coalesce.ts: an unavailable image yields to the next option. Even a literal
+// name depends on the style, as the sheet can arrive after the style or be replaced.
+internal sealed class ImageExpression : Expression
+{
+    private readonly Expression _name;
+
+    public ImageExpression(Expression name)
+    {
+        _name = name;
+        Dependencies = name.Dependencies | Dependencies.Images;
+    }
+
+    public override ExprValue Evaluate(EvaluationContext context)
+    {
+        ExprValue value = _name.Evaluate(context);
+        return value.Kind == ValueKind.String && context.Style?.Image(value.String) is not null ? value : ExprValue.Null;
+    }
 }
 
 internal sealed class LiteralExpression(ExprValue value) : Expression

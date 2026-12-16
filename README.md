@@ -37,7 +37,7 @@ components it uses. The components are:
   included.
 - **`Fuju.Maps`**: an interactive vector map: Mapbox Vector Tiles and a MapLibre style, both supplied by the
   application, with pan, zoom and rotation by pointer, touch and keyboard, lines in screen pixels (dashed ones
-  included) that a zoom does not stroke again, labels with halos, markers and feature queries.
+  included) that a zoom does not stroke again, sprite patterns and icons, labels with halos, markers and feature queries.
 - **`Fuju.Camera`**: a live camera preview: the system's cameras, their formats and hot-plug, the camera permission,
   and a preview that opens the camera while its window is shown, drawn from the capture's own GPU surfaces where the
   system allows (AVFoundation, Media Foundation, PipeWire or V4L2, Camera2, `getUserMedia`); its package carries the

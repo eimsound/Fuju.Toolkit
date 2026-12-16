@@ -1,7 +1,8 @@
 namespace Fuju.Maps;
 
 /// <summary>Where a tile is drawn in a frame: its point (0, 0) and its pixels per tile unit, in the map's upright frame.</summary>
-internal readonly struct TileView(PaintContext context, Point origin, float scale, double zoom, EvaluationContext evaluation)
+internal readonly struct TileView(PaintContext context, Point origin, float scale, double zoom, EvaluationContext evaluation,
+    double worldX = 0, double worldY = 0)
 {
     public PaintContext Context { get; } = context;
 
@@ -14,6 +15,10 @@ internal readonly struct TileView(PaintContext context, Point origin, float scal
     public double Zoom { get; } = zoom;
 
     public EvaluationContext Evaluation { get; } = evaluation;
+
+    public double WorldX { get; } = worldX;
+
+    public double WorldY { get; } = worldY;
 }
 
 /// <summary>
@@ -40,9 +45,14 @@ internal abstract class LayerBucket(StyleLayer layer, VectorTileLayer data, int[
 /// <summary>The fills of a tile (maplibre-gl-js v6.22.0 src/data/bucket/fill_bucket.ts; src/webgl/draw/draw_fill.ts).</summary>
 internal sealed class FillBucket(FillStyleLayer layer, VectorTileLayer data, int[] features, FillBucket.Run[] runs) : LayerBucket(layer, data, features)
 {
-    internal readonly struct Run(RetainedPath fill, RetainedPath? outline, PaintSlot<Color> color, PaintSlot<float> opacity, PaintSlot<Color> outlineColor)
+    internal readonly struct Run(RetainedPath? fill, RetainedPath? outline, PaintSlot<Color> color, PaintSlot<float> opacity, PaintSlot<Color> outlineColor,
+        PathBuilder? shape, PaintSlot<string> pattern)
     {
-        public RetainedPath Fill { get; } = fill;
+        public RetainedPath? Fill { get; } = fill;
+
+        public PathBuilder? Shape { get; } = shape;
+
+        public PaintSlot<string> Pattern { get; } = pattern;
 
         public RetainedPath? Outline { get; } = outline;
 
@@ -60,12 +70,23 @@ internal sealed class FillBucket(FillStyleLayer layer, VectorTileLayer data, int
         var fill = (FillStyleLayer)Layer;
         PaintFrame<Color> color = fill.Color.Prepare(view.Zoom, view.Evaluation);
         PaintFrame<float> opacity = fill.Opacity.Prepare(view.Zoom, view.Evaluation);
+        PaintFrame<string> pattern = fill.Pattern.Prepare(Math.Floor(view.Zoom), view.Evaluation);
         PaintFrame<Color> outline = fill.OutlineColor.Prepare(view.Zoom, view.Evaluation);
         foreach (Run run in Runs)
         {
             float alpha = Math.Clamp(fill.Opacity.Resolve(run.Opacity, opacity), 0, 1);
+            if (run.Shape is { } shape)
+            {
+                if (alpha > 0 && view.Evaluation.Style?.Image(fill.Pattern.Resolve(run.Pattern, pattern)) is { } cell)
+                {
+                    var brush = cell.Pattern(view.WorldX, view.WorldY, view.Zoom, view.Scale, alpha, AffineTransform.Identity);
+                    view.Context.DrawPath(shape, view.Origin, view.Scale, brush);
+                }
+                continue;
+            }
+
             Color c = fill.Color.Resolve(run.Color, color);
-            run.Fill.Fill(view.Context, view.Origin, view.Scale, c.WithAlpha(c.A * alpha));
+            run.Fill!.Fill(view.Context, view.Origin, view.Scale, c.WithAlpha(c.A * alpha));
 
             // draw_fill.ts drawOutline: an outline of its own colour only when fill-antialias is on and the colour is set;
             // otherwise the outline pass only smooths the fill's edges, which Fuju's fill does.
@@ -81,10 +102,10 @@ internal sealed class FillBucket(FillStyleLayer layer, VectorTileLayer data, int
 /// <summary>The lines of a tile (maplibre-gl-js v6.22.0 src/data/bucket/line_bucket.ts; src/webgl/draw/draw_line.ts).</summary>
 internal sealed class LineBucket(LineStyleLayer layer, VectorTileLayer data, int[] features, LineBucket.Run[] runs, StrokeCap cap, float miterLimit) : LayerBucket(layer, data, features)
 {
-    internal readonly struct Run(RetainedPath path, PaintSlot<Color> color, PaintSlot<float> width, PaintSlot<float> opacity, StrokeJoin join, float[][]? pieces = null,
-        PaintSlot<float> gap = default, PaintSlot<float[]> dash = default, LineDash? dashes = null)
+    internal readonly struct Run(RetainedPath? path, PaintSlot<Color> color, PaintSlot<float> width, PaintSlot<float> opacity, StrokeJoin join, float[][]? pieces = null,
+        PaintSlot<float> gap = default, PaintSlot<float[]> dash = default, LineDash? dashes = null, PaintSlot<string> pattern = default)
     {
-        public RetainedPath Path { get; } = path;
+        public RetainedPath? Path { get; } = path;
 
         public PaintSlot<Color> Color { get; } = color;
 
@@ -94,7 +115,7 @@ internal sealed class LineBucket(LineStyleLayer layer, VectorTileLayer data, int
 
         public StrokeJoin Join { get; } = join;
 
-        /// <summary>The run's lines as x, y pairs in tile units, kept for a layer with a line-gap-width; null otherwise.</summary>
+        /// <summary>The run's lines as x, y pairs in tile units, kept for a line-gap-width or a line-pattern.</summary>
         public float[][]? Pieces { get; } = pieces;
 
         public PaintSlot<float> Gap { get; } = gap;
@@ -103,9 +124,11 @@ internal sealed class LineBucket(LineStyleLayer layer, VectorTileLayer data, int
 
         /// <summary>The run's dash pattern in pixels, for a layer with a line-dasharray; null otherwise.</summary>
         public LineDash? Dashes { get; } = dashes;
+
+        public PaintSlot<string> Pattern { get; } = pattern;
     }
 
-    private static readonly PathBuilder s_casing = new();
+    private readonly PathBuilder? _strip = layer.Pattern.IsSet || !layer.GapWidth.IsConstant || layer.GapWidth.Constant > 0 ? new PathBuilder() : null;
 
     public Run[] Runs { get; } = runs;
 
@@ -116,6 +139,7 @@ internal sealed class LineBucket(LineStyleLayer layer, VectorTileLayer data, int
         PaintFrame<float> width = line.Width.Prepare(view.Zoom, view.Evaluation);
         PaintFrame<float> opacity = line.Opacity.Prepare(view.Zoom, view.Evaluation);
         PaintFrame<float> gap = line.GapWidth.Prepare(view.Zoom, view.Evaluation);
+        PaintFrame<string> image = line.Pattern.Prepare(Math.Floor(view.Zoom), view.Evaluation);
         PaintFrame<float[]> dash = line.DashArray.Prepare(view.Zoom, view.Evaluation);
         foreach (Run run in Runs)
         {
@@ -124,13 +148,19 @@ internal sealed class LineBucket(LineStyleLayer layer, VectorTileLayer data, int
             float w = line.Width.Resolve(run.Width, width);
             DashPattern? pattern = run.Dashes?.For(line.DashArray.Resolve(run.Dash, dash), w);
             float gapWidth = run.Pieces is null ? 0 : line.GapWidth.Resolve(run.Gap, gap);
+            if (line.Pattern.IsSet)
+            {
+                if (alpha > 0 && w > 0 && view.Evaluation.Style?.Image(line.Pattern.Resolve(run.Pattern, image)) is { } cell)
+                    DrawPattern(view, run, cell, w, gapWidth, alpha);
+                continue;
+            }
             if (gapWidth > 0)
             {
                 DrawCasing(view, run, c.WithAlpha(c.A * alpha), w, gapWidth, pattern);
                 continue;
             }
 
-            run.Path.Stroke(view.Context, view.Origin, view.Scale, c.WithAlpha(c.A * alpha), w, run.Join, cap, miterLimit, pattern);
+            run.Path!.Stroke(view.Context, view.Origin, view.Scale, c.WithAlpha(c.A * alpha), w, run.Join, cap, miterLimit, pattern);
         }
     }
 
@@ -140,56 +170,93 @@ internal sealed class LineBucket(LineStyleLayer layer, VectorTileLayer data, int
     /// between them (line.vertex.glsl: the vertex extrudes from gapwidth / 2 out to gapwidth / 2 + width). Their paths are
     /// the path offset by (gap + width) / 2 pixels, made again each frame, as the offset in tile units changes with the scale.
     /// </summary>
-    private static void DrawCasing(in TileView view, Run run, Color color, float width, float gap, DashPattern? dash)
+    private void DrawCasing(in TileView view, Run run, Color color, float width, float gap, DashPattern? dash)
     {
         float d = (gap + width) / 2 / view.Scale; // Tile units.
         foreach (float sign in stackalloc float[] { 1, -1 })
         {
-            s_casing.Clear();
+            PathBuilder casing = _strip!.Clear();
             foreach (float[] piece in run.Pieces!)
-                AddOffset(s_casing, piece, sign * d);
-            view.Context.StrokePath(s_casing, view.Origin, view.Scale, color, width, run.Join, StrokeCap.Butt, 2, dash, nonScaling: true);
+                AddOffset(casing, piece, sign * d);
+            view.Context.StrokePath(casing, view.Origin, view.Scale, color, width, run.Join, StrokeCap.Butt, 2, dash, nonScaling: true);
+        }
+    }
+
+    // maplibre-gl-js v6.22.0 line_pattern.fragment.glsl: the cell is as tall as the line is
+    // wide. Its horizontal coordinate is the distance along the line divided by the scaled width
+    // of the cell. Adjacent segments share their mitred edge and the phase at its midpoint.
+    private void DrawPattern(in TileView view, Run run, SpriteCell cell, float width, float gap, float alpha)
+    {
+        float thickness = width / view.Scale;
+        float step = thickness / cell.Source.Height;
+        float repeat = step * cell.Source.Width;
+        if (!(repeat > 0) || !float.IsFinite(repeat))
+            return;
+        foreach (float[] p in run.Pieces!)
+        {
+            float phase = 0;
+            for (int i = 0; i + 1 < p.Length / 2; i++)
+            {
+                if (!Normal(p, i, out float nx, out float ny))
+                    continue;
+                float x = p[2 * i], y = p[2 * i + 1], x1 = p[2 * i + 2], y1 = p[2 * i + 3];
+                Miter(p, i, out float ax, out float ay);
+                Miter(p, i + 1, out float bx, out float by);
+                for (int side = 0; side < (gap > 0 ? 2 : 1); side++)
+                {
+                    float lo = gap > 0 ? (side == 0 ? gap / (2 * view.Scale) : -gap / (2 * view.Scale) - thickness) : -thickness / 2;
+                    float hi = lo + thickness;
+                    PathBuilder strip = _strip!.Clear()
+                        .MoveTo(x + ax * lo, y + ay * lo)
+                        .LineTo(x1 + bx * lo, y1 + by * lo)
+                        .LineTo(x1 + bx * hi, y1 + by * hi)
+                        .LineTo(x + ax * hi, y + ay * hi)
+                        .Close();
+                    var map = new AffineTransform(ny * step, -nx * step, nx * step, ny * step,
+                        x - ny * phase + nx * lo, y + nx * phase + ny * lo);
+                    var brush = PaintBrush.Image(cell.Bitmap, cell.Source, map, BrushWrap.Repeat, BrushWrap.Clamp, opacity: alpha);
+                    view.Context.DrawPath(strip, view.Origin, view.Scale, brush);
+                }
+                phase = (phase + MathF.Sqrt((x1 - x) * (x1 - x) + (y1 - y) * (y1 - y))) % repeat;
+            }
         }
     }
 
     /// <summary>Adds a polyline shifted by <paramref name="d"/> to its right (y down), corners mitred at most twice as far out.</summary>
     internal static void AddOffset(PathBuilder path, float[] p, float d)
     {
-        int n = p.Length / 2;
-        if (n < 2)
-            return;
         bool started = false;
-        for (int i = 0; i < n; i++)
+        for (int i = 0; i < p.Length / 2; i++)
         {
-            float ax = 0, ay = 0, bx = 0, by = 0; // Normals of the segment before and after the vertex.
-            bool hasA = i > 0 && Normal(p, i - 1, out ax, out ay);
-            bool hasB = i < n - 1 && Normal(p, i, out bx, out by);
-            if (!hasA && hasB)
-                (ax, ay) = (bx, by);
-            else if (hasA && !hasB)
-                (bx, by) = (ax, ay);
-            else if (!hasA)
+            if (!Miter(p, i, out float mx, out float my))
                 continue;
-            float mx = ax + bx, my = ay + by;
-            float len = MathF.Sqrt((mx * mx) + (my * my));
-            if (len < 1e-6f)
-            {
-                (mx, my) = (ax, ay);
-                len = 1;
-            }
-
-            mx /= len;
-            my /= len;
-            float cos = MathF.Max((mx * ax) + (my * ay), 0.5f); // Miter length 1 / cos, at most 2.
-            float k = d / cos;
-            float x = p[2 * i] + (mx * k), y = p[(2 * i) + 1] + (my * k);
+            float x = p[2 * i] + mx * d, y = p[2 * i + 1] + my * d;
             if (started)
                 path.LineTo(x, y);
             else
                 path.MoveTo(x, y);
             started = true;
         }
+    }
 
+    private static bool Miter(float[] p, int i, out float x, out float y)
+    {
+        x = y = 0;
+        bool previous = i > 0 && Normal(p, i - 1, out x, out y);
+        if (i + 1 >= p.Length / 2 || !Normal(p, i, out float bx, out float by))
+            return previous;
+        if (!previous)
+        {
+            (x, y) = (bx, by);
+            return true;
+        }
+        float mx = x + bx, my = y + by;
+        float length = MathF.Sqrt(mx * mx + my * my);
+        if (length < 1e-6f)
+            return true;
+        float divisor = MathF.Max(mx * x + my * y, 0.5f * length); // Miter length at most 2.
+        (x, y) = (mx / divisor, my / divisor);
+        return true;
     }
 
     // The unit normal of segment i to its right when y points down, or false for a zero-length one.

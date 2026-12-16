@@ -277,6 +277,8 @@ internal sealed class DictionaryFeature(GeometryType type, IReadOnlyDictionary<s
 /// <summary>What an expression is evaluated against: the zoom level and the feature (null for camera-only properties).</summary>
 internal sealed class EvaluationContext
 {
+    public MapStyle? Style { get; set; }
+
     public double Zoom { get; set; }
 
     public FeatureAccessor? Feature { get; set; }
