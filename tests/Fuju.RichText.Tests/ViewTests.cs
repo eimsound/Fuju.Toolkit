@@ -1,4 +1,5 @@
 using Fuju.Accessibility;
+using Fuju.Editing;
 using Fuju.Graphics;
 using Fuju.Platform;
 using Fuju.Typography;
@@ -193,6 +194,194 @@ public sealed class ViewTests
             ui.Press(Key.Backspace);
             Assert.AreEqual("ab", document.Text);
             Assert.IsTrue(editor.CaretBox(editor.Caret).Height > 0);
+        });
+    }
+
+    /// <summary>A document of <paramref name="before"/>, the object and <paramref name="after"/>, with nothing to undo.</summary>
+    private static RichTextDocument Around(string before, InlineObject value, string after)
+    {
+        var document = new RichTextDocument();
+        document.Load(new RichTextBuilder()
+            .AppendText(before, CharacterFormat.Default)
+            .AppendObject(value, CharacterFormat.Default)
+            .AppendText(after, CharacterFormat.Default)
+            .ToFragment());
+        return document;
+    }
+
+    [TestMethod]
+    public void AnObjectIsKnownBeforeLayoutAndALiteralReplacementCharacterIsText()
+    {
+        var image = new InlineImage("pic.png", "pic", new Size(40, 30));
+        foreach (string beside in new[] { "\u0301", "\uFE0F", "\u200D" })
+        {
+            var source = new DocumentTextSource(Around("a", image, beside + "b"));
+            Assert.AreEqual(2, TextBoundaries.NextGrapheme(source, 1), "the object alone");
+            Assert.AreEqual(2, TextBoundaries.PreviousGrapheme(source, 3), "the mark alone");
+            Assert.AreEqual((1, 2), TextBoundaries.WordAt(source, 1));
+            var literal = new DocumentTextSource(new RichTextDocument("a\uFFFC" + beside + "b"));
+            Assert.AreEqual(3, TextBoundaries.NextGrapheme(literal, 1), "a character keeps its mark");
+        }
+    }
+
+    [TestMethod]
+    public void DeletingBesideAnObjectTakesTheObjectOrTheMarkNotBoth()
+    {
+        var image = new InlineImage("pic.png", "pic", new Size(40, 30));
+        RichTextDocument document = Around("a", image, "\u0301b");
+        Run(document, (ui, editor) =>
+        {
+            ui.RunUntilIdle();
+            editor.Select(3, 3);
+            ui.Press(Key.Backspace);
+            Assert.AreEqual("a\uFFFCb", document.Text);
+            Assert.AreSame(image, document.GetFormatAt(1).Object);
+            Assert.IsTrue(editor.Undo());
+            ui.RunUntilIdle();
+            editor.Select(1, 1);
+            ui.Press(Key.Delete);
+            Assert.AreEqual("a\u0301b", document.Text);
+        });
+    }
+
+    [TestMethod]
+    public void AScreenReaderReadsAnObjectAsItsAlternateTextInOnePlace()
+    {
+        var image = new InlineImage("pic.png", "a picture", new Size(40, 30));
+        RichTextDocument document = Around("x\uFFFC", image, "\u0301y");
+        Run(document, (ui, editor) =>
+        {
+            editor.Select(2, 3);
+            ui.RunUntilIdle();
+            AccessibleElement element = ui.AccessibleElementOf(editor)!;
+            string read = string.Concat(element.Children.Where(e => e.Role == SemanticRole.TextRun).Select(e => e.Value));
+            Assert.AreEqual("x\uFFFCa picture\u0301y", read, "the literal character stays as it is");
+            Assert.AreEqual((2, 3), (element.SelectionAnchor, element.SelectionFocus));
+        });
+    }
+
+    [TestMethod]
+    public void ACancelledCompositionPutsBackTheObjectsItCoveredAndTheSelection()
+    {
+        var image = new InlineImage("pic.png", "pic", new Size(40, 30));
+        RichTextDocument document = Around("a", image, "b");
+        document.Insert(3, "c");
+        Assert.IsTrue(document.Undo());
+        Run(document, (ui, editor) =>
+        {
+            editor.Select(3, 1); // Backwards.
+            ui.Window.CompositionStart();
+            ui.Window.CompositionUpdate("ni", 2, 0);
+            Assert.AreEqual("ani", document.Text);
+            ui.Window.CompositionEnd();
+            Assert.AreEqual("a\uFFFCb", document.Text);
+            Assert.AreSame(image, document.GetFormatAt(1).Object);
+            Assert.AreEqual((3, 1), (editor.Anchor, editor.Caret.Index));
+            Assert.IsFalse(document.CanUndo, "nothing was edited");
+            Assert.IsTrue(document.Redo(), "what was undone before can still be redone");
+            Assert.AreEqual("a\uFFFCbc", document.Text);
+            document.Verify();
+        });
+    }
+
+    [TestMethod]
+    public void AnAcceptedCompositionReplacesAnObjectInOneStep()
+    {
+        var image = new InlineImage("pic.png", "pic", new Size(40, 30));
+        RichTextDocument document = Around("a", image, "b");
+        Run(document, (ui, editor) =>
+        {
+            editor.Select(1, 2);
+            ui.Window.CompositionStart();
+            ui.Window.CompositionUpdate("ni", 2, 0);
+            ui.Window.Type("你");
+            ui.Window.CompositionEnd();
+            Assert.AreEqual("a你b", document.Text);
+            Assert.AreEqual(2, editor.Caret.Index);
+            Assert.IsTrue(editor.Undo());
+            Assert.AreEqual("a\uFFFCb", document.Text);
+            Assert.AreSame(image, document.GetFormatAt(1).Object);
+            Assert.IsFalse(document.CanUndo);
+        });
+    }
+
+    [TestMethod]
+    public void AcceptingTheCoveredTextUnchangedKeepsItsObject()
+    {
+        var image = new InlineImage("pic.png", "pic", new Size(40, 30));
+        RichTextDocument document = Around("a", image, "b");
+        Run(document, (ui, editor) =>
+        {
+            editor.Select(1, 3);
+            ui.Window.CompositionStart();
+            ui.Window.CompositionUpdate("\uFFFCb", 2, 0);
+            ui.Window.Type("\uFFFCb");
+            ui.Window.CompositionEnd();
+            Assert.AreEqual("a\uFFFCb", document.Text);
+            Assert.AreSame(image, document.GetFormatAt(1).Object);
+            Assert.AreEqual((3, 3), (editor.Anchor, editor.Caret.Index));
+            Assert.IsFalse(document.CanUndo);
+        });
+    }
+
+    [TestMethod]
+    public void AChangeFromElsewhereDuringACompositionLeavesTheCoveredObjectToUndo()
+    {
+        var image = new InlineImage("pic.png", "pic", new Size(40, 30));
+        RichTextDocument document = Around("ab", image, "c");
+        Run(document, (ui, editor) =>
+        {
+            // A format changed elsewhere keeps the composition; cancelling still brings the object back.
+            editor.Select(2, 3);
+            ui.Window.CompositionStart();
+            ui.Window.CompositionUpdate("ni", 2, 0);
+            document.ApplyCharacterFormat(0, 1, CharacterProperties.Bold, FormatEffect.On);
+            ui.Window.CompositionEnd();
+            Assert.AreEqual("ab\uFFFCc", document.Text);
+            Assert.AreSame(image, document.GetFormatAt(2).Object);
+            Assert.IsTrue(document.GetFormatAt(0).Bold);
+            while (document.CanUndo)
+                document.Undo();
+            Assert.AreEqual("ab\uFFFCc", document.Text);
+            Assert.AreSame(image, document.GetFormatAt(2).Object);
+            Assert.IsFalse(document.GetFormatAt(0).Bold);
+
+            // Text changed elsewhere ends it: what it showed is a step of its own, over the object, before the change.
+            editor.Select(2, 3);
+            ui.Window.CompositionStart();
+            ui.Window.CompositionUpdate("ni", 2, 0);
+            document.Insert(5, "y");
+            document.Insert(0, "x");
+            ui.Window.CompositionEnd();
+            Assert.AreEqual("xabnicy", document.Text);
+            Assert.IsTrue(document.Undo() && document.Undo());
+            Assert.AreEqual("abnic", document.Text);
+            Assert.IsTrue(document.Undo());
+            Assert.AreEqual("ab\uFFFCc", document.Text);
+            Assert.AreSame(image, document.GetFormatAt(2).Object);
+            Assert.IsFalse(document.CanUndo);
+            while (document.CanRedo)
+                document.Redo();
+            Assert.AreEqual("xabnicy", document.Text);
+            document.Verify();
+        });
+    }
+
+    [TestMethod]
+    public void ResettingTheDocumentDuringACompositionEndsIt()
+    {
+        var image = new InlineImage("pic.png", "pic", new Size(40, 30));
+        RichTextDocument document = Around("a", image, "b");
+        Run(document, (ui, editor) =>
+        {
+            editor.Select(1, 2);
+            ui.Window.CompositionStart();
+            ui.Window.CompositionUpdate("ni", 2, 0);
+            document.Load(RichTextFragment.FromText("new"));
+            Assert.IsNull(document.Composition);
+            ui.Window.CompositionEnd();
+            Assert.AreEqual("new", document.Text, "nothing covered before comes back");
+            Assert.IsFalse(document.CanUndo);
         });
     }
 

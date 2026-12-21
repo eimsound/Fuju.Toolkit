@@ -1,3 +1,5 @@
+using Fuju.Typography;
+
 namespace Fuju.RichText.Tests;
 
 /// <summary>The document: edits, formats that follow them, mixed state and undo.</summary>
@@ -98,5 +100,83 @@ public sealed class DocumentTests
         Assert.IsTrue(document.GetFormatAt(1).Bold);
         Assert.IsFalse(document.GetFormatAt(7).Bold);
         Assert.IsFalse(document.CanUndo, "loading clears the history");
+    }
+
+    private static CharacterFormat Bold(CharacterFormat format) => format with { Bold = true };
+
+    [TestMethod]
+    public void ACancelledCompositionLeavesAFullHistoryAndAnOpenGroupAsTheyWere()
+    {
+        var document = new RichTextDocument("ab");
+        for (int i = 0; i < 1000; i++) // As many steps as the history holds.
+            document.Insert(document.Length, "x");
+        document.BeginComposition(0, new TextPosition(2));
+        document.Compose("ni", CharacterFormat.Default);
+        document.CancelComposition();
+        int steps = 0;
+        while (document.Undo())
+            steps++;
+        Assert.AreEqual(1000, steps);
+        Assert.AreEqual("ab", document.Text);
+
+        document.BeginUndoGroup();
+        document.BeginComposition(0, new TextPosition(1));
+        document.Compose("ni", CharacterFormat.Default);
+        document.CancelComposition();
+        document.EndUndoGroup();
+        Assert.IsFalse(document.CanUndo);
+        Assert.IsTrue(document.CanRedo);
+    }
+
+    [TestMethod]
+    public void FormatsChangedDuringACompositionUndoAtTheOffsetsOfTheTextWithoutIt()
+    {
+        var document = new RichTextDocument("ab\ncd\nef");
+        document.BeginComposition(1, new TextPosition(4)); // Over "b\nc".
+        document.Compose("nihao", CharacterFormat.Default);
+        Assert.AreEqual("anihaod\nef", document.Text);
+        int calls = 0;
+        document.FormatCharacters(9, 10, f => ++calls == 1 ? Bold(f) : f); // The "f", after it.
+        Assert.AreEqual(1, calls, "the history keeps the result of formatting the run");
+        document.FormatCharacters(0, 3, f => f with { Italic = true }); // From before it into it.
+        document.FormatParagraphs(0, 8, f => f with { Alignment = ParagraphAlignment.Center }); // Both paragraphs shown.
+        document.CancelComposition();
+        document.Verify();
+        Assert.AreEqual("ab\ncd\nef", document.Text);
+        Assert.IsTrue(document.GetFormatAt(7).Bold);
+        Assert.IsFalse(document.GetFormatAt(6).Bold);
+        Assert.IsTrue(document.GetFormatAt(0).Italic && document.GetFormatAt(3).Italic, "what it covered takes the change too");
+        Assert.IsFalse(document.GetFormatAt(4).Italic);
+        for (int p = 0; p < 3; p++)
+            Assert.AreEqual(ParagraphAlignment.Center, document.GetParagraphFormat(p).Alignment);
+
+        Assert.IsTrue(document.Undo());
+        for (int p = 0; p < 3; p++)
+            Assert.AreEqual(ParagraphAlignment.Start, document.GetParagraphFormat(p).Alignment);
+        Assert.IsTrue(document.Undo());
+        Assert.IsFalse(document.GetFormatAt(0).Italic || document.GetFormatAt(3).Italic);
+        Assert.IsTrue(document.Undo());
+        Assert.IsFalse(document.GetFormatAt(7).Bold);
+        Assert.IsFalse(document.CanUndo);
+        Assert.IsTrue(document.Redo());
+        Assert.IsTrue(document.GetFormatAt(7).Bold);
+        document.Verify();
+    }
+
+    [TestMethod]
+    public void UndoAndRedoFromElsewhereTakeACompositionOutFirst()
+    {
+        var document = new RichTextDocument("abc");
+        document.Insert(3, "d");
+        document.BeginComposition(1, new TextPosition(2));
+        document.Compose("ni", CharacterFormat.Default);
+        Assert.IsTrue(document.Undo());
+        Assert.AreEqual("abc", document.Text);
+        Assert.IsNull(document.Composition);
+        document.BeginComposition(0, new TextPosition(0));
+        document.Compose("ni", CharacterFormat.Default);
+        Assert.IsTrue(document.Redo());
+        Assert.AreEqual("abcd", document.Text);
+        document.Verify();
     }
 }

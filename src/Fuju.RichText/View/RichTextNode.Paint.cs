@@ -37,9 +37,9 @@ public sealed partial class RichTextNode
         PaintObjects(context, origin, first, last);
         if (HasSelection)
             _layout.PaintSelectedText(context, origin, SelectionStartUntracked, SelectionEndUntracked, theme.Get(RichTextTokens.SelectedText), _top);
-        if (_compositionStart >= 0)
+        if (IsComposing)
         {
-            _layout.PaintComposition(context, origin, _compositionStart, _compositionLength, _clauses.AsSpan(0, _clauseCount),
+            _layout.PaintComposition(context, origin, _composition!.Start, _composition.Length, _clauses.AsSpan(0, _clauseCount),
                 theme.Get(RichTextTokens.Foreground), _top);
         }
     }

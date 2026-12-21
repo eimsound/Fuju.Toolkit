@@ -179,7 +179,7 @@ public sealed class RichTextBuilder
 /// </summary>
 /// <remarks>
 /// Objects are kept by reference: two runs with different objects never merge, and the same object may appear only
-/// once. The document keeps them through edits, undo and copies within the application.
+/// once. Edits, undo and document fragments keep the object. The clipboard carries its exported text and markup.
 /// </remarks>
 public abstract class InlineObject
 {

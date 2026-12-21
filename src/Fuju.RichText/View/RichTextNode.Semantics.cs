@@ -66,6 +66,9 @@ public sealed partial class RichTextNode
             }
         }
 
+        // An object reads as its alternate text, in the one place it takes.
+        protected override string? ObjectText(int index) => editor._source.ObjectAt(index)?.AlternateText;
+
         protected override int LineCount(int paragraph) => Math.Max(1, Layout.Paragraph(paragraph).LineCount);
 
         protected override int LineStart(int paragraph, int line)

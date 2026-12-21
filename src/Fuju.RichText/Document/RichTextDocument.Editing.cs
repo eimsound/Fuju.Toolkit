@@ -49,6 +49,7 @@ public sealed partial class RichTextDocument
     {
         ArgumentNullException.ThrowIfNull(content);
         VerifyAccess();
+        _composition = null;
         int oldLength = _rope.Length, oldBreaks = _paragraphs.Count - 1;
         LoadCore(content);
         ClearUndoHistory();
@@ -91,6 +92,7 @@ public sealed partial class RichTextDocument
         ArgumentNullException.ThrowIfNull(fragment);
         CheckRange(start, end);
         VerifyAccess();
+        SettleComposition();
         _coalesce = false;
         BeginUndoGroup();
         try
@@ -157,12 +159,27 @@ public sealed partial class RichTextDocument
         if (start == end)
             return;
         _coalesce = false;
-        int p = _rope.LineOf(start), q = _rope.LineOf(end);
-        _scratch.Clear();
-        CaptureRuns(start, end, p, q, _scratch);
-        FormatRun[] old = _scratch.ToArray();
-        var changed = new FormatRun[old.Length];
-        bool any = false, layout = false;
+        FormatRun[] old = RunsOf(start, end);
+        bool any = ChangeRuns(old, change, out FormatRun[] changed, out bool layout);
+        RunsOp? recorded;
+        if (_composition is { } composition && start < composition.Start + composition.Length && end > composition.Start)
+            recorded = FormatAroundComposition(composition, start, end, old, changed, change);
+        else
+            recorded = any ? new RunsOp(_composition?.ToHistory(start) ?? start, old, changed, layout) : null;
+        if (recorded is not null)
+            Record(EditKind.Other, recorded, default, default);
+        if (any)
+            SetRunsCore(start, changed, layout);
+        else if (recorded is not null)
+            Changed(ref _version);
+    }
+
+    /// <summary>What a change makes of runs; whether it changed any, and whether that changes the layout.</summary>
+    private static bool ChangeRuns(FormatRun[] old, Func<CharacterFormat, CharacterFormat> change, out FormatRun[] changed, out bool layout)
+    {
+        changed = new FormatRun[old.Length];
+        bool any = false;
+        layout = false;
         for (int i = 0; i < old.Length; i++)
         {
             CharacterFormat format = change(old[i].Format) ?? throw new InvalidOperationException("The change gave no format.");
@@ -176,11 +193,7 @@ public sealed partial class RichTextDocument
             }
         }
 
-        if (!any)
-            return;
-        var op = new RunsOp(start, old, changed, layout);
-        Record(EditKind.Other, op, default, default);
-        op.Apply(this);
+        return any;
     }
 
     /// <summary>Changes the format of every paragraph a range touches, as one undoable step.</summary>
@@ -199,6 +212,8 @@ public sealed partial class RichTextDocument
                 ParagraphFormat format = change(_paragraphs[i].Format) ?? throw new InvalidOperationException("The change gave no format.");
                 if (!format.Equals(_paragraphs[i].Format))
                     SetParagraphRecorded(i, format);
+                if (_composition is { } composition && i == _rope.LineOf(composition.Start))
+                    FormatCoveredParagraphs(composition, i, change);
             }
         }
         finally
@@ -250,6 +265,7 @@ public sealed partial class RichTextDocument
         (int Anchor, int Caret) before, (int Anchor, int Caret) after)
     {
         VerifyAccess();
+        SettleComposition();
         int p = _rope.LineOf(start);
         _one[0] = new FormatRun(text.Length, format);
         ReadOnlySpan<FormatRun> runs = text.IsEmpty ? default : _one;
@@ -283,15 +299,6 @@ public sealed partial class RichTextDocument
         ReplaceCore(start, end, text, runs, formats);
     }
 
-    /// <summary>Shows an input method's composition in place of a range: not recorded.</summary>
-    internal void Compose(int start, int end, ReadOnlySpan<char> text, CharacterFormat format)
-    {
-        VerifyAccess();
-        _one[0] = new FormatRun(text.Length, format);
-        _two[0] = _paragraphs[_rope.LineOf(start)].Format;
-        ReplaceCore(start, end, text, text.IsEmpty ? default : _one, _two.AsSpan(0, 1), composition: true);
-    }
-
     /// <summary>Records and applies a replacement by a fragment's parts.</summary>
     private void ReplaceRecorded(EditKind kind, int start, int end, string text, ReadOnlySpan<FormatRun> runs, ReadOnlySpan<ParagraphFormat> formats)
     {
@@ -306,9 +313,11 @@ public sealed partial class RichTextDocument
 
     private void SetParagraphRecorded(int paragraph, ParagraphFormat format)
     {
-        var op = new ParagraphOp(paragraph, _paragraphs[paragraph].Format, format);
-        Record(EditKind.Other, op, default, default);
-        op.Apply(this);
+        int recorded = _composition is { } composition && paragraph > _rope.LineOf(composition.Start)
+            ? paragraph + composition.CoveredFormats.Length - 1
+            : paragraph;
+        Record(EditKind.Other, new ParagraphOp(recorded, _paragraphs[paragraph].Format, format), default, default);
+        SetParagraphCore(paragraph, format);
     }
 
     /// <summary>The selection an undo or redo of the last step puts back, set by the editor that made it.</summary>
@@ -319,6 +328,12 @@ public sealed partial class RichTextDocument
         UndoStep step = _undo[^1];
         if (step.HasSelections)
             return;
+        if (_composition is { } c)
+        {
+            before = (c.ToHistory(before.Anchor), c.ToHistory(before.Caret));
+            after = (c.ToHistory(after.Anchor), c.ToHistory(after.Caret));
+        }
+
         step.Before = before;
         step.After = after;
         step.HasSelections = true;
@@ -398,6 +413,7 @@ public sealed partial class RichTextDocument
         step = null;
         if (_undo.Count == 0 || _groupDepth > 0)
             return false;
+        CancelComposition(); // The history is of the text without it.
         step = _undo[^1];
         _undo.RemoveAt(_undo.Count - 1);
         _redo.Add(step);
@@ -414,6 +430,7 @@ public sealed partial class RichTextDocument
         step = null;
         if (_redo.Count == 0 || _groupDepth > 0)
             return false;
+        CancelComposition(); // The history is of the text without it.
         step = _redo[^1];
         _redo.RemoveAt(_redo.Count - 1);
         _undo.Add(step);

@@ -47,6 +47,18 @@ internal sealed class DocumentTextSource : TextSource
 
     public override int ParagraphOf(int index) => _document.GetParagraphOf(index);
 
+    /// <summary>
+    /// Whether an object stands at an index: a U+FFFC whose format carries one, read from the document, so that it is
+    /// known before a layout. A U+FFFC in the text alone is a character like any other.
+    /// </summary>
+    protected override bool IsInlineObject(int index) => ObjectAt(index) is not null;
+
+    /// <summary>The object at an index, or null for a character of the text and the text's end.</summary>
+    public InlineObject? ObjectAt(int index) =>
+        (uint)index < (uint)_document.LengthUntracked && _document.CharAt(index) == InlineObject.Character
+            ? _document.GetFormatAt(index).Object
+            : null;
+
     /// <summary>The body text's style, as of the last <see cref="Prepare"/>.</summary>
     public TextStyle Body => _body;
 

@@ -46,7 +46,9 @@ public sealed class Notes
   attributes or `javascript:` links. Copy puts plain text and HTML on the clipboard. Paste reads HTML through the same
   parser and falls back to plain text when the HTML is missing or yields no text. RTF is not supported.
 - **Inline objects**: `InlineImage`, or your own `InlineObject`, drawn by the object, are one character that is
-  selected, copied and deleted as such.
+  selected and deleted as such, whatever combining mark or joiner is beside it, and that a screen reader reads as its
+  alternate text. An input method composing over a selected object puts the same object back when it is cancelled. The
+  clipboard carries an object's own HTML, Markdown and alternate text. Document fragments keep the object itself.
 - **Accessibility**: a multiline text input with its text, lines and selection; the toolbar's buttons are named and show
   their state. `RichTextStrings.Current` translates what they say.
 - **Colours and sizes** follow Fluent's tokens (`RichTextTokens`), in light, dark and high contrast; text and layout

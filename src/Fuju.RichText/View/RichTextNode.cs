@@ -436,6 +436,14 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
         _blinker.Stop();
         _edge.Stop();
         Follow(false);
+        if (IsComposing)
+        {
+            _anchor = _composition!.Anchor;
+            _caret = _composition.Caret;
+            _document.CancelComposition();
+        }
+
+        _composition = null;
         base.OnUnmount();
     }
 
@@ -462,6 +470,8 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
 
     private void OnDocumentChanged(RichTextChange change)
     {
+        if (!IsComposing)
+            _composition = null; // The change ended it.
         switch (change.Kind)
         {
             case RichTextChangeKind.Text:
@@ -472,8 +482,6 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
                     // Someone else's edit: the selection keeps to the text it was on.
                     _anchor = MapThrough(change, _anchor);
                     _caret = new TextPosition(MapThrough(change, _caret.Index), _caret.Affinity);
-                    if (_compositionStart >= 0)
-                        _compositionStart = -1;
                 }
 
                 break;
@@ -484,7 +492,6 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
             default:
                 _source.Clear();
                 _layout.InvalidateAll();
-                _compositionStart = -1;
                 ClampSelection();
                 break;
         }

@@ -299,7 +299,7 @@ public sealed partial class RichTextDocument : Observable
     /// replacing the result with what <see cref="Capture"/> gave before restores text, runs and formats.
     /// </summary>
     internal void ReplaceCore(int start, int end, ReadOnlySpan<char> text, ReadOnlySpan<FormatRun> runs, ReadOnlySpan<ParagraphFormat> formats,
-        bool notify = true, bool composition = false)
+        bool notify = true)
     {
         int p = _rope.LineOf(start), q = _rope.LineOf(end);
         int ps = _rope.LineStart(p), qs = _rope.LineStart(q);
@@ -358,8 +358,6 @@ public sealed partial class RichTextDocument : Observable
             Changed(ref _version);
             DocumentChanged?.Invoke(new RichTextChange(RichTextChangeKind.Text, start, end - start, text.Length, p, q - p, added, true));
         }
-
-        _ = composition;
     }
 
     private static ReadOnlySpan<FormatRun> CollectionsSpan(List<FormatRun> list) => System.Runtime.InteropServices.CollectionsMarshal.AsSpan(list);
