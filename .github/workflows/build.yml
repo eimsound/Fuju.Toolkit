@@ -33,7 +33,7 @@ jobs:
           - system: Windows x64
             runner: windows-2025
           - system: macOS arm64
-            runner: macos-26
+            runner: macos-15
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     defaults:
