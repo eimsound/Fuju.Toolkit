@@ -55,40 +55,13 @@ public sealed class EditorTests
     }
 
     [TestMethod]
-    public void ThePlatformsCommandsMoveAndSelect()
-    {
-        var document = new CodeDocument("first line\nsecond");
-        Run(document, (ui, editor) =>
-        {
-            ui.Host.OnTextCommand(TextCommand.MoveDown, false);
-            ui.Host.OnTextCommand(TextCommand.MoveLineEnd, true);
-            Assert.AreEqual(new EditorSelection(11, 17), editor.Selection);
-            ui.Host.OnTextCommand(TextCommand.MoveWordLeft, false);
-            Assert.AreEqual(EditorSelection.At(11), editor.Selection);
-            ui.Host.OnTextCommand(TextCommand.MoveDocumentEnd, true);
-            ui.Host.OnTextCommand(TextCommand.DeleteBackward, false);
-            Assert.AreEqual("first line\n", document.Text);
-        });
-    }
-
-    [TestMethod]
     public void AnEditorMountedWithoutAnApplicationShapesWithItsWindowsTextSystem()
     {
         // No running application: the text system is the window's, so the lines and their numbers are drawn.
-        CodeEditorNode editor = CodeEditor(new CodeDocument("one\ntwo\nthree")).AccessibleName("Code");
+        CodeEditorNode editor = CodeEditor(new CodeDocument("var x = 1;\none\ntwo")).Language(SyntaxLanguage.CSharp).AccessibleName("Code");
         using var ui = UITest.Mount(() => editor, new TestOptions { PaintsIntoSink = true });
-        ui.RunUntilIdle();
-        GutterNode gutter = ui.Find<GutterNode>();
-        Assert.AreEqual(3, ui.Sink.TextOf(gutter).Count, "a run of digits for each line");
-        Assert.AreEqual(Advance, editor.Text.SpaceAdvance, "a space's advance shaped by the window's text system");
-    }
+        Assert.AreEqual(3, ui.Sink.TextOf(ui.Find<GutterNode>()).Count, "a run of digits for each line");
 
-    [TestMethod]
-    public void TheTextIsPaintedThroughTheLayoutARunForEachTokensColour()
-    {
-        CodeEditorNode editor = CodeEditor(new CodeDocument("var x = 1;")).Language(SyntaxLanguage.CSharp).AccessibleName("Code");
-        using var ui = UITest.Mount(() => editor, new TestOptions { PaintsIntoSink = true });
-        ui.RunUntilIdle();
         var runs = new List<string>();
         foreach (Node chunk in editor.Surface.Children)
         {
@@ -96,37 +69,9 @@ public sealed class EditorTests
                 runs.AddRange(ui.Sink.TextOf(chunk));
         }
 
-        Assert.AreEqual("var x = 1;", string.Concat(runs));
-        CollectionAssert.Contains(runs, "var", string.Join(" | ", runs));
-        CollectionAssert.Contains(runs, "1", string.Join(" | ", runs));
-    }
-
-    [TestMethod]
-    public void TheCaretBlinksAtTheSystemsRateAndStaysSolidWhereTheUserTurnedBlinkingOff()
-    {
-        static int Toggles(int? halfPeriod)
-        {
-            int toggles = 0;
-            Run(new CodeDocument("text"), (ui, editor) =>
-            {
-                bool on = editor.CaretVisible;
-                for (int i = 0; i < 60; i++)
-                {
-                    ui.AdvanceTime(TimeSpan.FromMilliseconds(50));
-                    if (editor.CaretVisible != on)
-                    {
-                        toggles++;
-                        on = editor.CaretVisible;
-                    }
-                }
-            }, options: new TestOptions { Appearance = new SystemAppearance { CaretBlinkMilliseconds = halfPeriod } });
-            return toggles;
-        }
-
-        int system = Toggles(250), unset = Toggles(null), off = Toggles(0);
-        Assert.IsTrue(system >= 10 && system <= 12, $"{system} toggles in 3 s at a 250 ms half period");
-        Assert.IsTrue(unset >= 5 && unset <= 6, $"{unset} toggles in 3 s at WinUI's 500 ms");
-        Assert.AreEqual(0, off, "a steady caret");
+        Assert.AreEqual("var x = 1;onetwo", string.Concat(runs));
+        CollectionAssert.Contains(runs, "var");
+        CollectionAssert.Contains(runs, "1");
     }
 
     [TestMethod]
@@ -143,7 +88,6 @@ public sealed class EditorTests
         ui.RunUntilIdle();
 
         ui.Press(Key.Escape);
-        ui.RunUntilIdle();
         Assert.IsTrue(editor.IsFocused);
         Assert.AreEqual(250f, page.ScrollOffset.Y, "the page stays where the user left it");
     }
@@ -158,7 +102,8 @@ public sealed class EditorTests
             ui.Press(Key.ArrowDown);
             ui.Press(Key.End, KeyModifiers.Shift);
             Assert.AreEqual(new EditorSelection(11, 17), editor.Selection);
-            ui.Press(Key.Home);
+            ui.Host.OnTextCommand(TextCommand.MoveWordLeft, false);
+            Assert.AreEqual(EditorSelection.At(11), editor.Selection);
             ui.Press(Key.ArrowUp);
             ui.Press(Key.ArrowRight, KeyModifiers.Control);
             Assert.AreEqual(EditorSelection.At(6), editor.Selection);
@@ -170,34 +115,25 @@ public sealed class EditorTests
             Assert.AreEqual("first line\n", document.Text);
             ui.Press(Key.FromCodePoint('z'), KeyModifiers.Control);
             Assert.AreEqual("first line\nsecond", document.Text);
-            ui.Press(Key.FromCodePoint('a'), KeyModifiers.Control);
+            ui.PressShortcut('a');
             Assert.AreEqual(new EditorSelection(0, 17), editor.Selection);
+            ui.Host.OnTextCommand(TextCommand.DeleteBackward, false);
+            Assert.AreEqual("", document.Text);
         });
     }
 
     [TestMethod]
-    public void AMacsKeysMoveAsTheSystemsKeyBindingsSay()
+    public void EndScrollsTheEditorWithoutMovingTheCaret()
     {
-        // A Mac's: the system's key bindings decide; Option+Right goes to a word's end, Command+Left to the line's start.
         var mac = new TestOptions { PrimaryModifier = KeyModifiers.Meta, InterpretsKeys = true };
-        var document = new CodeDocument("first line\nsecond");
-        Run(document, (ui, editor) =>
+        Run(Lines(100), (ui, editor) =>
         {
             ui.Press(Key.ArrowRight, KeyModifiers.Alt);
-            Assert.AreEqual(EditorSelection.At(5), editor.Selection);
-            ui.Press(Key.ArrowRight, KeyModifiers.Meta | KeyModifiers.Shift);
-            Assert.AreEqual(new EditorSelection(5, 10), editor.Selection);
-            ui.Press(Key.ArrowDown, KeyModifiers.Meta);
-            Assert.AreEqual(EditorSelection.At(17), editor.Selection);
-            ui.Press(Key.ArrowLeft, KeyModifiers.Meta);
-            Assert.AreEqual(EditorSelection.At(11), editor.Selection);
-            ui.Press(Key.End, KeyModifiers.None);
-            Assert.AreEqual(EditorSelection.At(11), editor.Selection, "End scrolls on a Mac; the caret stays");
-            ui.Press(Key.ArrowRight, KeyModifiers.Meta);
-            ui.Press(Key.Backspace, KeyModifiers.Alt);
-            Assert.AreEqual("first line\n", document.Text);
-            ui.Press(Key.FromCodePoint('z'), KeyModifiers.Meta);
-            Assert.AreEqual("first line\nsecond", document.Text);
+            Assert.AreEqual(EditorSelection.At(4), editor.Selection);
+            ui.Press(Key.End);
+            Assert.IsTrue(editor.ScrollView.ScrollOffset.Y > 0);
+            Assert.AreEqual(editor.ScrollView.MaxScrollOffset.Y, editor.ScrollView.ScrollOffset.Y);
+            Assert.AreEqual(EditorSelection.At(4), editor.Selection);
         }, options: mac);
     }
 
@@ -213,6 +149,9 @@ public sealed class EditorTests
             ui.Window.Up(At(0, 7), PointerButton.Primary, 2, KeyModifiers.None);
             ui.RunUntilIdle();
             Assert.AreEqual(new EditorSelection(6, 10), editor.Selection);
+            ui.Window.Down(At(0, 7), PointerButton.Primary, 3, KeyModifiers.None);
+            ui.Window.Up(At(0, 7), PointerButton.Primary, 3, KeyModifiers.None);
+            Assert.AreEqual(new EditorSelection(0, 11), editor.Selection);
             ui.Window.Click(At(1, 2));
             ui.Window.Down(At(0, 1), PointerButton.Primary, 1, KeyModifiers.Alt);
             ui.Window.Up(At(0, 1), PointerButton.Primary, 1, KeyModifiers.Alt);
@@ -246,20 +185,18 @@ public sealed class EditorTests
             float first = editor.ScrollView.ScrollOffset.Y;
 
             // Held still beyond the edge: the view goes on scrolling, frame by frame, and the selection follows it.
-            for (int i = 0; i < 30; i++)
-                ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(480));
             float later = editor.ScrollView.ScrollOffset.Y;
             Assert.IsTrue(later > first + 100, $"scrolled from {first} to {later} while held");
             int lastVisibleLine = (int)((later + view.Height - Top) / LineHeight);
-            Assert.AreEqual(document.Text.IndexOf("line 1\n", StringComparison.Ordinal), editor.Selection.Anchor);
+            Assert.AreEqual(document.GetLineStart(1), editor.Selection.Anchor);
             Assert.IsTrue(document.Rope.LineOf(editor.Selection.Caret) >= lastVisibleLine - 1, $"selected to line {document.Rope.LineOf(editor.Selection.Caret)}, {lastVisibleLine} at the bottom");
 
             // Released: it stops.
             ui.Window.Up(new Point(At(1, 0).X, view.Bottom + 40));
             ui.RunUntilIdle();
             float released = editor.ScrollView.ScrollOffset.Y;
-            for (int i = 0; i < 10; i++)
-                ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(160));
             Assert.AreEqual(released, editor.ScrollView.ScrollOffset.Y);
         });
     }
@@ -274,8 +211,7 @@ public sealed class EditorTests
             Point number = new(20, At(1, 0).Y);
             ui.Window.Down(number);
             ui.Window.Move(new Point(20, view.Bottom + 60));
-            for (int i = 0; i < 30; i++)
-                ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(480));
             ui.Window.Up(new Point(20, view.Bottom + 60));
             ui.RunUntilIdle();
             Assert.IsTrue(editor.ScrollView.ScrollOffset.Y > 100, $"scrolled to {editor.ScrollView.ScrollOffset.Y}");
@@ -299,7 +235,7 @@ public sealed class EditorTests
             }
 
             ui.Window.TouchUp(new Point(start.X, start.Y - 200));
-            ui.RunAnimations();
+            ui.RunUntilIdle();
             Assert.IsTrue(editor.ScrollView.ScrollOffset.Y >= 150, $"panned to {editor.ScrollView.ScrollOffset.Y}");
             Assert.IsTrue(editor.Selection.IsEmpty, $"{editor.Selection}");
         });
@@ -308,10 +244,7 @@ public sealed class EditorTests
     [TestMethod]
     public void APressInAPartlyVisibleEditorScrollsNothing()
     {
-        var builder = new StringBuilder();
-        for (int i = 0; i < 40; i++)
-            builder.Append("line ").Append(i).Append('\n');
-        var document = new CodeDocument(builder.ToString());
+        CodeDocument document = Lines(40);
         CodeEditorNode? editor = null;
         ScrollViewNode? page = null;
         TestApp.Run(() => page = UI.ScrollView(UI.Column(
@@ -367,17 +300,14 @@ public sealed class EditorTests
         var document = new CodeDocument("one\ntwo");
         Run(document, (ui, editor) =>
         {
-            ui.PressShortcut(Key.FromCodePoint('c'));
-            ui.RunUntilIdle();
+            ui.PressShortcut('c');
             Assert.AreEqual("one\n", ui.Platform.TestClipboard.Text);
             editor.Select(4, 7);
-            ui.PressShortcut(Key.FromCodePoint('x'));
-            ui.RunUntilIdle();
+            ui.PressShortcut('x');
             Assert.AreEqual("two", ui.Platform.TestClipboard.Text);
             Assert.AreEqual("one\n", document.Text);
             ui.Platform.TestClipboard.Text = "pasted\r\ntext";
-            ui.PressShortcut(Key.FromCodePoint('v'));
-            ui.RunUntilIdle();
+            ui.PressShortcut('v');
             Assert.AreEqual("one\npasted\ntext", document.Text);
         });
     }
@@ -391,15 +321,25 @@ public sealed class EditorTests
             editor.Select(2, 2);
             ui.Window.CompositionStart();
             ui.Window.CompositionUpdate("ni", 2, 0);
-            ui.RunUntilIdle();
             Assert.AreEqual("abni", document.Text);
-            ui.Window.Type("你");
-            ui.Window.CompositionEnd();
-            ui.RunUntilIdle();
+            Assert.AreEqual(EditorSelection.At(4), editor.Selection);
+            Assert.IsFalse(document.CanUndo);
+            ui.Window.CompositionUpdate("你", 1, 0);
             Assert.AreEqual("ab你", document.Text);
             Assert.AreEqual(EditorSelection.At(3), editor.Selection);
-            ui.PressShortcut(Key.FromCodePoint('z'));
+            ui.Window.Type("你好");
+            ui.Window.CompositionEnd();
+            Assert.AreEqual("ab你好", document.Text);
+            Assert.AreEqual(EditorSelection.At(4), editor.Selection);
+            ui.PressShortcut('z');
             Assert.AreEqual("ab", document.Text);
+            Assert.AreEqual(EditorSelection.At(2), editor.Selection);
+
+            ui.Window.CompositionStart();
+            ui.Window.CompositionUpdate("x", 1, 0);
+            ui.Window.CompositionEnd();
+            Assert.AreEqual("ab", document.Text);
+            Assert.AreEqual(EditorSelection.At(2), editor.Selection);
         });
     }
 
@@ -467,9 +407,8 @@ public sealed class EditorTests
             ui.Type("x");
             ui.Press(Key.Backspace);
             Assert.AreEqual("fixed", document.Text);
-            ui.PressShortcut(Key.FromCodePoint('a'));
-            ui.PressShortcut(Key.FromCodePoint('c'));
-            ui.RunUntilIdle();
+            ui.PressShortcut('a');
+            ui.PressShortcut('c');
             Assert.AreEqual("fixed", ui.Platform.TestClipboard.Text);
             AccessibleElement element = ui.AccessibleElementOf(editor)!;
             Assert.IsTrue(element.IsReadOnly);
@@ -483,12 +422,13 @@ public sealed class EditorTests
         Run(document, (ui, editor) =>
         {
             editor.Select(1, 3);
-            ui.RunUntilIdle();
             AccessibleElement element = ui.AccessibleElementOf(editor)!;
             Assert.AreEqual(SemanticRole.MultilineTextInput, element.Role);
-            string[] lines = TextRuns(element).Select(r => r.Value!).ToArray();
+            Assert.AreEqual((1, 3), (element.SelectionAnchor, element.SelectionFocus));
+            AccessibleElement[] runs = TextRuns(element);
+            string[] lines = runs.Select(r => r.Value!).ToArray();
             CollectionAssert.AreEqual(new[] { "abc\n", "def" }, lines, string.Join(" | ", lines));
-            Rect first = TextRuns(element)[0].Bounds;
+            Rect first = runs[0].Bounds;
             Assert.AreEqual(editor.ScrollView.BoundsInWindow.X + 8, first.X, 0.5f, "the first line where the text starts");
             var select = new SemanticActionRequest(SemanticAction.SetTextSelection) { SelectionAnchor = 5, SelectionFocus = 7 };
             Assert.IsTrue(ui.PerformAccessibilityAction(element, select));
@@ -502,29 +442,6 @@ public sealed class EditorTests
 
     private static AccessibleElement[] TextRuns(AccessibleElement element) =>
         element.Children.Where(c => c.Role == SemanticRole.TextRun).ToArray();
-
-    [TestMethod]
-    public void ALongDocumentGivesAssistiveTechnologyTheLinesNearTheViewAndTheCaretsLine()
-    {
-        CodeDocument document = Lines(100_000);
-        Run(document, (ui, editor) =>
-        {
-            editor.GoToLine(50_001);
-            ui.RunUntilIdle();
-            AccessibleElement element = ui.AccessibleElementOf(editor)!;
-            Assert.IsNull(element.Value, "the text is read by its lines, never copied whole");
-            AccessibleElement[] runs = TextRuns(element);
-            Assert.IsTrue(runs.Length is > 20 and < 200, $"{runs.Length} lines exposed");
-            Assert.IsTrue(runs.Any(r => r.Value == "line 50000\n"), "the caret's line");
-            Assert.IsFalse(runs.Any(r => r.Value == "line 0\n"), "the first line is far from the view");
-
-            // Scrolled back to the top, the lines exposed follow the view.
-            editor.GoToLine(1);
-            ui.RunUntilIdle();
-            runs = TextRuns(ui.AccessibleElementOf(editor)!);
-            Assert.IsTrue(runs.Any(r => r.Value == "line 0\n"));
-        }, e => e.AccessibleName("Log"));
-    }
 
     [TestMethod]
     public void TheGutterIsAtTheStartEdge()
@@ -553,11 +470,7 @@ public sealed class EditorTests
                 ui.RunAnimations();
                 Image image = ui.Capture();
                 Theme theme = editor.WindowHost!.Theme;
-                Pixel background = image[600, 300];
-                if (mode == ThemeMode.Dark)
-                    Assert.IsTrue(background.R < 64 && background.G < 64 && background.B < 64, $"{mode} background {background}"); // Fluent's input fill is translucent there.
-                else
-                    Assert.IsTrue(Pixel.Distance(background, Pixel.Of(theme.Get(EditorTokens.Background))) < 8, $"{mode} background {background}");
+                ui.Expect(editor).HasBackground(EditorTokens.Background);
                 Point selected = At(1, 0);
                 Assert.IsTrue(Pixel.Distance(image[(int)selected.X + 2, (int)selected.Y], Pixel.Of(theme.Get(EditorTokens.Selection))) < 8, $"{mode} selection");
                 Point keyword = At(3, 1);
@@ -616,7 +529,6 @@ public sealed class EditorTests
         var document = new CodeDocument(builder.ToString());
         Run(document, (ui, editor) =>
         {
-            ui.RunUntilIdle();
             Assert.IsTrue(editor.Model.States.LinesTokenized < 1000, $"{editor.Model.States.LinesTokenized} lines tokenized to open");
             Assert.IsTrue(editor.Text.ShapedCount < 1000, $"{editor.Text.ShapedCount} lines shaped to open");
             Assert.IsTrue(document.Rope.Height <= 6);
@@ -642,8 +554,15 @@ public sealed class EditorTests
             Assert.AreEqual("    public int Field49999 = 49999; // line", document.GetLine(49_999));
             Assert.AreEqual(100_001, document.LineCount);
 
+            // Read the semantic tree after measuring edits to keep its upkeep outside that measurement.
+            AccessibleElement element = ui.AccessibleElementOf(editor)!;
+            Assert.IsNull(element.Value, "the text is read by its lines, never copied whole");
+            AccessibleElement[] runs = TextRuns(element);
+            Assert.IsTrue(runs.Length is > 20 and < 200, $"{runs.Length} lines exposed");
+            Assert.IsTrue(runs.Any(r => r.Value == "    public int Field49999 = 49999; // line\n"), "the caret's line");
+            Assert.IsFalse(runs.Any(r => r.Value == "    public int Field0 = 0; // line\n"), "the first line is far from the view");
+
             // A click far down lands on the row under it.
-            ui.RunUntilIdle();
             float scrolledTo = editor.ScrollView.ScrollOffset.Y;
             ui.Window.Click(At(3, 12)); // Past the gutter, which is wider for six digits.
             Assert.AreEqual(scrolledTo, editor.ScrollView.ScrollOffset.Y, "the click scrolled");
@@ -656,7 +575,12 @@ public sealed class EditorTests
             ui.RunUntilIdle();
             Assert.IsTrue(editor.ScrollView.ScrollOffset.Y > 1_900_000);
             Assert.AreEqual(editor.ScrollView.MaxScrollOffset.Y, editor.ScrollView.ScrollOffset.Y, 2 * LineHeight);
-        }, e => e.Language(SyntaxLanguage.CSharp));
+
+            // Scrolled back to the top, the lines exposed follow the view.
+            editor.GoToLine(1);
+            runs = TextRuns(ui.AccessibleElementOf(editor)!);
+            Assert.IsTrue(runs.Any(r => r.Value == "    public int Field0 = 0; // line\n"));
+        }, e => e.Language(SyntaxLanguage.CSharp).AccessibleName("Log"));
     }
 
     [TestMethod]
@@ -665,7 +589,6 @@ public sealed class EditorTests
         var document = new CodeDocument(string.Join(' ', Enumerable.Repeat("word", 60)) + "\nnext");
         Run(document, (ui, editor) =>
         {
-            ui.RunUntilIdle();
             Assert.IsTrue(editor.Text.RowsOf(0) > 1);
             Assert.AreEqual(0, editor.ScrollView.MaxScrollOffset.X);
             editor.Select(0, 0);

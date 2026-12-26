@@ -46,6 +46,7 @@ public sealed class ReferenceTests
         string json = AnimationJson(ShapeLayer(Square, "{\"p\":" + position + "}", ",\"ao\":1"));
         AreNear(new Vector2(110, 0), Vector2.Transform(new Vector2(10, 0), LayerMatrix(json, 10)), 1e-2f, "At the corner it still faces the way it came.");
         AreNear(new Vector2(10, 0), Vector2.Transform(new Vector2(10, 0), LayerMatrix(json, 0)), 1e-2f);
+        AreNear(new Vector2(100, 60), Vector2.Transform(new Vector2(10, 0), LayerMatrix(json, 15)), 1e-2f, "On the second leg it faces down.");
         AreNear(new Vector2(100, 110), Vector2.Transform(new Vector2(10, 0), LayerMatrix(json, 25)), 1e-2f, "After the last, the way into it.");
     }
 
@@ -61,10 +62,10 @@ public sealed class ReferenceTests
         string stretched = AnimationJson("{\"ty\":0,\"ind\":1,\"refId\":\"inner\",\"w\":100,\"h\":100,\"ip\":0,\"op\":60,\"st\":10,\"sr\":2,\"ks\":{}}", assets);
         AreNear(new Vector2(2, 0), Commands(Evaluate(stretched, 14), DisplayOp.PushLayer)[2].Transform.Translation);
 
-        // tm is the layer's own property: at outer frame 30 it is 1 s (keyframes 0 s at 0, 2 s at 60), whatever st; × 30 fps.
+        // tm is the layer's own property: at outer frame 30 it is 0.5 s, or frame 15 at 30 fps, whatever st.
         string remapped = AnimationJson("{\"ty\":0,\"ind\":1,\"refId\":\"inner\",\"w\":100,\"h\":100,\"ip\":0,\"op\":60,\"st\":10,\"ks\":{},\"tm\":"
-            + Keyframes("[0]", "[2]", 0, 60) + "}", assets);
-        AreNear(new Vector2(30, 0), Commands(Evaluate(remapped, 30), DisplayOp.PushLayer)[2].Transform.Translation);
+            + Keyframes("[0]", "[1]", 0, 60) + "}", assets);
+        AreNear(new Vector2(15, 0), Commands(Evaluate(remapped, 30), DisplayOp.PushLayer)[2].Transform.Translation);
     }
 
     // ---- Keyframes: PropertyFactory.interpolateValue ----
@@ -155,6 +156,8 @@ public sealed class ReferenceTests
         DisplayPaint paint = list.Paints[Commands(list, DisplayOp.FillPath)[0].Paint];
 
         // ang = atan2(20, 0) = 90°, plus a = −90°: along +x; dist = 20 · percent.
+        Assert.AreEqual(PaintKind.RadialGradient, paint.Kind);
+        Assert.AreEqual(20f, paint.Radius);
         AreNear(new Vector2(20 * percent, 0), paint.Focal, 1e-3f);
     }
 
@@ -182,6 +185,8 @@ public sealed class ReferenceTests
             """));
         DisplayList list = Evaluate(json, 0);
         Vector2[] points = Contours(list, list.Masks[0].Path)[0];
+        AreNear(-5, points.Min(p => p.X));
+        AreNear(25, points.Max(p => p.Y));
         float area = 0;
         for (int i = 0; i < points.Length; i++)
         {
@@ -197,14 +202,14 @@ public sealed class ReferenceTests
     [TestMethod]
     public void ZigZagIsSmoothOnlyForPointTypeTwo()
     {
-        foreach ((float type, bool smooth) in new[] { (1f, false), (1.7f, false), (2f, true) })
+        foreach ((float type, float tangent) in new[] { (1f, 0f), (1.7f, 0f), (2f, 25f) })
         {
-            PathBuffer path = Buffer(true, 0, 0, 100, 0, 100, 100, 0, 100);
-            PathModifiers.ZigZag(path, 0, 10, 1, type == 2);
-            Vertex v = path.Vertex(path.Contour(1).Start + 1);
-            Assert.AreEqual(smooth, Vector2.Distance(v.Point, v.Out) > 1, $"{type}");
+            string zigzag = """{"ty":"zz","s":{"k":10},"r":{"k":1},"pt":{"k":""" + N(type) + "}}";
+            string shapes = $"{Polygon(0, 0, 100, 0, 100, 100, 0, 100)},{zigzag},{Fill(1, 0, 0)}";
+            DisplayList list = Evaluate(AnimationJson(ShapeLayer(shapes)), 0);
+            Vector2[] points = Contours(list, Commands(list, DisplayOp.FillPath).Single().Path)[0];
+            AreNear(tangent, Vector2.Distance(points[3], points[4]), Tolerance, $"First ridge's outgoing tangent for pt {type}.");
         }
-
     }
 
     // ---- Masks and mattes ----

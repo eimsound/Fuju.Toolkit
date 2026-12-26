@@ -31,29 +31,31 @@ public sealed class DocumentTests
 
         string all = expected.ToString();
         Assert.AreEqual(all, rope.ToString());
-        Assert.AreEqual(all.Count(c => c == '\n') + 1, rope.LineCount);
-        int line = 0;
-        for (int offset = 0; offset <= all.Length; offset += 97)
+        int line = 0, lineStart = 0;
+        for (int offset = 0; offset <= all.Length; offset++)
         {
-            int expectedLine = all.AsSpan(0, offset).Count('\n');
-            Assert.AreEqual(expectedLine, rope.LineOf(offset));
-            int lineStart = all.LastIndexOf('\n', Math.Max(0, offset - 1)) + 1;
-            if (offset == 0 || all[offset - 1] == '\n')
+            if (offset > 0 && all[offset - 1] == '\n')
+            {
+                line++;
                 lineStart = offset;
-            Assert.AreEqual(lineStart, rope.LineStart(expectedLine));
-            line = expectedLine;
+            }
+
+            if (offset % 97 == 0 || offset == all.Length)
+            {
+                Assert.AreEqual(line, rope.LineOf(offset));
+                Assert.AreEqual(lineStart, rope.LineStart(line));
+            }
         }
 
-        Assert.IsTrue(line > 0);
+        Assert.AreEqual(line + 1, rope.LineCount);
     }
 
-    private static string RandomText(Random random, int length)
-    {
-        var chars = new char[length];
-        for (int i = 0; i < length; i++)
-            chars[i] = random.Next(40) == 0 ? '\n' : (char)('a' + random.Next(26));
-        return new string(chars);
-    }
+    private static string RandomText(Random random, int length) =>
+        string.Create(length, random, static (chars, rng) =>
+        {
+            for (int i = 0; i < chars.Length; i++)
+                chars[i] = rng.Next(40) == 0 ? '\n' : (char)('a' + rng.Next(26));
+        });
 
     [TestMethod]
     public void LineBreaksAreNormalised()

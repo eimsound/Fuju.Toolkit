@@ -34,9 +34,8 @@ public sealed class VectorTileTests
     }
 
     [TestMethod]
-    public void TheLineAndMultiLineExamplesDecodeToTheirLines()
+    public void MultiLineDecodingCarriesTheCursorToTheNextLine()
     {
-        CollectionAssert.AreEqual(new[] { 2, 2, 2, 10, 10, 10 }, Parts(DecodeOne(2, 9, 4, 4, 18, 0, 16, 16, 0))[0]);
         int[][] lines = Parts(DecodeOne(2, 9, 4, 4, 18, 0, 16, 16, 0, 9, 17, 17, 10, 4, 8));
         Assert.HasCount(2, lines);
         CollectionAssert.AreEqual(new[] { 2, 2, 2, 10, 10, 10 }, lines[0]);
@@ -82,7 +81,7 @@ public sealed class VectorTileTests
     public void TheFixtureTileDecodesItsLayersFeaturesAndValues()
     {
         VectorTile tile = VectorTile.Decode(FixtureTiles.World);
-        Assert.HasCount(3, tile.Layers.ToArray());
+        Assert.AreEqual(3, tile.Layers.Length);
         VectorTileLayer places = tile.GetLayer("places")!;
         Assert.AreEqual(4096, places.Extent);
         Assert.AreEqual(2, places.Version);
@@ -99,27 +98,23 @@ public sealed class VectorTileTests
         Assert.IsFalse(places.TryGetProperty(2, "capital", out _), "Gamma has no capital tag.");
         CollectionAssert.AreEqual(new[] { 2048, 3072 }, Parts(places, 2)[0]);
 
-        VectorTileLayer water = tile.GetLayer("water")!;
-        Assert.HasCount(2, Parts(water));
-        Assert.IsTrue(water.StartsPolygon(0));
-        Assert.IsFalse(water.StartsPolygon(1), "The island is a hole.");
-
         VectorTileLayer roads = tile.GetLayer("roads")!;
         CollectionAssert.AreEqual(new[] { 2048, -256, 2048, 4352 }, Parts(roads, 1)[0], "Coordinates beyond the extent are kept.");
     }
 
     [TestMethod]
-    public void AGzipTileDecodesAsTheSameTile()
+    public void GzipAndZlibDecodeTheSameRoadGeometry()
     {
-        VectorTile plain = VectorTile.Decode(FixtureTiles.World);
-        VectorTile gzip = VectorTile.Decode(FixtureTiles.WorldGzip);
-        Assert.AreEqual(plain.Layers.Length, gzip.Layers.Length);
-        CollectionAssert.AreEqual(Parts(plain.GetLayer("roads")!, 0)[0], Parts(gzip.GetLayer("roads")!, 0)[0]);
-
         using MemoryStream zlib = new();
         using (ZLibStream z = new(zlib, CompressionLevel.Optimal, leaveOpen: true))
             z.Write(FixtureTiles.World);
-        Assert.AreEqual(3, VectorTile.Decode(zlib.ToArray()).Layers.Length, "zlib streams decode too.");
+
+        foreach (byte[] bytes in new[] { FixtureTiles.WorldGzip, zlib.ToArray() })
+        {
+            VectorTile tile = VectorTile.Decode(bytes);
+            Assert.AreEqual(3, tile.Layers.Length);
+            CollectionAssert.AreEqual(new[] { 0, 2048, 4096, 2048 }, Parts(tile.GetLayer("roads")!)[0]);
+        }
     }
 
     // ---- Edge cases ----

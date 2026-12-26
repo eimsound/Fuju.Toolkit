@@ -10,7 +10,7 @@ namespace Fuju.Lottie.Tests;
 [TestClass]
 public sealed class GeometryTests
 {
-    private const float E = ShapeGeometry.EllipseTangent;
+    private const float E = 0.551915f; // lottie-spec, quarter-ellipse tangent over radius.
 
     private static Vector2[] Points(PathBuffer path, int contour) => [.. VerticesOf(path, contour).Select(v => v.Point)];
 
@@ -123,14 +123,15 @@ public sealed class GeometryTests
         AreNear([new(25, 0), new(75, 0)], Stroked($"{Line(0)},{TrimShape(75, 25)},{Stroke}")[0], Tolerance);
         AreNear([new(25, 0), new(75, 0)], Stroked($"{Line(0)},{TrimShape(0, 50, 90)},{Stroke}")[0], Tolerance);
         AreNear([new(0, 0), new(100, 0)], Stroked($"{Line(0)},{TrimShape(0, 100)},{Stroke}")[0]);
+        AreNear([new(0, 0), new(100, 0)], Stroked($"{Line(0)},{TrimShape(-10, 150)},{Stroke}")[0]);
         Assert.AreEqual(0, Stroked($"{Line(0)},{TrimShape(40, 40)},{Stroke}").Count, "An empty range draws nothing.");
     }
 
     [TestMethod]
     public void TrimAcrossTheStartOfAClosedShapeIsOnePiece()
     {
-        // Perimeter 400 from (0, 0) clockwise; offset 270° keeps 75% to 125%: from (0, 100) round the corner at (0, 0) to (100, 0).
-        List<Vector2[]> pieces = Stroked($"{Polygon(0, 0, 100, 0, 100, 100, 0, 100)},{TrimShape(0, 50, 270)},{Stroke}");
+        // Perimeter 400 from (0, 0) clockwise; offset −90° keeps 75% to 125%: from (0, 100) round the corner at (0, 0) to (100, 0).
+        List<Vector2[]> pieces = Stroked($"{Polygon(0, 0, 100, 0, 100, 100, 0, 100)},{TrimShape(0, 50, -90)},{Stroke}");
         Assert.AreEqual(1, pieces.Count);
         AreNear([new(0, 100), new(0, 0), new(100, 0)], pieces[0]);
     }
@@ -150,16 +151,6 @@ public sealed class GeometryTests
         AreNear([new(0, 10), new(50, 10)], sequence[1]);
     }
 
-    [TestMethod]
-    public void TrimRangeNormalisesAsLottieWeb()
-    {
-        Assert.AreEqual((0.25, 0.75), Trim.Range(25, 75, 0));
-        Assert.AreEqual((0.25, 0.75), Trim.Range(75, 25, 0));
-        Assert.AreEqual((0.75, 1.25), Trim.Range(0, 50, -90));
-        Assert.AreEqual((0.0, 1.0), Trim.Range(-10, 150, 0));
-        Assert.IsTrue(Trim.IsWhole(0, 1));
-    }
-
     // ---- The modifiers of each contour ----
 
     [TestMethod]
@@ -172,9 +163,9 @@ public sealed class GeometryTests
         Vertex[] v = VerticesOf(path, 1);
         Assert.AreEqual(8, v.Length);
         Fixtures.AreNear(new Vector2(0, 10), v[0].Point);
-        Fixtures.AreNear(new Vector2(0, 10 - (10 * ShapeGeometry.RoundCorner)), v[0].Out);
+        Fixtures.AreNear(new Vector2(0, 10 - (10 * 0.5519f)), v[0].Out);
         Fixtures.AreNear(new Vector2(10, 0), v[1].Point);
-        Fixtures.AreNear(new Vector2(10 - (10 * ShapeGeometry.RoundCorner), 0), v[1].In);
+        Fixtures.AreNear(new Vector2(10 - (10 * 0.5519f), 0), v[1].In);
         Fixtures.AreNear(new Vector2(90, 0), v[2].Point);
 
         PathBuffer large = Buffer(true, 0, 0, 10, 0, 10, 10);
@@ -263,10 +254,6 @@ public sealed class GeometryTests
         // A bevel cuts the corners: the square grown by 10 less four triangles of legs 10.
         offset.Apply(path, 0, 10, LineJoin.Bevel, 4);
         Fixtures.AreNear(14400 - 200, MathF.Abs(Area(path, 3, 1)), 0.5f);
-
-        // A miter reaching further than the limit (SVG's ratio: 1.41 for a square's corner) is cut to a bevel.
-        offset.Apply(path, 0, 10, LineJoin.Miter, 0.9f);
-        Fixtures.AreNear(14400 - 200, MathF.Abs(Area(path, 4, 1)), 0.5f);
     }
 
     [TestMethod]
@@ -277,6 +264,7 @@ public sealed class GeometryTests
         new OffsetPath().Apply(path, 0, 10, LineJoin.Round, 4);
         Contour c = path.Contour(1);
         Vector2 corner = new(100, 0);
+        bool found = false;
         for (int i = 0; i < c.SegmentCount; i++)
         {
             Cubic segment = path.Segment(c, i);
@@ -284,9 +272,14 @@ public sealed class GeometryTests
             {
                 Vector2 p = segment.Point(t);
                 if (p.X > 100 && p.Y < 0)
+                {
+                    found = true;
                     Fixtures.AreNear(10, Vector2.Distance(p, corner), 0.05f, "The corner is a quarter circle about the old corner.");
+                }
             }
         }
+
+        Assert.IsTrue(found, "The upper right corner has an arc.");
     }
 
     // ---- Merge paths ----

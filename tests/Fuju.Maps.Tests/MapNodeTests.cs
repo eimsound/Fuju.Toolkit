@@ -59,7 +59,7 @@ public sealed class MapNodeTests
     [TestMethod]
     public void TheCameraIsClampedToTheZoomRange()
     {
-        using UITest ui = Mount(new MapCamera(new LngLat(0, 0), 3), out MapNode map);
+        MapNode map = MapsUI.Map(TestWorld.Style(), TestWorld.Loader());
         map.ZoomRange = (2, 5);
         map.Camera = new MapCamera(new LngLat(0, 0), 9);
         Assert.AreEqual(5, map.Camera.Zoom);
@@ -94,17 +94,17 @@ public sealed class MapNodeTests
     }
 
     [TestMethod]
-    public void PinchingZoomsAndTwoFingersTurningTheMapClockwiseTurnsItsBearingDown()
+    public void PinchingZoomsAndRotatesAboutTheCenter()
     {
         using UITest ui = Mount(new MapCamera(new LngLat(10, 20), 4), out MapNode map);
         ui.Pinch(map, 2, rotation: MathF.PI / 6);
-        ui.AdvanceTime(TimeSpan.FromSeconds(1));
         Assert.AreEqual(5, map.Camera.Zoom, 0.05, "Twice as far apart is one level in.");
-        // PinchEventArgs.Rotation is clockwise on the screen; the ground turns with the fingers, so north, which is bearing
-        // degrees anticlockwise of up, ends up 30 degrees more clockwise: the bearing is 30 degrees less.
-        double bearing = map.Camera.Bearing;
-        Assert.AreEqual(-30, bearing > 180 ? bearing - 360 : bearing, 0.5);
-        Assert.AreEqual(10, map.Camera.Center.Longitude, 0.01, "The fingers turn about the centre of the map, which stays put.");
+        Assert.AreEqual(-30, map.Camera.Bearing, 0.5, "A clockwise turn of the ground reduces the bearing.");
+        Assert.AreEqual(10, map.Camera.Center.Longitude, 0.01);
+        Assert.AreEqual(20, map.Camera.Center.Latitude, 0.01);
+
+        ui.Pinch(map, 1.5f, rotation: -MathF.PI / 4);
+        Assert.AreEqual(15, map.Camera.Bearing, 0.5, "A counterclockwise turn adds to the previous bearing.");
     }
 
     [TestMethod]
@@ -115,15 +115,6 @@ public sealed class MapNodeTests
         MapCamera pinched = map.Camera;
         ui.Swipe(map, 60, 0);
         Assert.IsTrue(map.Camera.Center.Longitude < pinched.Center.Longitude, "The touch of the pinch's fingers is forgotten.");
-    }
-
-    [TestMethod]
-    public void PinchingTheOtherWayTurnsTheBearingUp()
-    {
-        using UITest ui = Mount(new MapCamera(new LngLat(10, 20), 4), out MapNode map);
-        ui.Pinch(map, 1.5f, rotation: -MathF.PI / 4);
-        ui.AdvanceTime(TimeSpan.FromSeconds(1));
-        Assert.AreEqual(45, map.Camera.Bearing, 0.5);
     }
 
     [TestMethod]
@@ -143,21 +134,22 @@ public sealed class MapNodeTests
     {
         using UITest ui = Mount(new MapCamera(new LngLat(10, 20), 4), out MapNode map);
         ui.Focus(map);
+        TimeSpan step = TimeSpan.FromMilliseconds(350); // A 300 ms keyboard ease plus its first and last ticks.
         ui.Press(Key.ArrowRight);
-        ui.AdvanceTime(TimeSpan.FromSeconds(1));
+        ui.AdvanceTime(step);
         Assert.IsTrue(map.Camera.Center.Longitude > 10, "Right pans east.");
         Assert.AreEqual(20, map.Camera.Center.Latitude, 0.01);
         ui.Press(Key.ArrowUp);
-        ui.AdvanceTime(TimeSpan.FromSeconds(1));
+        ui.AdvanceTime(step);
         Assert.IsTrue(map.Camera.Center.Latitude > 20, "Up pans north.");
         ui.Press(Key.FromCodePoint('+'));
-        ui.AdvanceTime(TimeSpan.FromSeconds(1));
+        ui.AdvanceTime(step);
         Assert.AreEqual(5, map.Camera.Zoom, 1e-6);
         ui.Press(Key.ArrowRight, KeyModifiers.Shift);
-        ui.AdvanceTime(TimeSpan.FromSeconds(1));
+        ui.AdvanceTime(step);
         Assert.AreEqual(15, map.Camera.Bearing, 1e-6, "Shift with right turns by 15 degrees.");
         ui.Press(Key.FromCodePoint('-'));
-        ui.AdvanceTime(TimeSpan.FromSeconds(1));
+        ui.AdvanceTime(step);
         Assert.AreEqual(4, map.Camera.Zoom, 1e-6);
     }
 
@@ -166,11 +158,11 @@ public sealed class MapNodeTests
     {
         using UITest ui = Mount(new MapCamera(new LngLat(10, 20), 4), out MapNode map);
         map.Camera = new MapCamera(new LngLat(11, 21), 5);
-        ui.AdvanceTime(TimeSpan.FromSeconds(2));
+        ui.RunAnimations();
         Assert.AreEqual(0, ui.Announcements.Count);
         ui.Scroll(map, 0, -120);
         Assert.AreEqual(0, ui.Announcements.Count, "Not before the camera has settled.");
-        ui.AdvanceTime(TimeSpan.FromSeconds(2));
+        ui.RunAnimations();
         Assert.AreEqual(1, ui.Announcements.Count);
         Assert.AreEqual(new Announcement(MapStrings.Current.FormatCamera(map.Camera), LiveRegion.Polite), ui.Announcements[0]);
     }
@@ -181,7 +173,7 @@ public sealed class MapNodeTests
     public void PanningFramesOverLoadedTilesAllocateNothing()
     {
         using UITest ui = Mount(new MapCamera(new LngLat(10, 20), 4), out MapNode map);
-        ui.AdvanceTime(TimeSpan.FromSeconds(2));
+        ui.RunAnimations();
         MapCamera start = map.Camera;
         Allocations.AssertNone(20, i =>
         {

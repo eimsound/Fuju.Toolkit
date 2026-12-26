@@ -20,8 +20,7 @@ public sealed class DrawingTests
         AssertLandEverywhere(TestWorld.Loader(TestWorld.Tile()), bearing, zoom);
     }
 
-    // Only tiles of level 12 and above never arrive: an ancestor stands in for each tile of the view, drawn in the
-    // tile's place, rotated with the map.
+    // Tiles above level 12 never arrive. Their ancestors fill the view as the map turns.
     [TestMethod]
     [DataRow(40.0, 15.5)]
     [DataRow(-25.0, 14.2)]
@@ -44,11 +43,10 @@ public sealed class DrawingTests
         using UITest ui = UITest.Mount(() => map, s_size);
         if (firstSeenAt is not null)
         {
-            ui.AdvanceTime(TimeSpan.FromSeconds(2)); // The level 12 tiles load; the zoom then leaves them as stand-ins.
             map.Camera = new MapCamera(new LngLat(2.3522, 48.8566), zoom, bearing);
+            ui.RunUntilIdle();
         }
 
-        ui.AdvanceTime(TimeSpan.FromSeconds(2));
         Image image = ui.Capture();
         Pixel land = Pixel.Of(Color.Hex(0x88AA66));
         int bad = 0;
@@ -84,7 +82,6 @@ public sealed class DrawingTests
         map.Renderer.DecodesInBackground = false; // Tiles are decoded where they arrive: no thread pool to wait for.
         map.Camera = new MapCamera(new LngLat(0, 0), 0, bearing);
         using UITest ui = UITest.Mount(() => map, s_size);
-        ui.AdvanceTime(TimeSpan.FromSeconds(1));
         Image image = ui.Capture();
         Pixel red = Pixel.Of(Color.Hex(0xFF0000)), white = Pixel.Of(Color.White);
         // Across the line, from its centre at (200, 150): along x for a bearing of 0, along y for 90.
@@ -92,57 +89,32 @@ public sealed class DrawingTests
         for (int across = -14; across <= 14; across++)
         {
             int distance = Math.Abs(across);
-            Pixel expected = distance is >= 6 and <= 8 ? red : distance is <= 4 or >= 10 ? white : At(across);
-            if (distance is >= 6 and <= 8 or <= 4 or >= 10)
-                Assert.IsTrue(Pixel.Distance(At(across), expected) < 8, $"{across} px across: {At(across)}");
+            if (distance is 5 or 9)
+                continue; // Antialiased edges.
+            Pixel expected = distance is >= 6 and <= 8 ? red : white;
+            Assert.IsTrue(Pixel.Distance(At(across), expected) < 8, $"{across} px across: {At(across)}");
         }
     }
 
-    // A line's width is in screen pixels (v8.json paint_line line-width), so the map strokes it with Fuju's non-scaling
-    // stroke: the stroke it hands over keeps its width and pattern while the map zooms, and Fuju moves its outline to each
-    // new scale instead of stroking the line again.
+    // MapLibre expresses line-dasharray in line widths. A four-pixel line with [2, 1] keeps an
+    // eight-pixel dash and a four-pixel gap as the tile scales.
     [TestMethod]
-    public void AZoomKeepsALinesPixelWidthWithoutStrokingItAgain()
+    public void ZoomPreservesStrokeWidthAndDashesInLineWidths()
     {
         const string style = """
             { "version": 8, "sources": { "w": { "type": "vector", "tiles": ["t://{z}/{x}/{y}"] } },
               "layers": [
-                { "id": "road", "type": "line", "source": "w", "source-layer": "roads",
-                  "paint": { "line-color": "#ff0000", "line-width": 3 } } ] }
-            """;
-        byte[] tile = Proto.Tile(Proto.Layer("roads", 2, [Proto.Command(1, 1), Proto.ZigZag(2048), Proto.ZigZag(-100), Proto.Command(2, 1), 0, Proto.ZigZag(4296)]));
-        MapNode map = MapsUI.Map(MapStyle.Parse(style), TestWorld.Loader(tile));
-        map.Renderer.DecodesInBackground = false;
-        map.Camera = new MapCamera(new LngLat(0, 0), 0.2);
-        using UITest ui = UITest.Mount(() => map, s_size, new TestOptions { PaintsIntoSink = true });
-        ui.AdvanceTime(TimeSpan.FromSeconds(1));
-        for (int step = 0; step < 6; step++)
-        {
-            map.Camera = new MapCamera(new LngLat(0, 0), 0.2 + step * 0.15);
-            ui.RunUntilIdle();
-            string drawn = ui.Sink.Describe();
-            StringAssert.Contains(drawn, "stroke=3 nonScaling=1", $"zoom {0.2 + step * 0.15}");
-        }
-    }
-
-    // line-dasharray (v8.json paint_line): dash and gap lengths in line widths, so [2, 1] on a line 4 pixels wide is
-    // 8 pixels on and 4 off.
-    [TestMethod]
-    public void ADashArrayCutsTheLineInLineWidths()
-    {
-        const string style = """
-            { "version": 8, "sources": { "w": { "type": "vector", "tiles": ["t://{z}/{x}/{y}"] } },
-              "layers": [
-                { "id": "bg", "type": "background", "paint": { "background-color": "#ffffff" } },
                 { "id": "road", "type": "line", "source": "w", "source-layer": "roads",
                   "paint": { "line-color": "#ff0000", "line-width": 4, "line-dasharray": [2, 1] } } ] }
             """;
         byte[] tile = Proto.Tile(Proto.Layer("roads", 2, [Proto.Command(1, 1), Proto.ZigZag(2048), Proto.ZigZag(-100), Proto.Command(2, 1), 0, Proto.ZigZag(4296)]));
         MapNode map = MapsUI.Map(MapStyle.Parse(style), TestWorld.Loader(tile));
         map.Renderer.DecodesInBackground = false;
-        map.Camera = new MapCamera(new LngLat(0, 0), 0);
+        map.Camera = new MapCamera(new LngLat(0, 0), 0.2);
         using UITest ui = UITest.Mount(() => map, s_size, new TestOptions { PaintsIntoSink = true });
-        ui.AdvanceTime(TimeSpan.FromSeconds(1));
+        StringAssert.Contains(ui.Sink.Describe(), "stroke=4 nonScaling=1 dash=8,4@");
+        map.Camera = new MapCamera(new LngLat(0, 0), 0.95);
+        ui.RunUntilIdle();
         StringAssert.Contains(ui.Sink.Describe(), "stroke=4 nonScaling=1 dash=8,4@");
     }
 
@@ -164,7 +136,7 @@ public sealed class DrawingTests
             map.Renderer.DecodesInBackground = false;
             map.Camera = new MapCamera(new LngLat(0, 0), 0);
             using UITest ui = UITest.Mount(() => map, s_size, new TestOptions { PaintsIntoSink = true });
-            ui.AdvanceTime(TimeSpan.FromSeconds(2));
+            ui.RunAnimations();
             return ui.Sink.Describe();
         }
 
@@ -188,7 +160,7 @@ public sealed class DrawingTests
         map.Renderer.DecodesInBackground = false;
         map.Camera = new MapCamera(new LngLat(0, 0), 0);
         using UITest ui = UITest.Mount(() => map, s_size);
-        ui.AdvanceTime(TimeSpan.FromSeconds(2));
+        ui.RunAnimations();
         Allocations.AssertNone(20, i =>
         {
             map.Camera = new MapCamera(new LngLat(i * 0.5, 0), 0);
@@ -210,7 +182,6 @@ public sealed class DrawingTests
         map.Renderer.DecodesInBackground = false; // Tiles are decoded where they arrive: no thread pool to wait for.
         map.Camera = new MapCamera(new LngLat(0, 0), 1);
         using UITest ui = UITest.Mount(() => map, s_size);
-        ui.AdvanceTime(TimeSpan.FromSeconds(1));
         Allocations.AssertNone(20, i =>
         {
             map.Camera = new MapCamera(new LngLat(i * 0.1, 0), 1, i * 3);

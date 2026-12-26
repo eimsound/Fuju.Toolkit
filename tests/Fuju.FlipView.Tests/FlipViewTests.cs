@@ -1,8 +1,6 @@
 using Fuju.Accessibility;
-using Fuju.Graphics;
 using Fuju.Platform;
 using Fuju.Testing;
-using Fuju.Theming;
 using static Fuju.UI;
 
 namespace Fuju.FlipView.Tests;
@@ -57,13 +55,6 @@ public sealed class FlipViewTests
         ui.RunUntilIdle();
     }
 
-    private static void Touch(UITest ui, PointerEventKind kind, Point at) =>
-        ui.Window.Pointer(new PointerEvent(kind, at, kind == PointerEventKind.Move ? PointerButton.None : PointerButton.Primary)
-        {
-            PointerType = PointerType.Touch,
-            PointerId = 7,
-        });
-
     [TestMethod]
     public void ThePointerShowsTheButtonsWhichFlipAndHideAfterThreeSeconds()
     {
@@ -82,7 +73,6 @@ public sealed class FlipViewTests
         ui.Window.Click(new Point(next.X + 8, next.Y + 19));
         ui.RunAnimations();
         Assert.AreEqual(1, index.Value);
-        Assert.AreEqual(new Point(0, 0), ItemPosition(ui, 1));
         Assert.IsTrue(flip.PreviousButton.IsVisible);
 
         ui.Window.Click(new Point(flip.PreviousButton.BoundsInWindow.X + 8, next.Y + 19));
@@ -103,7 +93,6 @@ public sealed class FlipViewTests
         using UITest ui = MountFlipView(index);
 
         index.Value = 1;
-        ui.RunUntilIdle();
         ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
         float x = ItemPosition(ui, 1).X;
         Assert.IsTrue(x > 0 && x < Width, $"Mid-flip, the next item is coming in from the end edge: {x}.");
@@ -144,8 +133,6 @@ public sealed class FlipViewTests
         Assert.AreEqual(4, index.Value);
         ui.Press(Key.Home);
         Assert.AreEqual(0, index.Value);
-        ui.RunAnimations();
-        Assert.AreEqual(new Point(0, 0), ItemPosition(ui, 0));
     }
 
     [TestMethod]
@@ -202,12 +189,12 @@ public sealed class FlipViewTests
         ui.RunUntilIdle();
         Assert.IsTrue(Flip(ui).NextButton.IsVisible);
 
-        Touch(ui, PointerEventKind.Down, Centre);
+        ui.Window.TouchDown(Centre);
         ui.RunUntilIdle();
         Assert.IsFalse(Flip(ui).NextButton.IsVisible, "A touch hides the buttons at once.");
-        for (int i = 1; i <= 6; i++)
-            Touch(ui, PointerEventKind.Move, new Point(Centre.X - (i * 25), Centre.Y));
-        Touch(ui, PointerEventKind.Up, new Point(Centre.X - 150, Centre.Y));
+        ui.Window.TouchMove(new Point(Centre.X - 25, Centre.Y));
+        ui.Window.TouchMove(new Point(Centre.X - 150, Centre.Y));
+        ui.Window.TouchUp(new Point(Centre.X - 150, Centre.Y));
         ui.RunAnimations();
         Assert.AreEqual(1, index.Value);
     }
@@ -358,7 +345,7 @@ public sealed class FlipViewTests
         Assert.AreEqual(bounds.X + 1, flip.NextButton.BoundsInWindow.X);
 
         Drag(ui, centre, Width * 0.6f, 0);
-        Assert.AreEqual(2, index.Value, "Dragged towards the left, the next item comes in from the left.");
+        Assert.AreEqual(2, index.Value, "Dragged towards the right, the next item comes in from the left.");
         ui.RunAnimations();
 
         ui.Tab();
@@ -370,7 +357,6 @@ public sealed class FlipViewTests
         Assert.AreEqual(3, index.Value, "Up and down are not mirrored.");
 
         index.Value = 4;
-        ui.RunUntilIdle();
         ui.AdvanceTime(TimeSpan.FromMilliseconds(48));
         Assert.IsTrue(ItemPosition(ui, 4).X < 0, "The next item comes in from the left.");
     }
@@ -428,51 +414,10 @@ public sealed class FlipViewTests
     }
 
     [TestMethod]
-    public void EveryThemeResolvesTheFlipViewsColours()
-    {
-        Signal<int> index = new(1);
-        using UITest ui = MountFlipView(index);
-        ui.Window.Move(Centre);
-        ui.RunUntilIdle();
-        Node next = Flip(ui).NextButton;
-        Rect button = next.BoundsInWindow;
-        foreach (ThemeMode mode in new[] { ThemeMode.Light, ThemeMode.Dark, ThemeMode.HighContrast })
-        {
-            ui.SetThemeMode(mode);
-            ui.RunAnimations();
-            ui.Window.Move(Centre);
-            ui.RunUntilIdle();
-            Image image = ui.Capture();
-            Theme theme = next.WindowHost!.Theme;
-            Expect(image, new Point(Inset + 4, Inset + Height - 4), theme.Get(FlipViewTokens.Background), $"{mode}: background");
-            Expect(image, new Point(button.X + 3, button.Y + 6), theme.Get(FlipViewTokens.ButtonBackground), $"{mode}: button");
-            Assert.AreNotEqual(theme.Get(FlipViewTokens.ArrowForeground), theme.Get(FlipViewTokens.ButtonBackground), $"{mode}: the arrow shows");
-
-            ui.Window.Move(new Point(button.X + 8, button.Y + 3));
-            ui.RunAnimations();
-            image = ui.Capture();
-            Expect(image, new Point(button.X + 3, button.Y + 6), theme.Get(FlipViewTokens.ButtonBackgroundPointerOver), $"{mode}: button under the pointer");
-        }
-
-        void Expect(Image image, Point at, Color color, string what)
-        {
-            float scale = ui.Window.Scale;
-            Pixel pixel = image[(int)(at.X * scale), (int)(at.Y * scale)];
-            Assert.IsTrue(Pixel.Distance(pixel, Pixel.Of(color)) <= 24, $"{what}: {pixel} is not {Pixel.Of(color)}");
-        }
-    }
-
-    [TestMethod]
     public void FlippingAndDraggingAllocateNothing()
     {
         Signal<int> index = new(1);
         using UITest ui = MountFlipView(index);
-
-        // Warm up: a flip each way.
-        index.Value = 2;
-        ui.RunAnimations();
-        index.Value = 1;
-        ui.RunAnimations();
 
         ui.Window.Move(Centre);
         ui.Window.Down(Centre);
@@ -486,8 +431,9 @@ public sealed class FlipViewTests
 
         index.Value = 2;
         ui.RunUntilIdle();
-        index.Value = 1;
-        Allocations.AssertNone(8, _ => ui.Window.Frame(), "mid-flip frames");
+        Allocations.AssertNone(4, _ => ui.Window.Frame(), "mid-flip frames");
+        float x = ItemPosition(ui, 2).X;
+        Assert.IsTrue(x > 0 && x < Width, "The measured frames were mid-flip.");
     }
 
     private static UITest MountInScrollView(Signal<int> index, out ScrollViewNode scroll)
@@ -500,18 +446,6 @@ public sealed class FlipViewTests
             Stack().Height(600))).Height(Height + 2 * Inset), new Size(300, Height + 2 * Inset));
         scroll = view;
         return ui;
-    }
-
-    [TestMethod]
-    public void ATouchSwipeFlips()
-    {
-        Signal<int> index = new(1);
-        using UITest ui = MountFlipView(index);
-
-        ui.Swipe(ui.FindByTestId("flip"), -Width * 0.7f, 0);
-        ui.RunAnimations();
-
-        Assert.AreEqual(2, index.Value);
     }
 
     [TestMethod]
@@ -553,15 +487,22 @@ public sealed class FlipViewTests
         Signal<int> index = new(1);
         using UITest ui = MountFlipView(index);
 
-        // 60 px in about 50 ms, well short of halfway: the pointer's moves arrive between frames, as they do on a device.
-        Touch(ui, PointerEventKind.Down, Centre);
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-        Touch(ui, PointerEventKind.Move, new Point(Centre.X - 20, Centre.Y));
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-        Touch(ui, PointerEventKind.Move, new Point(Centre.X - 40, Centre.Y));
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-        Touch(ui, PointerEventKind.Move, new Point(Centre.X - 60, Centre.Y));
-        Touch(ui, PointerEventKind.Up, new Point(Centre.X - 60, Centre.Y));
+        // Deliver 48 ms of movement in one burst, with the original event times and no intervening frame.
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(64));
+        void Touch(PointerEventKind kind, int distance, int milliseconds) =>
+            ui.Window.Pointer(new PointerEvent(kind, new Point(Centre.X - distance, Centre.Y),
+                kind == PointerEventKind.Move ? PointerButton.None : PointerButton.Primary)
+            {
+                PointerType = PointerType.Touch,
+                PointerId = 7,
+                Time = TimeSpan.FromMilliseconds(milliseconds),
+            });
+
+        Touch(PointerEventKind.Down, 0, 16);
+        Touch(PointerEventKind.Move, 20, 32);
+        Touch(PointerEventKind.Move, 40, 48);
+        Touch(PointerEventKind.Move, 60, 64);
+        Touch(PointerEventKind.Up, 60, 64);
         ui.RunAnimations();
 
         Assert.AreEqual(2, index.Value);

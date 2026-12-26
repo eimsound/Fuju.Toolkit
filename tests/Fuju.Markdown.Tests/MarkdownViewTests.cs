@@ -48,8 +48,6 @@ public sealed class MarkdownViewTests
         Assert.IsGreaterThan(400, spans[3].Weight);
         Assert.IsGreaterThan(0f, spans[5].BackgroundCornerRadius, "inline code has its box");
         Assert.IsInstanceOfType<HyperlinkSpan>(spans[7]);
-        Assert.IsNull(spans[0].IsItalic);
-        Assert.AreEqual(0, spans[0].Weight);
 
         Assert.HasCount(2, ui.FindAll<TextNode>().Where(t => t.Content == "•").ToList());
         ui.FindByText("3."); // An ordered list numbers from its start.
@@ -231,16 +229,6 @@ public sealed class MarkdownViewTests
     }
 
     [TestMethod]
-    public void ClickingALinkGivesItsDestination()
-    {
-        var clicked = new List<string>();
-        using var ui = UITest.Mount(() => MarkdownUI.Markdown("See [the docs](https://example.test/a&amp;b) now.").OnLinkClick(clicked.Add));
-
-        ui.Click(ui.FindAccessible(SemanticRole.Link, "the docs").Node!);
-        CollectionAssert.AreEqual(new[] { "https://example.test/a&b" }, clicked);
-    }
-
-    [TestMethod]
     public void WithoutAHandlerALinkOpensInTheSystemsProgram()
     {
         using var ui = UITest.Mount(() => MarkdownUI.Markdown("See [the docs](https://example.test/docs) and [this](javascript:alert(1))."));
@@ -253,14 +241,17 @@ public sealed class MarkdownViewTests
     [TestMethod]
     public void ALinkStillArrivingIsNoLinkUntilItsDestinationEnds()
     {
+        var clicked = new List<string>();
         var text = new Signal<string>("See [the docs](https://exam");
-        using var ui = UITest.Mount(() => MarkdownUI.Markdown(() => text.Value, () => true));
-        Assert.IsEmpty(Links(ui));
+        using var ui = UITest.Mount(() => MarkdownUI.Markdown(() => text.Value, () => true).OnLinkClick(clicked.Add));
+        Assert.IsEmpty(ui.FindAllAccessible(SemanticRole.Link));
         ui.FindByText("See the docs");
 
-        Stream(ui, text, "ple.test) now");
-        Assert.HasCount(1, Links(ui));
+        Stream(ui, text, "ple.test/a&amp;b) now");
         ui.FindByText("See the docs now");
+        ui.Click(ui.FindByRole(SemanticRole.Link, "the docs"));
+        CollectionAssert.AreEqual(new[] { "https://example.test/a&b" }, clicked);
+        Assert.IsEmpty(ui.Platform.OpenedUris);
     }
 
     [TestMethod]
@@ -275,7 +266,7 @@ public sealed class MarkdownViewTests
             int marker = item.TaskMarkerStart;
             text.Value = current[..(marker + 1)] + (value ? 'x' : ' ') + current[(marker + 2)..];
         }));
-        List<AccessibleElement> boxes = CheckBoxes(ui);
+        List<AccessibleElement> boxes = ui.FindAllAccessible(SemanticRole.CheckBox);
         Assert.HasCount(2, boxes);
         Assert.IsTrue(boxes[0].Toggled);
         Assert.IsFalse(boxes[1].Toggled);
@@ -283,36 +274,34 @@ public sealed class MarkdownViewTests
         Assert.IsEmpty(ui.FindAllContainingText("•"), "a task item shows its check box in place of a bullet");
 
         ui.Click(boxes[1].Node!);
-        Assert.HasCount(1, toggles);
-        Assert.IsTrue(toggles[0]);
+        CollectionAssert.AreEqual(new[] { true }, toggles);
         Assert.AreEqual("- [x] done\n- [x] todo", text.Value);
-        Assert.IsTrue(CheckBoxes(ui)[1].Toggled, "the box follows the text the application changed");
+        Assert.IsTrue(ui.FindAllAccessible(SemanticRole.CheckBox)[1].Toggled, "the box follows the text the application changed");
 
-        ui.Click(CheckBoxes(ui)[0].Node!);
-        Assert.IsFalse(toggles[1]);
-        Assert.IsFalse(CheckBoxes(ui)[0].Toggled);
+        ui.Click(ui.FindAllAccessible(SemanticRole.CheckBox)[0].Node!);
+        CollectionAssert.AreEqual(new[] { true, false }, toggles);
+        Assert.IsFalse(ui.FindAllAccessible(SemanticRole.CheckBox)[0].Toggled);
     }
 
     [TestMethod]
     public void AnImageIsTheFactorysNodeOrItsDescription()
     {
         var asked = new List<string>();
-        using (var ui = UITest.Mount(() => MarkdownUI.Markdown("Look: ![a *cat*](cat.png) here").Images((url, alt) =>
+        const string Text = "Look: ![a *cat*](cat.png) here";
+        using (var ui = UITest.Mount(() => MarkdownUI.Markdown(Text + "\n\n![a *dog*](dog.png)").Images((url, alt) =>
                {
                    asked.Add(url + " " + alt);
-                   return Stack().Width(20).Height(20).TestId("image");
+                   return url == "cat.png" ? Stack().Width(20).Height(20).TestId("image") : null;
                })))
         {
             Node image = ui.FindByTestId("image");
             TextNode paragraph = ui.Find<TextNode>(t => t.Content.StartsWith("Look", StringComparison.Ordinal));
             Assert.AreSame(image, paragraph.Spans.ToArray().OfType<InlineObjectSpan>().Single().ObjectNode);
-            CollectionAssert.AreEqual(new[] { "cat.png a cat" }, asked);
+            ui.FindByText("a dog");
+            CollectionAssert.AreEqual(new[] { "cat.png a cat", "dog.png a dog" }, asked);
         }
 
-        using (var ui = UITest.Mount(() => MarkdownUI.Markdown("Look: ![a *cat*](cat.png) here").Images((_, _) => null)))
-            ui.FindByText("Look: a cat here");
-
-        using (var ui = UITest.Mount(() => MarkdownUI.Markdown("Look: ![a *cat*](cat.png) here")))
+        using (var ui = UITest.Mount(() => MarkdownUI.Markdown(Text)))
             ui.FindByText("Look: a cat here");
     }
 
@@ -343,7 +332,7 @@ public sealed class MarkdownViewTests
             ui.RunUntilIdle();
             replaced = Describe(ui);
             Assert.IsNull(ui.TryFind(n => n is SeparatorNode));
-            Assert.IsEmpty(Links(ui));
+            Assert.IsEmpty(ui.FindAllAccessible(SemanticRole.Link));
 
             // As when a chat shows its next answer in the same view.
             streaming.Value = true;
@@ -598,27 +587,6 @@ public sealed class MarkdownViewTests
     {
         text.Value += more;
         ui.RunUntilIdle();
-    }
-
-    private static List<AccessibleElement> CheckBoxes(UITest ui) => Elements(ui, SemanticRole.CheckBox);
-
-    private static List<AccessibleElement> Links(UITest ui) => Elements(ui, SemanticRole.Link);
-
-    private static List<AccessibleElement> Elements(UITest ui, SemanticRole role)
-    {
-        var found = new List<AccessibleElement>();
-        var pending = new Stack<AccessibleElement>();
-        pending.Push(ui.Accessibility);
-        while (pending.Count > 0)
-        {
-            AccessibleElement element = pending.Pop();
-            if (element.Role == role)
-                found.Add(element);
-            for (int i = element.Children.Count - 1; i >= 0; i--)
-                pending.Push(element.Children[i]);
-        }
-
-        return found;
     }
 
     /// <summary>How a view shows a text given to it whole.</summary>

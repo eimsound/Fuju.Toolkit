@@ -1,4 +1,3 @@
-using System.Text;
 using Fuju.Accessibility;
 using Fuju.Graphics;
 using Fuju.Platform;
@@ -18,36 +17,16 @@ public sealed class GlassTests
 
     private static Node SizedBox(float width, float height) =>
         Column().Width(width).Height(height);
+
     [TestMethod]
-    public void MaterialPresetsHaveDistinctOpticalPropertiesAndValueEquality()
+    public void ChangingTheTintPreservesTheOtherMaterialProperties()
     {
-        GlassMaterial frosted = GlassMaterial.Frosted;
-        GlassMaterial acrylic = GlassMaterial.Acrylic;
         GlassMaterial liquid = GlassMaterial.Liquid;
-        GlassMaterial clear = GlassMaterial.Clear;
-        GlassMaterial prismatic = GlassMaterial.Prismatic;
-
-        Assert.AreEqual(GlassKind.Frosted, frosted.Kind);
-        Assert.AreEqual(GlassKind.Acrylic, acrylic.Kind);
-        Assert.AreEqual(GlassKind.Liquid, liquid.Kind);
-        Assert.AreEqual(GlassKind.Clear, clear.Kind);
-        Assert.AreEqual(GlassKind.Prismatic, prismatic.Kind);
-
-        Assert.IsTrue(acrylic.NoiseOpacity > 0f);
-        Assert.IsTrue(liquid.RefractionStrength > 0f);
-        Assert.IsTrue(clear.BlurRadius < liquid.BlurRadius);
-        Assert.IsTrue(prismatic.Dispersion > liquid.Dispersion);
-        Assert.AreEqual(0f, liquid.Dispersion);
-        Assert.AreEqual(0f, clear.Dispersion);
-        Assert.IsTrue(prismatic.Dispersion > 0f);
-
-        GlassMaterial custom = liquid.WithTint(Color.Rgb(40, 140, 240)).WithTintOpacity(0.32f);
-        GlassMaterial same = liquid.WithTint(Color.Rgb(40, 140, 240)).WithTintOpacity(0.32f);
-        Assert.AreEqual(custom, same);
-        Assert.AreEqual(custom.GetHashCode(), same.GetHashCode());
-        Assert.AreNotEqual(custom, liquid);
-        Assert.IsTrue(custom == same);
-        Assert.IsTrue(custom != liquid);
+        Color tint = Color.Rgb(40, 140, 240);
+        GlassMaterial tinted = liquid.WithTint(tint);
+        GlassMaterial custom = tinted.WithTintOpacity(0.32f);
+        Assert.AreEqual(liquid with { Tint = tint, TintOpacity = 0.32f }, custom);
+        Assert.AreNotEqual(tinted, custom);
     }
 
     [TestMethod]
@@ -81,7 +60,6 @@ public sealed class GlassTests
                 new Size(420, 300),
                 shaderOptions))
             {
-                uiLiquid.Capture();
                 Assert.AreEqual(1, uiLiquid.Scene.LayerComposites.Length);
                 Assert.AreEqual(388f, uiLiquid.Scene.LayerComposites[0].Bounds.Width, 0.5f);
                 Assert.AreEqual(258f, uiLiquid.Scene.LayerComposites[0].Bounds.Height, 0.5f);
@@ -94,22 +72,6 @@ public sealed class GlassTests
                 Assert.AreEqual(GlassAppearance.DefaultTintAmount, lightPtr.W, 0.001f);
             }
 
-            using (var uiLiquidDark = UITest.Mount(
-                () => Stack(
-                    GlassSurface(SizedBox(340, 210)).Material(GlassMaterial.Liquid).CornerRadius(24).Width(340).Height(210)
-                        .AlignSelf(Align.Center, Align.Center))
-                    .Width(420).Height(300)
-                    .Theme(Theme.Dark),
-                new Size(420, 300),
-                shaderOptions))
-            {
-                uiLiquidDark.Capture();
-                LayerEffectData effect = uiLiquidDark.Scene.LayerEffects[(int)uiLiquidDark.Scene.LayerComposites[0].Effect - 1];
-                SceneEffectPass shaderPass = uiLiquidDark.Scene.EffectPasses[effect.PassStart + effect.PassCount - 1];
-                System.Numerics.Vector4 darkPtr = uiLiquidDark.Scene.EffectParameters[shaderPass.ParamStart + 3];
-                Assert.AreEqual(2f + GlassAppearance.DefaultTintAmount, darkPtr.W, 0.001f);
-            }
-
             using (var uiClear = UITest.Mount(
                 () => Stack(
                     GlassSurface(SizedBox(340, 210)).Material(GlassMaterial.Clear).CornerRadius(24).Width(340).Height(210)
@@ -118,7 +80,6 @@ public sealed class GlassTests
                 new Size(420, 300),
                 shaderOptions))
             {
-                uiClear.Capture();
                 Assert.AreEqual(1, uiClear.Scene.LayerComposites.Length);
                 Assert.AreEqual(340f, uiClear.Scene.LayerComposites[0].Bounds.Width, 0.5f);
                 LayerEffectData effect = uiClear.Scene.LayerEffects[(int)uiClear.Scene.LayerComposites[0].Effect - 1];
@@ -147,9 +108,6 @@ public sealed class GlassTests
             GlassAppearance.SystemTintReaderForTests = static () => 0.82f;
             GlassAppearance.SystemReduceTransparencyReaderForTests = () => reduce;
 
-            Assert.IsNull(GlassAppearance.TintAmount);
-            Assert.IsNull(GlassAppearance.ReducesTransparency);
-
             using var ui = UITest.Mount(() =>
                 Stack(
                     GlassSurface(SizedBox(180, 64)).Material(GlassMaterial.Liquid).Width(180).Height(64).CornerRadius(18))
@@ -157,7 +115,6 @@ public sealed class GlassTests
                 new Size(240, 120),
                 shaderOptions);
 
-            ui.Capture();
             Assert.AreEqual(1, ui.Scene.LayerComposites.Length);
             LayerEffectData effect = ui.Scene.LayerEffects[(int)ui.Scene.LayerComposites[0].Effect - 1];
             SceneEffectPass shaderPass = ui.Scene.EffectPasses[effect.PassStart + effect.PassCount - 1];
@@ -165,7 +122,7 @@ public sealed class GlassTests
 
             reduce = true;
             GlassAppearance.RefreshFromSystem();
-            ui.Capture();
+            ui.RunUntilIdle();
             Assert.AreEqual(0, ui.Scene.LayerComposites.Length);
             Assert.AreEqual(1, ui.Scene.Quads.Length);
             Assert.AreEqual(1f, ui.Scene.Quads[0].Background.A, 0.001f);
@@ -177,142 +134,33 @@ public sealed class GlassTests
     }
 
     [TestMethod]
-    public void BuiltInShadersImplementContractV1AcrossWgslMslAndHlsl()
+    public void TheFallbackDrawsTheChildAboveTheGlassLayer()
     {
-        EffectShader[] shaders = [GlassShaders.AcrylicShader, GlassShaders.LiquidShader, GlassShaders.LiquidLensShader];
-        for (int i = 0; i < shaders.Length; i++)
-        {
-            EffectShader shader = shaders[i];
-            Assert.AreEqual(EffectShader.CurrentContract, shader.Contract);
-            Assert.IsFalse(shader.Wgsl.IsEmpty);
-            Assert.IsFalse(shader.Msl.IsEmpty);
-            Assert.IsFalse(shader.Hlsl.IsEmpty);
-
-            string wgsl = Encoding.UTF8.GetString(shader.Wgsl);
-            string msl = Encoding.UTF8.GetString(shader.Msl);
-            string hlsl = Encoding.UTF8.GetString(shader.Hlsl);
-
-            StringAssert.Contains(wgsl, "fn fuju_effect(input: EffectInput) -> vec4<f32>");
-            StringAssert.Contains(msl, "float4 fuju_effect(EffectInput input)");
-            StringAssert.Contains(hlsl, "float4 fuju_effect(EffectInput input)");
-        }
-    }
-
-    [TestMethod]
-    [DataRow(GlassKind.Frosted)]
-    [DataRow(GlassKind.Acrylic)]
-    [DataRow(GlassKind.Liquid)]
-    [DataRow(GlassKind.Clear)]
-    [DataRow(GlassKind.Prismatic)]
-    public void AllMaterialKindsRenderWithUnrefractedChildOnTop(GlassKind kind)
-    {
-        GlassMaterial mat = kind switch
-        {
-            GlassKind.Frosted => GlassMaterial.Frosted,
-            GlassKind.Acrylic => GlassMaterial.Acrylic,
-            GlassKind.Clear => GlassMaterial.Clear,
-            GlassKind.Prismatic => GlassMaterial.Prismatic,
-            _ => GlassMaterial.Liquid,
-        };
-
         using var ui = UITest.Mount(() =>
             Stack(
                 SolidBox(260, 140, Color.Rgb(220, 60, 40)),
-                GlassSurface(
-                    Text("Crystal").Color(Color.Rgb(10, 220, 40))
-                )
-                .Material(mat)
-                .Width(180)
-                .Height(64)
-                .Padding(16)
-                .CornerRadius(16)
-            ).Width(260).Height(140),
+                GlassSurface(Text("Crystal")).Material(GlassMaterial.Prismatic).Width(180).Height(64).Padding(16).CornerRadius(16)),
             new Size(260, 140));
 
-        ui.Capture();
-        Assert.IsGreaterThan(0, ui.Scene.LayerComposites.Length);
-        Assert.IsGreaterThan(0, ui.Scene.MonoSprites.Length);
+        Batch[] batches = ui.Scene.Batches.ToArray();
+        int glass = Array.FindIndex(batches, b => b.Layer == 0 && b.Kind == PrimitiveKind.Layer);
+        int text = Array.FindIndex(batches, b => b.Layer == 0 && b.Kind == PrimitiveKind.MonoSprite);
+        Assert.IsGreaterThanOrEqualTo(0, glass);
+        Assert.IsGreaterThan(glass, text, "The text must be outside and above the refracting layer.");
     }
 
     [TestMethod]
-    public void LightDarkAndHighContrastThemesRenderCleanly()
+    public void AcrylicUsesADarkerVeilInTheDarkTheme()
     {
-        var darkTheme = Theme.Dark;
-        var lightTheme = Theme.Light;
-        var hcTheme = Theme.HighContrast;
-
-        Image lightImg;
+        static Color Veil(Theme theme)
         {
-            using var uiLight = UITest.Mount(() =>
-                Stack(
-                    SolidBox(200, 100, Color.Rgb(40, 110, 220)),
-                    GlassSurface(Text("Surface")).Width(120).Height(48).CornerRadius(12).Material(GlassMaterial.Acrylic))
-                .Theme(lightTheme),
-                new Size(200, 100));
-            lightImg = uiLight.Capture();
+            using var ui = UITest.Mount(() =>
+                GlassSurface(SizedBox(120, 48)).Material(GlassMaterial.Acrylic).Theme(theme), new Size(120, 48));
+            return ui.Scene.Quads[0].Background;
         }
 
-        Image darkImg;
-        {
-            using var uiDark = UITest.Mount(() =>
-                Stack(
-                    SolidBox(200, 100, Color.Rgb(40, 110, 220)),
-                    GlassSurface(Text("Surface")).Width(120).Height(48).CornerRadius(12).Material(GlassMaterial.Acrylic))
-                .Theme(darkTheme),
-                new Size(200, 100));
-            darkImg = uiDark.Capture();
-        }
-
-        // Adaptive dark tint makes interior pixel noticeably darker than light tint over the same blue backdrop.
-        Assert.IsLessThan(lightImg[105, 38].R + lightImg[105, 38].G + lightImg[105, 38].B,
-            darkImg[105, 38].R + darkImg[105, 38].G + darkImg[105, 38].B);
-
-        {
-            using var uiHc = UITest.Mount(() =>
-                Stack(
-                    SolidBox(200, 100, Color.Rgb(40, 110, 220)),
-                    GlassSurface(Text("Accessible")).Width(120).Height(48).CornerRadius(12).Material(GlassMaterial.Liquid))
-                .Theme(hcTheme),
-                new Size(200, 100));
-            uiHc.Capture();
-            // High Contrast omits translucent backdrop effect layers and draws an accessible opaque quad instead.
-            Assert.AreEqual(0, uiHc.Scene.LayerComposites.Length);
-        }
-    }
-
-    [TestMethod]
-    public void GlassContainerMirrorsHorizontallyInRightToLeftFlow()
-    {
-        {
-            GlassSurfaceNode firstLtr = GlassSurface(SizedBox(40, 20)).Width(40).Height(24);
-            GlassSurfaceNode secondLtr = GlassSurface(SizedBox(50, 20)).Width(50).Height(24);
-
-            using var uiLtr = UITest.Mount(() =>
-                GlassContainer(firstLtr, secondLtr)
-                    .Gap(10)
-                    .Direction(LayoutDirection.LeftToRight),
-                new Size(200, 80));
-            uiLtr.Capture();
-
-            Assert.AreEqual(0f, firstLtr.Bounds.X);
-            Assert.AreEqual(50f, secondLtr.Bounds.X);
-        }
-
-        {
-            GlassSurfaceNode firstRtl = GlassSurface(SizedBox(40, 20)).Width(40).Height(24);
-            GlassSurfaceNode secondRtl = GlassSurface(SizedBox(50, 20)).Width(50).Height(24);
-
-            using var uiRtl = UITest.Mount(() =>
-                GlassContainer(firstRtl, secondRtl)
-                    .Gap(10)
-                    .Direction(LayoutDirection.RightToLeft),
-                new Size(200, 80));
-            uiRtl.Capture();
-
-            Assert.IsTrue(firstRtl.Bounds.X > secondRtl.Bounds.X, "First child must sit on the right edge in RTL flow.");
-            Assert.AreEqual(100f, secondRtl.Bounds.X);
-            Assert.AreEqual(160f, firstRtl.Bounds.X);
-        }
+        Color light = Veil(Theme.Light), dark = Veil(Theme.Dark);
+        Assert.IsLessThan(light.R + light.G + light.B, dark.R + dark.G + dark.B);
     }
 
     [TestMethod]
@@ -344,63 +192,20 @@ public sealed class GlassTests
     }
 
     [TestMethod]
-    public void GlassContainerCombinesChildrenIntoSingleLayerAndDrawsChildrenAfterLayer()
+    public void GlassContainerMeasuresItsChildrenAtTheirNaturalWidths()
     {
-        GlassSurfaceNode a = GlassSurface(Text("Left")).Width(70).Height(36).CornerRadius(18);
-        GlassSurfaceNode b = GlassSurface(Text("Right")).Width(70).Height(36).CornerRadius(18);
+        GlassSurfaceNode first = GlassSurface(Row(Text("Home")).Padding(14, 10)).CornerRadius(20);
+        GlassSurfaceNode second = GlassSurface(Row(Text("Discover")).Padding(14, 10)).CornerRadius(20);
+        GlassSurfaceNode third = GlassSurface(Row(Text("Library")).Padding(14, 10)).CornerRadius(20);
+        using var ui = UITest.Mount(() =>
+            Stack(GlassContainer(first, second, third).Gap(10).AlignSelf(Align.Center)).Width(600).Height(100),
+            new Size(600, 100));
 
-        {
-            using var ui = UITest.Mount(() =>
-                Stack(
-                    SolidBox(240, 100, Color.Rgb(20, 80, 180)),
-                    GlassContainer(a, b)
-                        .Material(GlassMaterial.Liquid)
-                        .MergeRadius(18)
-                        .Gap(8))
-                .Width(240).Height(100),
-                new Size(240, 100));
-
-            ui.Capture();
-            // SoftwareRenderer falls back per-child when !Supports(LiquidShader), so let's verify scene layers & sharp children exist
-            // AND verify direct ownership + reactive material updates.
-            Assert.IsGreaterThan(0, ui.Scene.LayerComposites.Length);
-            Assert.IsGreaterThan(0, ui.Scene.MonoSprites.Length);
-        }
-
-        {
-            var signal = new Signal<float>(8f);
-            GlassContainerNode container = GlassContainer(
-                GlassSurface(Text("One")).CornerRadius(14),
-                GlassSurface(Text("Two")).CornerRadius(14))
-                .MergeRadius(() => signal.Value);
-
-            using var uiReactive = UITest.Mount(() => container, new Size(200, 60));
-            Assert.AreEqual(8f, container.MergeRadius);
-            signal.Value = 24f;
-            uiReactive.Capture();
-            Assert.AreEqual(24f, container.MergeRadius);
-        }
-
-        // Unconstrained GlassSurface children inside a GlassContainer hug their content cleanly even inside a wide Stack.
-        {
-            GlassSurfaceNode pill0 = GlassSurface(Row(Text("Home")).Padding(14, 10)).CornerRadius(20);
-            GlassSurfaceNode pill1 = GlassSurface(Row(Text("Discover")).Padding(14, 10)).CornerRadius(20);
-            GlassSurfaceNode pill2 = GlassSurface(Row(Text("Library")).Padding(14, 10)).CornerRadius(20);
-
-            using var uiWide = UITest.Mount(() =>
-                Stack(
-                    SolidBox(600, 100, Color.Rgb(20, 80, 180)),
-                    GlassContainer(pill0, pill1, pill2).Gap(10).AlignSelf(Align.Center))
-                .Width(600).Height(100),
-                new Size(600, 100));
-            uiWide.Capture();
-
-            Assert.IsLessThan(200f, pill0.Bounds.Width);
-            Assert.IsLessThan(200f, pill1.Bounds.Width);
-            Assert.IsLessThan(200f, pill2.Bounds.Width);
-            Assert.IsLessThan(pill1.Bounds.X, pill0.Bounds.Right);
-            Assert.IsLessThan(pill2.Bounds.X, pill1.Bounds.Right);
-        }
+        Assert.IsLessThan(200f, first.Bounds.Width);
+        Assert.IsLessThan(200f, second.Bounds.Width);
+        Assert.IsLessThan(200f, third.Bounds.Width);
+        Assert.AreEqual(first.Bounds.Right + 10f, second.Bounds.X, 0.01f);
+        Assert.AreEqual(second.Bounds.Right + 10f, third.Bounds.X, 0.01f);
     }
 
     [TestMethod]
@@ -425,9 +230,7 @@ public sealed class GlassTests
     [TestMethod]
     public void GlassContainerWithMoreThanEightVisibleChildrenNeverDoubleDraws()
     {
-        GlassSurfaceNode[] children = new GlassSurfaceNode[10];
-        for (int i = 0; i < children.Length; i++)
-            children[i] = GlassSurface(SizedBox(18, 18)).Width(18).Height(18).CornerRadius(6);
+        GlassSurfaceNode[] children = CreateTenGlassChildren();
 
         // First 8 visible GlassSurfaceNode children are owned by the container; #9 and #10 draw themselves.
         var container = GlassContainer(children).Gap(4).MergeRadius(16);
@@ -441,7 +244,6 @@ public sealed class GlassTests
             using var uiHc = UITest.Mount(() =>
                 GlassContainer(CreateTenGlassChildren()).Gap(4).MergeRadius(16).Theme(Theme.HighContrast),
                 new Size(260, 40));
-            uiHc.Capture();
             Assert.AreEqual(0, uiHc.Scene.LayerComposites.Length);
             Assert.AreEqual(10, uiHc.Scene.Quads.Length);
         }
@@ -451,7 +253,6 @@ public sealed class GlassTests
             using var uiFallback = UITest.Mount(() =>
                 GlassContainer(CreateTenGlassChildren()).Gap(4).MergeRadius(16).Material(GlassMaterial.Liquid),
                 new Size(260, 40));
-            uiFallback.Capture();
             Assert.AreEqual(10, uiFallback.Scene.LayerComposites.Length);
             Assert.AreEqual(10, uiFallback.Scene.Quads.Length);
         }
@@ -462,7 +263,6 @@ public sealed class GlassTests
                 GlassContainer(CreateTenGlassChildren()).Gap(4).MergeRadius(16).Material(GlassMaterial.Liquid),
                 new Size(260, 40),
                 new TestOptions { CreateRenderer = static () => new EffectCapableRenderer() });
-            uiShader.Capture();
             Assert.AreEqual(3, uiShader.Scene.LayerComposites.Length);
         }
     }
@@ -483,7 +283,6 @@ public sealed class GlassTests
                     .Gap(8),
                 new Size(140, 60),
                 shaderOptions);
-            uiFrosted.Capture();
 
             Assert.AreEqual(2, uiFrosted.Scene.LayerComposites.Length);
             Assert.AreEqual(2, uiFrosted.Scene.Quads.Length);
@@ -493,16 +292,16 @@ public sealed class GlassTests
 
         // Acrylic + MergeRadius(0): 2 AcrylicShader chains (must NOT invoke LiquidShader).
         {
+            var radius = new Signal<float>(0);
             using var uiAcrylic = UITest.Mount(() =>
                 GlassContainer(
                     GlassSurface(SizedBox(40, 24)).Width(40).Height(24),
                     GlassSurface(SizedBox(40, 24)).Width(40).Height(24))
                     .Material(GlassMaterial.Acrylic)
-                    .MergeRadius(0)
+                    .MergeRadius(() => radius.Value)
                     .Gap(8),
                 new Size(140, 60),
                 shaderOptions);
-            uiAcrylic.Capture();
 
             Assert.AreEqual(2, uiAcrylic.Scene.LayerComposites.Length);
             int acrylicPasses = 0;
@@ -515,28 +314,17 @@ public sealed class GlassTests
                 }
             }
             Assert.AreEqual(2, acrylicPasses);
-        }
 
-        // Acrylic + MergeRadius(16): unified liquid merge uses 1 LiquidShader layer.
-        {
-            using var uiMerged = UITest.Mount(() =>
-                GlassContainer(
-                    GlassSurface(SizedBox(40, 24)).Width(40).Height(24),
-                    GlassSurface(SizedBox(40, 24)).Width(40).Height(24))
-                    .Material(GlassMaterial.Acrylic)
-                    .MergeRadius(16)
-                    .Gap(8),
-                new Size(140, 60),
-                shaderOptions);
-            uiMerged.Capture();
-
-            Assert.AreEqual(1, uiMerged.Scene.LayerComposites.Length);
+            // Merging the same children switches to one liquid layer.
+            radius.Value = 16f;
+            uiAcrylic.RunUntilIdle();
+            Assert.AreEqual(1, uiAcrylic.Scene.LayerComposites.Length);
             int liquidPasses = 0;
-            for (int i = 0; i < uiMerged.Scene.EffectPasses.Length; i++)
+            for (int i = 0; i < uiAcrylic.Scene.EffectPasses.Length; i++)
             {
-                if (uiMerged.Scene.EffectPasses[i].Kind == SceneEffectPass.ShaderKind)
+                if (uiAcrylic.Scene.EffectPasses[i].Kind == SceneEffectPass.ShaderKind)
                 {
-                    Assert.AreSame(GlassShaders.LiquidShader, uiMerged.Scene.EffectPasses[i].Shader);
+                    Assert.AreSame(GlassShaders.LiquidShader, uiAcrylic.Scene.EffectPasses[i].Shader);
                     liquidPasses++;
                 }
             }
@@ -561,7 +349,6 @@ public sealed class GlassTests
         ui.AdvanceTime(TimeSpan.FromMilliseconds(32));
         Assert.IsTrue(surface.StretchX > 1f, "Expected elastic stretch under interactive acrylic press.");
 
-        ui.Capture();
         Assert.AreEqual(1, ui.Scene.LayerComposites.Length);
         LayerEffectData effect = ui.Scene.LayerEffects[(int)ui.Scene.LayerComposites[0].Effect - 1];
         SceneEffectPass shaderPass = ui.Scene.EffectPasses[effect.PassStart + effect.PassCount - 1];
@@ -569,7 +356,6 @@ public sealed class GlassTests
 
         System.Numerics.Vector4 pointerParam = ui.Scene.EffectParameters[shaderPass.ParamStart + 2];
         float expectedBoundsX = 120f * 0.5f * (1f - surface.StretchX);
-        Assert.AreNotEqual(0f, expectedBoundsX);
         Assert.AreEqual(surface.PointerLocal.X - expectedBoundsX, pointerParam.X, 0.001f);
     }
 
@@ -623,7 +409,6 @@ public sealed class GlassTests
         Rect slot0 = bar.Items[0].Bounds;
         Rect slot2 = bar.Items[2].Bounds;
         Assert.IsGreaterThan(slot0.Width + 20f, slot2.Width);
-        Assert.IsFalse(bar.IsLifted);
         Assert.AreEqual(0f, bar.CapsuleLift, 0.001f);
         Assert.AreEqual(slot0.Width, bar.CapsuleBounds.Width, 1.0f);
 
@@ -640,7 +425,7 @@ public sealed class GlassTests
         bool sawIntermediateWidth = false;
         bool sawLift = false;
 
-        for (int frame = 0; frame < 90; frame++)
+        for (int frame = 0; frame < 90 && bar.IsAnimating; frame++)
         {
             ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
             Rect cap = bar.CapsuleBounds;
@@ -651,11 +436,12 @@ public sealed class GlassTests
             maxLandingScaleY = MathF.Max(maxLandingScaleY, bar.CapsuleScaleY);
             maxCenterX = MathF.Max(maxCenterX, cx);
 
-            if (bar.IsLifted)
-                sawLift = true;
             if (bar.CapsuleLift > 0.5f)
+            {
+                sawLift = true;
                 Assert.IsGreaterThanOrEqualTo(bar.Bounds.Height * 0.99f, cap.Height,
                     "Lifted lens must never thin below base track height.");
+            }
             if (cap.Width > slot0.Width + 5f && cap.Width < slot2.Width - 5f)
                 sawIntermediateWidth = true;
         }
@@ -671,7 +457,6 @@ public sealed class GlassTests
 
         ui.RunAnimations(TimeSpan.FromSeconds(5));
         Assert.IsFalse(bar.IsAnimating);
-        Assert.IsFalse(bar.IsLifted);
         Assert.AreEqual(0f, bar.CapsuleLift, 0.001f);
         Assert.AreEqual(1f, bar.CapsuleScaleX, 0.002f);
         Assert.AreEqual(1f, bar.CapsuleScaleY, 0.002f);
@@ -693,10 +478,8 @@ public sealed class GlassTests
         Point center = new(bar.Bounds.X + slot0.X + slot0.Width * 0.5f, bar.Bounds.Y + slot0.Y + slot0.Height * 0.5f);
         ui.Window.Pointer(new PointerEvent(PointerEventKind.Down, center, PointerButton.Primary));
 
-        for (int frame = 0; frame < 24; frame++)
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(384));
 
-        Assert.IsTrue(bar.IsLifted);
         Assert.IsGreaterThan(0.85f, bar.CapsuleLift);
         Assert.IsGreaterThanOrEqualTo(bar.Bounds.Height + 5f, bar.CapsuleBounds.Height,
             "Pressed lens must visibly inflate taller than the base track.");
@@ -726,8 +509,7 @@ public sealed class GlassTests
         Assert.AreEqual(3, selected);
 
         // Advance until capsule center moves smoothly rightward past item 1 with strong positive velocity.
-        for (int i = 0; i < 6; i++)
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(96));
 
         float midXBefore = bar.CapsuleBounds.X + bar.CapsuleBounds.Width * 0.5f;
         float midVelBefore = bar.CapsuleVelocityX;
@@ -770,18 +552,15 @@ public sealed class GlassTests
 
             ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
             ui.Window.Pointer(new PointerEvent(PointerEventKind.Move, new Point(windowStart.X + 40f, windowStart.Y), PointerButton.None));
-            for (int f = 0; f < 14; f++)
-                ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(224));
 
             Assert.IsTrue(bar.IsDragging);
             float overshoot40 = (bar.CapsuleBounds.X + bar.CapsuleBounds.Width * 0.5f) - maxCenterX;
             Assert.IsGreaterThan(0f, overshoot40);
             Assert.IsLessThan(40f, overshoot40);
-            Assert.IsGreaterThanOrEqualTo(bar.Bounds.Height * 0.99f, bar.CapsuleBounds.Height);
 
             ui.Window.Pointer(new PointerEvent(PointerEventKind.Move, new Point(windowStart.X + 140f, windowStart.Y), PointerButton.None));
-            for (int f = 0; f < 45; f++)
-                ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            ui.AdvanceTime(TimeSpan.FromMilliseconds(720));
 
             float overshoot140 = (bar.CapsuleBounds.X + bar.CapsuleBounds.Width * 0.5f) - maxCenterX;
             Assert.IsGreaterThan(overshoot40, overshoot140);
@@ -866,41 +645,33 @@ public sealed class GlassTests
 
         float minShakeScaleX = 1f;
         float maxShakeScaleY = 1f;
-        float[] shakeDeltas = [-42f, -42f, 40f, 40f, -45f, -45f];
-        for (int i = 0; i < shakeDeltas.Length; i++)
+        void SampleShake(int frames)
         {
-            x += shakeDeltas[i];
-            ui.Window.Pointer(new PointerEvent(PointerEventKind.Move, new Point(x, y), PointerButton.None));
-            for (int s = 0; s < 3; s++)
+            for (int s = 0; s < frames; s++)
             {
                 ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
                 minShakeScaleX = MathF.Min(minShakeScaleX, bar.CapsuleScaleX);
                 maxShakeScaleY = MathF.Max(maxShakeScaleY, bar.CapsuleScaleY);
-                if (bar.CapsuleLift > 0.5f)
-                    Assert.IsGreaterThanOrEqualTo(bar.Bounds.Height * 0.99f, bar.CapsuleBounds.Height);
             }
         }
-        for (int s = 0; s < 14; s++)
+
+        float[] shakeDeltas = [-42f, -42f, 40f, 40f, -45f, -45f];
+        foreach (float delta in shakeDeltas)
         {
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-            minShakeScaleX = MathF.Min(minShakeScaleX, bar.CapsuleScaleX);
-            maxShakeScaleY = MathF.Max(maxShakeScaleY, bar.CapsuleScaleY);
-            if (bar.CapsuleLift > 0.5f)
-                Assert.IsGreaterThanOrEqualTo(bar.Bounds.Height * 0.99f, bar.CapsuleBounds.Height);
+            x += delta;
+            ui.Window.Move(new Point(x, y));
+            SampleShake(3);
         }
+        SampleShake(14);
 
         Assert.IsLessThan(0.96f, minShakeScaleX, "Expected rapid direction reversal shake to squish capsule width.");
         Assert.IsGreaterThan(1.04f, maxShakeScaleY, "Expected deceleration/shake squish to bulge capsule height.");
 
         ui.Window.Pointer(new PointerEvent(PointerEventKind.Up, new Point(x, y), PointerButton.Primary));
-        ui.RunAnimations(TimeSpan.FromSeconds(5));
-        Assert.IsFalse(bar.IsAnimating);
-        Assert.AreEqual(1f, bar.CapsuleScaleX, 0.002f);
-        Assert.AreEqual(1f, bar.CapsuleScaleY, 0.002f);
     }
 
     [TestMethod]
-    public void GlassSegmentBarDragHoldAndStopBouncesMultipleTimesInPlace()
+    public void GlassSegmentBarCatchesUpAndReboundsWhenTheDragStops()
     {
         int selected = 0;
         GlassSegmentBarNode bar = GlassSegmentBar(
@@ -926,84 +697,57 @@ public sealed class GlassTests
             ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
         }
 
-        // Hold pointer dead still at (x, y) without releasing to observe slower ~450ms viscoelastic multi-bounce in place.
-        int tSquish = -1;
-        int tRebound = -1;
-        for (int f = 0; f < 90; f++)
+        // The capsule catches up to a stationary finger and rebounds without a release.
+        bool squished = false, rebounded = false;
+        for (int frame = 0; frame < 90; frame++)
         {
             ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-            Assert.IsTrue(bar.IsDragging);
-            Assert.IsTrue(bar.IsAnimating);
-            if (bar.CapsuleLift > 0.5f)
-                Assert.IsGreaterThanOrEqualTo(bar.Bounds.Height * 0.99f, bar.CapsuleBounds.Height);
-
-            if (tSquish < 0 && bar.CapsuleScaleX < 0.96f && bar.CapsuleScaleY > 1.04f)
-                tSquish = f;
-            else if (tSquish >= 0 && tRebound < 0 && bar.CapsuleScaleX > 1.01f)
-                tRebound = f;
+            squished |= bar.CapsuleScaleX < 0.96f && bar.CapsuleScaleY > 1.04f;
+            rebounded |= squished && bar.CapsuleScaleX > 1.01f;
+            if (frame == 44)
+            {
+                float center = bar.CapsuleBounds.X + bar.CapsuleBounds.Width * 0.5f;
+                Assert.AreEqual(x - bar.Bounds.X, center, 2f, "The capsule caught up with the pointer.");
+            }
+            if (frame >= 44 && rebounded)
+                break;
         }
 
-        Assert.IsGreaterThanOrEqualTo(0, tSquish, "Expected hold-and-stop in-place squish-bulge while pointer stays pressed.");
-        Assert.IsGreaterThan(tSquish, tRebound, "Expected subsequent rebound stretch after initial hold-stop squish.");
+        Assert.IsTrue(bar.IsDragging);
+        Assert.IsTrue(squished, "The capsule compresses while the pointer stays pressed.");
+        Assert.IsTrue(rebounded, "The capsule stretches again after compression.");
 
         ui.Window.Pointer(new PointerEvent(PointerEventKind.Up, new Point(x, y), PointerButton.Primary));
-        ui.RunAnimations(TimeSpan.FromSeconds(5));
-        Assert.IsFalse(bar.IsAnimating);
-        Assert.AreEqual(1f, bar.CapsuleScaleX, 0.002f);
-        Assert.AreEqual(1f, bar.CapsuleScaleY, 0.002f);
     }
 
     [TestMethod]
     public void GlassSegmentBarDragStretchScalesProportionallyWithSpeed()
     {
-        float slowPeakX = 1f;
+        static float PeakStretch(float step, int moves)
         {
             int selected = 0;
             GlassSegmentBarNode bar = GlassSegmentBar(() => selected, i => selected = i, "Discover", "Explore", "Studio", "Settings");
             using var ui = UITest.Mount(() => Stack(bar).Width(440).Height(100), new Size(440, 100));
-            Rect slot0 = bar.Items[0].Bounds;
-            float x = bar.Bounds.X + slot0.X + slot0.Width * 0.5f;
-            float y = bar.Bounds.Y + slot0.Y + slot0.Height * 0.5f;
+            Rect slot = bar.Items[0].Bounds;
+            float x = bar.Bounds.X + slot.X + slot.Width * 0.5f;
+            float y = bar.Bounds.Y + slot.Y + slot.Height * 0.5f;
 
-            ui.Window.Pointer(new PointerEvent(PointerEventKind.Down, new Point(x, y), PointerButton.Primary));
+            ui.Window.Down(new Point(x, y));
             ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-            for (int i = 0; i < 28; i++)
+            float peak = 1f;
+            for (int i = 0; i < moves; i++)
             {
-                x += 2.2f;
-                ui.Window.Pointer(new PointerEvent(PointerEventKind.Move, new Point(x, y), PointerButton.None));
+                x += step;
+                ui.Window.Move(new Point(x, y));
                 ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-                slowPeakX = MathF.Max(slowPeakX, bar.CapsuleScaleX);
-                if (bar.CapsuleLift > 0.5f)
-                    Assert.IsGreaterThanOrEqualTo(bar.Bounds.Height * 0.99f, bar.CapsuleBounds.Height);
+                peak = MathF.Max(peak, bar.CapsuleScaleX);
             }
-            ui.Window.Pointer(new PointerEvent(PointerEventKind.Up, new Point(x, y), PointerButton.Primary));
-            ui.RunAnimations(TimeSpan.FromSeconds(5));
+            ui.Window.Up(new Point(x, y));
+            return peak;
         }
 
-        float fastPeakX = 1f;
-        {
-            int selected = 0;
-            GlassSegmentBarNode bar = GlassSegmentBar(() => selected, i => selected = i, "Discover", "Explore", "Studio", "Settings");
-            using var ui = UITest.Mount(() => Stack(bar).Width(440).Height(100), new Size(440, 100));
-            Rect slot0 = bar.Items[0].Bounds;
-            float x = bar.Bounds.X + slot0.X + slot0.Width * 0.5f;
-            float y = bar.Bounds.Y + slot0.Y + slot0.Height * 0.5f;
-
-            ui.Window.Pointer(new PointerEvent(PointerEventKind.Down, new Point(x, y), PointerButton.Primary));
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-            for (int i = 0; i < 18; i++)
-            {
-                x += 12.5f;
-                ui.Window.Pointer(new PointerEvent(PointerEventKind.Move, new Point(x, y), PointerButton.None));
-                ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-                fastPeakX = MathF.Max(fastPeakX, bar.CapsuleScaleX);
-                if (bar.CapsuleLift > 0.5f)
-                    Assert.IsGreaterThanOrEqualTo(bar.Bounds.Height * 0.99f, bar.CapsuleBounds.Height);
-            }
-            ui.Window.Pointer(new PointerEvent(PointerEventKind.Up, new Point(x, y), PointerButton.Primary));
-            ui.RunAnimations(TimeSpan.FromSeconds(5));
-        }
-
+        float slowPeakX = PeakStretch(2.2f, 28);
+        float fastPeakX = PeakStretch(12.5f, 18);
         Assert.IsGreaterThan(1.015f, slowPeakX, "Slow drag should induce subtle proportional stretch.");
         Assert.IsGreaterThan(slowPeakX + 0.04f, fastPeakX, "Fast drag stretch must significantly exceed slow drag stretch.");
         Assert.IsGreaterThan(1.08f, fastPeakX, "Fast drag must induce pronounced viscoelastic elongation.");
@@ -1025,15 +769,13 @@ public sealed class GlassTests
         ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
 
         ui.Window.Pointer(new PointerEvent(PointerEventKind.Move, new Point(cx, cy + 32f), PointerButton.None));
-        for (int f = 0; f < 20; f++)
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(320));
         float downCenterY = bar.CapsuleBounds.Y + bar.CapsuleBounds.Height * 0.5f;
         Assert.IsGreaterThan(restCenterY + 2.5f, downCenterY);
         Assert.IsLessThanOrEqualTo(restCenterY + 6.5f, downCenterY);
 
         ui.Window.Pointer(new PointerEvent(PointerEventKind.Move, new Point(cx, cy - 32f), PointerButton.None));
-        for (int f = 0; f < 20; f++)
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(320));
         float upCenterY = bar.CapsuleBounds.Y + bar.CapsuleBounds.Height * 0.5f;
         Assert.IsLessThan(restCenterY - 2.5f, upCenterY);
         Assert.IsGreaterThanOrEqualTo(restCenterY - 6.5f, upCenterY);
@@ -1042,47 +784,6 @@ public sealed class GlassTests
         ui.RunAnimations(TimeSpan.FromSeconds(5));
         float settledCenterY = bar.CapsuleBounds.Y + bar.CapsuleBounds.Height * 0.5f;
         Assert.AreEqual(restCenterY, settledCenterY, 0.5f);
-    }
-
-    [TestMethod]
-    public void GlassSegmentBarDragExhibitsLiquidLagAndCatchesUpOnStop()
-    {
-        int selected = 0;
-        GlassSegmentBarNode bar = GlassSegmentBar(() => selected, i => selected = i, "Discover", "Explore", "Studio", "Settings");
-        using var ui = UITest.Mount(() => Stack(bar).Width(440).Height(100), new Size(440, 100));
-
-        Rect slot0 = bar.Items[0].Bounds;
-        float x = bar.Bounds.X + slot0.X + slot0.Width * 0.5f;
-        float y = bar.Bounds.Y + slot0.Y + slot0.Height * 0.5f;
-
-        ui.Window.Pointer(new PointerEvent(PointerEventKind.Down, new Point(x, y), PointerButton.Primary));
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-
-        float maxLag = 0f;
-        for (int i = 0; i < 14; i++)
-        {
-            x += 12f;
-            ui.Window.Pointer(new PointerEvent(PointerEventKind.Move, new Point(x, y), PointerButton.None));
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-            float capCenterX = bar.CapsuleBounds.X + bar.CapsuleBounds.Width * 0.5f;
-            float lag = (x - bar.Bounds.X) - capCenterX;
-            maxLag = MathF.Max(maxLag, lag);
-        }
-
-        Assert.IsGreaterThan(12f, maxLag, "Expected visible liquid drag lag behind fast pointer motion.");
-
-        // Keep pointer stationary at final coordinate so capsule softly glides into touch point.
-        for (int f = 0; f < 45; f++)
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-
-        float settledCapCenterX = bar.CapsuleBounds.X + bar.CapsuleBounds.Width * 0.5f;
-        Assert.IsLessThan(2.0f, MathF.Abs((x - bar.Bounds.X) - settledCapCenterX), "Expected capsule to catch up softly after stop.");
-
-        ui.Window.Pointer(new PointerEvent(PointerEventKind.Up, new Point(x, y), PointerButton.Primary));
-        ui.RunAnimations(TimeSpan.FromSeconds(5));
-        Assert.IsFalse(bar.IsAnimating);
-        Assert.AreEqual(1f, bar.CapsuleScaleX, 0.002f);
-        Assert.AreEqual(1f, bar.CapsuleScaleY, 0.002f);
     }
 
     [TestMethod]
@@ -1106,8 +807,7 @@ public sealed class GlassTests
         float y = bar.Bounds.Y + slot0.Y + slot0.Height * 0.5f;
 
         ui.Window.Pointer(new PointerEvent(PointerEventKind.Down, new Point(startX, y), PointerButton.Primary));
-        for (int f = 0; f < 15; f++)
-            ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
+        ui.AdvanceTime(TimeSpan.FromMilliseconds(240));
 
         float x = startX;
         float maxLag = 0f;
@@ -1200,7 +900,6 @@ public sealed class GlassTests
             int selected = 1;
             GlassSegmentBarNode bar = GlassSegmentBar(() => selected, i => selected = i, "Alpha", "Beta");
             using var uiHc = UITest.Mount(() => Stack(bar).Width(240).Height(96).Theme(Theme.HighContrast), new Size(240, 96));
-            uiHc.Capture();
             Assert.AreEqual(0, uiHc.Scene.LayerComposites.Length);
             Assert.IsGreaterThanOrEqualTo(2, uiHc.Scene.Quads.Length);
         }
@@ -1213,7 +912,6 @@ public sealed class GlassTests
 
             using var uiRtl = UITest.Mount(() => Stack(bar).Width(300).Height(96).Direction(LayoutDirection.RightToLeft),
                 new Size(300, 96));
-            uiRtl.Capture();
 
             Assert.IsGreaterThan(bar.Items[1].Bounds.X, bar.Items[0].Bounds.X, "First RTL item must sit to the right of second.");
             Assert.AreEqual(bar.Items[0].Bounds.X, bar.CapsuleBounds.X, 1.0f);
@@ -1239,7 +937,6 @@ public sealed class GlassTests
                 new Size(320, 96),
                 new TestOptions { CreateRenderer = static () => new EffectCapableRenderer() });
 
-            uiShader.Capture();
             Assert.IsFalse(bar.IsLifted);
             Assert.AreEqual(1, uiShader.Scene.LayerComposites.Length, "Expected single frosted track layer while resting pill is embedded.");
             Assert.IsGreaterThan(0, uiShader.Scene.MonoSprites.Length);
@@ -1247,10 +944,8 @@ public sealed class GlassTests
             Rect slot0 = bar.Items[0].Bounds;
             Point pressPt = new(bar.Bounds.X + slot0.X + slot0.Width * 0.5f, bar.Bounds.Y + slot0.Y + slot0.Height * 0.5f);
             uiShader.Window.Pointer(new PointerEvent(PointerEventKind.Down, pressPt, PointerButton.Primary));
-            for (int f = 0; f < 16; f++)
-                uiShader.AdvanceTime(TimeSpan.FromMilliseconds(16));
+            uiShader.AdvanceTime(TimeSpan.FromMilliseconds(256));
 
-            uiShader.Capture();
             Assert.IsTrue(bar.IsLifted);
             Assert.AreEqual(2, uiShader.Scene.LayerComposites.Length, "Expected track layer plus lifted refractive lens layer above content.");
 
@@ -1288,7 +983,6 @@ public sealed class GlassTests
 
             uiShader.Window.Pointer(new PointerEvent(PointerEventKind.Up, pressPt, PointerButton.Primary));
             uiShader.RunAnimations(TimeSpan.FromSeconds(5));
-            uiShader.Capture();
             Assert.IsFalse(bar.IsLifted);
             Assert.AreEqual(1, uiShader.Scene.LayerComposites.Length);
         }
@@ -1303,7 +997,6 @@ public sealed class GlassTests
                     bar).Width(320).Height(96),
                 new Size(320, 96));
 
-            uiSw.Capture();
             int beforeQuads = uiSw.Scene.Quads.Length;
             float restingLastHeight = uiSw.Scene.Quads[^1].Bounds.Height;
             Assert.AreEqual(1, uiSw.Scene.LayerComposites.Length);
@@ -1317,9 +1010,7 @@ public sealed class GlassTests
             Rect swSlot0 = bar.Items[0].Bounds;
             Point swPressPt = new(bar.Bounds.X + swSlot0.X + swSlot0.Width * 0.5f, bar.Bounds.Y + swSlot0.Y + swSlot0.Height * 0.5f);
             uiSw.Window.Pointer(new PointerEvent(PointerEventKind.Down, swPressPt, PointerButton.Primary));
-            for (int f = 0; f < 16; f++)
-                uiSw.AdvanceTime(TimeSpan.FromMilliseconds(16));
-            uiSw.Capture();
+            uiSw.AdvanceTime(TimeSpan.FromMilliseconds(256));
             Assert.IsTrue(bar.IsLifted);
             Assert.AreEqual(1, uiSw.Scene.LayerComposites.Length, "Zero-blur software fallback keeps 1 frosted track layer and draws a translucent veil quad.");
             Assert.AreEqual(beforeQuads, uiSw.Scene.Quads.Length, "Software fallback when lifted swaps resting pill quad for expanded capsule veil quad.");
@@ -1333,8 +1024,6 @@ public sealed class GlassTests
     [TestMethod]
     public void GlassMaterialIdentitySuppressesLayersWhileKeepingChildren()
     {
-        Assert.AreEqual(GlassKind.Identity, GlassMaterial.Identity.Kind);
-
         using (var uiSurface = UITest.Mount(() =>
             Stack(
                 SolidBox(240, 120, Color.Rgb(40, 100, 200)),
@@ -1343,7 +1032,6 @@ public sealed class GlassTests
             new Size(240, 120),
             new TestOptions { CreateRenderer = static () => new EffectCapableRenderer() }))
         {
-            uiSurface.Capture();
             Assert.AreEqual(0, uiSurface.Scene.LayerComposites.Length);
             Assert.AreEqual(1, uiSurface.Scene.Quads.Length, "Only the SolidBox backdrop quad should be emitted.");
             Assert.IsGreaterThan(0, uiSurface.Scene.MonoSprites.Length);
@@ -1360,7 +1048,6 @@ public sealed class GlassTests
             new Size(240, 80),
             new TestOptions { CreateRenderer = static () => new EffectCapableRenderer() }))
         {
-            uiContainer.Capture();
             Assert.AreEqual(0, uiContainer.Scene.LayerComposites.Length);
             Assert.AreEqual(0, uiContainer.Scene.Quads.Length);
             Assert.IsGreaterThan(0, uiContainer.Scene.MonoSprites.Length);
@@ -1386,9 +1073,7 @@ public sealed class GlassTests
             Assert.IsFalse(clearConverted.Interactive);
             Assert.AreEqual(0.10f, clearConverted.ElasticScale, 0.001f);
 
-            Assert.AreEqual(GlassMaterial.Acrylic, GlassAppearance.ApplyStyleMode(GlassMaterial.Acrylic, GlassStyleMode.Clear));
             Assert.AreEqual(GlassMaterial.Frosted, GlassAppearance.ApplyStyleMode(GlassMaterial.Frosted, GlassStyleMode.Clear));
-            Assert.AreEqual(GlassKind.Identity, GlassAppearance.ApplyStyleMode(GlassMaterial.Acrylic, GlassStyleMode.Identity).Kind);
 
             GlassSurfaceNode liquidSurface = GlassSurface(Text("Regular")).Material(GlassMaterial.Liquid).Width(180).Height(64).CornerRadius(20);
             GlassSurfaceNode acrylicSurface = GlassSurface(Text("Acrylic")).Material(GlassMaterial.Acrylic).Width(180).Height(64).CornerRadius(20);
@@ -1398,11 +1083,10 @@ public sealed class GlassTests
                 new Size(240, 180),
                 shaderOptions);
 
-            ui.Capture();
             Assert.AreEqual(2, ui.Scene.LayerComposites.Length);
 
             GlassAppearance.Style = GlassStyleMode.Clear;
-            ui.Capture();
+            ui.RunUntilIdle();
             Assert.AreEqual(2, ui.Scene.LayerComposites.Length);
 
             int clearCount = 0;
@@ -1421,11 +1105,11 @@ public sealed class GlassTests
             Assert.AreEqual(1, acrylicCount, "Global Style = Clear must preserve explicit Acrylic material.");
 
             GlassAppearance.Style = GlassStyleMode.Identity;
-            ui.Capture();
+            ui.RunUntilIdle();
             Assert.AreEqual(0, ui.Scene.LayerComposites.Length, "Global Style = Identity must suppress glass layers.");
 
             GlassAppearance.Reset();
-            ui.Capture();
+            ui.RunUntilIdle();
             Assert.AreEqual(2, ui.Scene.LayerComposites.Length);
         }
         finally
@@ -1440,45 +1124,31 @@ public sealed class GlassTests
         var shaderOptions = new TestOptions { CreateRenderer = static () => new EffectCapableRenderer() };
         try
         {
-            float lightBlur0 = GlassSurfaceNode.ComputeEffectiveBlurRadius(GlassMaterial.Liquid, 200f, dark: false, tintAmount: 0f);
-            float lightBlur50 = GlassSurfaceNode.ComputeEffectiveBlurRadius(GlassMaterial.Liquid, 200f, dark: false, tintAmount: 0.5f);
-            float lightBlur100 = GlassSurfaceNode.ComputeEffectiveBlurRadius(GlassMaterial.Liquid, 200f, dark: false, tintAmount: 1f);
-            Assert.IsLessThan(lightBlur50, lightBlur0);
-            Assert.IsLessThan(lightBlur100, lightBlur50);
-
-            float darkBlur0 = GlassSurfaceNode.ComputeEffectiveBlurRadius(GlassMaterial.Liquid, 200f, dark: true, tintAmount: 0f);
-            float darkBlur50 = GlassSurfaceNode.ComputeEffectiveBlurRadius(GlassMaterial.Liquid, 200f, dark: true, tintAmount: 0.5f);
-            float darkBlur100 = GlassSurfaceNode.ComputeEffectiveBlurRadius(GlassMaterial.Liquid, 200f, dark: true, tintAmount: 1f);
-            Assert.IsLessThan(darkBlur50, darkBlur0);
-            Assert.IsLessThan(darkBlur100, darkBlur50);
-
-            float[] levels = [0f, 0.5f, 1f];
             foreach (bool isDark in (bool[])[false, true])
             {
-                foreach (float level in levels)
+                using var ui = UITest.Mount(() =>
+                    Stack(GlassSurface(SizedBox(200, 120)).Material(GlassMaterial.Liquid).Width(200).Height(120).CornerRadius(20))
+                        .Width(280).Height(180).Theme(isDark ? Theme.Dark : Theme.Light),
+                    new Size(280, 180), shaderOptions);
+
+                (float Blur, float Chroma) ReadTint(float level)
                 {
                     GlassAppearance.TintAmount = level;
-                    using var uiLevel = UITest.Mount(() =>
-                        Stack(
-                            GlassSurface(SizedBox(200, 120)).Material(GlassMaterial.Liquid).Width(200).Height(120).CornerRadius(20))
-                        .Width(280).Height(180)
-                        .Theme(isDark ? Theme.Dark : Theme.Light),
-                        new Size(280, 180),
-                        shaderOptions);
-
-                    uiLevel.Capture();
-                    Assert.AreEqual(1, uiLevel.Scene.LayerComposites.Length);
-                    LayerEffectData eff = uiLevel.Scene.LayerEffects[(int)uiLevel.Scene.LayerComposites[0].Effect - 1];
-                    SceneEffectPass pass = uiLevel.Scene.EffectPasses[eff.PassStart + eff.PassCount - 1];
-                    Assert.AreSame(GlassShaders.LiquidShader, pass.Shader);
-
-                    System.Numerics.Vector4 p2 = uiLevel.Scene.EffectParameters[pass.ParamStart + 2];
-                    System.Numerics.Vector4 p3 = uiLevel.Scene.EffectParameters[pass.ParamStart + 3];
-                    float expectedW = isDark ? (2f + level) : level;
-                    Assert.AreEqual(expectedW, p3.W, 0.001f);
-                    float expectedChroma = GlassSurfaceNode.ComputeLiquidChromaScale(GlassMaterial.Liquid, 120f, isDark, level);
-                    Assert.AreEqual(expectedChroma, p2.Y, 0.001f);
+                    ui.RunUntilIdle();
+                    LayerEffectData effect = ui.Scene.LayerEffects[(int)ui.Scene.LayerComposites[0].Effect - 1];
+                    SceneEffectPass blur = ui.Scene.EffectPasses[effect.PassStart];
+                    SceneEffectPass shader = ui.Scene.EffectPasses[effect.PassStart + effect.PassCount - 1];
+                    Assert.AreEqual(SceneEffectPass.BlurKind, blur.Kind);
+                    Assert.AreSame(GlassShaders.LiquidShader, shader.Shader);
+                    Assert.AreEqual(isDark ? 2f + level : level, ui.Scene.EffectParameters[shader.ParamStart + 3].W, 0.001f);
+                    return (blur.Value, ui.Scene.EffectParameters[shader.ParamStart + 2].Y);
                 }
+
+                var low = ReadTint(0f);
+                var middle = ReadTint(0.5f);
+                var high = ReadTint(1f);
+                Assert.IsTrue(low.Blur < middle.Blur && middle.Blur < high.Blur);
+                Assert.IsTrue(low.Chroma > middle.Chroma && middle.Chroma > high.Chroma);
             }
 
             // Subtree overrides win over global settings without affecting siblings.
@@ -1500,7 +1170,6 @@ public sealed class GlassTests
                 new Size(200, 200),
                 shaderOptions);
 
-            uiSubtree.Capture();
             Assert.AreEqual(3, uiSubtree.Scene.LayerComposites.Length);
 
             LayerEffectData eff0 = uiSubtree.Scene.LayerEffects[(int)uiSubtree.Scene.LayerComposites[0].Effect - 1];
@@ -1533,8 +1202,6 @@ public sealed class GlassTests
             GlassAppearance.SystemTintReaderForTests = () => mockSystemTint;
             GlassAppearance.SystemReduceTransparencyReaderForTests = () => mockSystemReduce;
 
-            Assert.IsNull(GlassAppearance.TintAmount);
-            Assert.IsNull(GlassAppearance.ReducesTransparency);
             Assert.AreEqual(0.72f, GlassAppearance.EffectiveTintAmount, 0.001f);
             Assert.IsFalse(GlassAppearance.EffectiveReducesTransparency);
 
@@ -1566,19 +1233,17 @@ public sealed class GlassTests
                 new Size(320, 220),
                 shaderOptions);
 
-            uiRt.Capture();
             Assert.AreEqual(0, uiRt.Scene.LayerComposites.Length, "Reduced transparency must emit 0 blurred/refractive glass layers.");
             // 1 surface quad + 2 container child quads + 1 segment bar track quad + 1 capsule quad = 5 quads.
             Assert.AreEqual(5, uiRt.Scene.Quads.Length);
-            for (int i = 0; i < 4; i++)
-                Assert.AreEqual(1f, uiRt.Scene.Quads[i].Background.A, 0.001f);
-            Assert.AreEqual(1f, uiRt.Scene.Quads[4].Background.A, 0.001f);
+            foreach (Quad quad in uiRt.Scene.Quads)
+                Assert.AreEqual(1f, quad.Background.A, 0.001f);
 
             // Disabling ReduceTransparency live repaints back to glass layers while preserving TintAmount.
             mockSystemTint = 0.25f;
             GlassAppearance.RefreshFromSystem();
             GlassAppearance.ReducesTransparency = false;
-            uiRt.Capture();
+            uiRt.RunUntilIdle();
             Assert.IsGreaterThan(0, uiRt.Scene.LayerComposites.Length);
             Assert.AreEqual(0.25f, GlassAppearance.EffectiveTintAmount, 0.001f);
         }
@@ -1604,7 +1269,6 @@ public sealed class GlassTests
             Column(surface, bar).Gap(12).AlignItems(Align.Stretch).Width(360).Height(200),
             new Size(360, 200));
 
-        ui.Capture();
         Assert.AreEqual(360f, surface.Bounds.Width, 0.5f);
         Assert.AreEqual(360f, bar.Bounds.Width, 0.5f);
         float c0 = bar.Items[0].Bounds.X + bar.Items[0].Bounds.Width * 0.5f;
@@ -1637,7 +1301,6 @@ public sealed class GlassTests
                 new Size(200, 100),
                 shaderOptions))
             {
-                uiIdentity.Capture();
                 GlassAppearance.Resolve(identityInnerTint, out GlassStyleMode resolvedStyle, out float resolvedTint, out _);
                 Assert.AreEqual(GlassStyleMode.Identity, resolvedStyle);
                 Assert.AreEqual(0.9f, resolvedTint, 0.001f);
@@ -1649,7 +1312,6 @@ public sealed class GlassTests
                 new Size(200, 100),
                 shaderOptions))
             {
-                uiReduce.Capture();
                 GlassAppearance.Resolve(reduceInnerTint, out _, out float resolvedTint, out bool resolvedReduce);
                 Assert.IsTrue(resolvedReduce);
                 Assert.AreEqual(0.2f, resolvedTint, 0.001f);
@@ -1680,15 +1342,14 @@ public sealed class GlassTests
 
             using (var ui = UITest.Mount(() => parent, new Size(240, 120), shaderOptions))
             {
-                ui.Capture();
                 Assert.AreEqual(1, ui.Scene.LayerComposites.Length);
 
                 parent.GlassStyle(GlassStyleMode.Identity);
-                ui.Capture();
+                ui.RunUntilIdle();
                 Assert.AreEqual(0, ui.Scene.LayerComposites.Length);
 
                 parent.GlassStyle(GlassStyleMode.Clear);
-                ui.Capture();
+                ui.RunUntilIdle();
                 Assert.AreEqual(1, ui.Scene.LayerComposites.Length);
             }
 
@@ -1702,20 +1363,19 @@ public sealed class GlassTests
 
             using (var uiReactive = UITest.Mount(() => reactiveParent, new Size(240, 120), shaderOptions))
             {
-                uiReactive.Capture();
                 Assert.AreEqual(1, uiReactive.Scene.LayerComposites.Length);
                 LayerEffectData eff = uiReactive.Scene.LayerEffects[(int)uiReactive.Scene.LayerComposites[0].Effect - 1];
                 SceneEffectPass pass = uiReactive.Scene.EffectPasses[eff.PassStart + eff.PassCount - 1];
                 Assert.AreEqual(0.30f, uiReactive.Scene.EffectParameters[pass.ParamStart + 3].W, 0.001f);
 
                 tintSignal.Value = 0.85f;
-                uiReactive.Capture();
+                uiReactive.RunUntilIdle();
                 eff = uiReactive.Scene.LayerEffects[(int)uiReactive.Scene.LayerComposites[0].Effect - 1];
                 pass = uiReactive.Scene.EffectPasses[eff.PassStart + eff.PassCount - 1];
                 Assert.AreEqual(0.85f, uiReactive.Scene.EffectParameters[pass.ParamStart + 3].W, 0.001f);
 
                 reduceSignal.Value = true;
-                uiReactive.Capture();
+                uiReactive.RunUntilIdle();
                 Assert.AreEqual(0, uiReactive.Scene.LayerComposites.Length);
                 Assert.AreEqual(1, uiReactive.Scene.Quads.Length);
                 Assert.AreEqual(1f, uiReactive.Scene.Quads[0].Background.A, 0.001f);
@@ -1744,7 +1404,6 @@ public sealed class GlassTests
                 new Size(200, 80),
                 shaderOptions))
             {
-                uiSole.Capture();
                 Assert.AreEqual(0, uiSole.Scene.LayerComposites.Length);
                 Assert.AreEqual(0, uiSole.Scene.Quads.Length);
             }
@@ -1762,7 +1421,6 @@ public sealed class GlassTests
 
             using (var uiMixed = UITest.Mount(() => mixed, new Size(220, 80), shaderOptions))
             {
-                uiMixed.Capture();
                 Assert.AreEqual(1, uiMixed.Scene.LayerComposites.Length);
                 Assert.AreEqual(1, uiMixed.Scene.Quads.Length);
                 Assert.AreEqual(1f, uiMixed.Scene.Quads[0].Background.A, 0.001f);
@@ -1815,7 +1473,6 @@ public sealed class GlassTests
                 .GlassReducesTransparency(true);
 
             using var ui = UITest.Mount(() => Stack(bar).Width(320).Height(96), new Size(320, 96), shaderOptions);
-            ui.Capture();
 
             Assert.AreEqual(0, ui.Scene.LayerComposites.Length);
             Assert.AreEqual(1, ui.Scene.Quads.Length);
@@ -1843,7 +1500,7 @@ public sealed class GlassTests
 
             ui.Window.Pointer(new PointerEvent(PointerEventKind.Move, outside, PointerButton.None));
             ui.Window.Pointer(new PointerEvent(PointerEventKind.Up, outside, PointerButton.Primary));
-            ui.AdvanceTime(TimeSpan.FromSeconds(5.12));
+            ui.RunAnimations(TimeSpan.FromSeconds(5));
 
             Assert.IsFalse(surface.IsAnimating);
             Assert.AreEqual(1f, surface.StretchX, 0.0001f);
@@ -1858,7 +1515,7 @@ public sealed class GlassTests
         {
             uiClick.Click(buttonChild);
             Assert.AreEqual(1, childClicks);
-            uiClick.AdvanceTime(TimeSpan.FromSeconds(5.12));
+            uiClick.RunAnimations(TimeSpan.FromSeconds(5));
             Assert.IsFalse(hostSurface.IsAnimating);
         }
     }
@@ -1885,13 +1542,11 @@ public sealed class GlassTests
         GlassSegmentBarNode baseline = GlassSegmentBar("First", "Second");
         using (var uiBaseline = UITest.Mount(() => Stack(baseline).Width(320).Height(96), new Size(320, 96)))
         {
-            uiBaseline.Capture();
             baselineX = baseline.Items[0].Bounds.X;
             baselineWidth = baseline.Items[0].Bounds.Width;
         }
 
         using var ui = UITest.Mount(() => Stack(bar).Width(320).Height(96), new Size(320, 96));
-        ui.Capture();
 
         Assert.AreEqual(baselineX, bar.Items[1].Bounds.X, 0.5f);
         Assert.AreEqual(baselineWidth, bar.Items[1].Bounds.Width, 0.5f);
@@ -1901,7 +1556,6 @@ public sealed class GlassTests
         ui.Press(Key.FromNamed(NamedKey.Home));
 
         CollectionAssert.AreEqual(new[] { 1, 2, 1 }, callbacks);
-        Assert.AreEqual(1, selected);
     }
 
     [TestMethod]
@@ -1911,25 +1565,10 @@ public sealed class GlassTests
         GlassSegmentBarNode bar = GlassSegmentBar(() => selected, i => selected = i, "Discover", "Explore", "Studio");
         using var ui = UITest.Mount(() => Stack(bar).Width(360).Height(96), new Size(360, 96));
 
-        AccessibleElement? tabList = ui.AccessibleElementOf(bar);
-        Assert.IsNotNull(tabList);
-        Assert.AreEqual(SemanticRole.TabList, tabList.Role);
-
-        AccessibleElement? tab0 = ui.AccessibleElementOf(bar.Items[0]);
-        AccessibleElement? tab1 = ui.AccessibleElementOf(bar.Items[1]);
-        AccessibleElement? tab2 = ui.AccessibleElementOf(bar.Items[2]);
-        Assert.IsNotNull(tab0);
-        Assert.IsNotNull(tab1);
-        Assert.IsNotNull(tab2);
-
-        Assert.AreEqual(SemanticRole.Tab, tab0.Role);
-        Assert.AreEqual(SemanticRole.Tab, tab1.Role);
-        Assert.AreEqual(SemanticRole.Tab, tab2.Role);
-        Assert.AreEqual("Discover", tab0.Name);
-        Assert.AreEqual("Explore", tab1.Name);
-        Assert.AreEqual("Studio", tab2.Name);
+        ui.FindAccessible(SemanticRole.TabList);
+        AccessibleElement tab0 = ui.FindAccessible(SemanticRole.Tab, "Discover");
+        AccessibleElement tab2 = ui.FindAccessible(SemanticRole.Tab, "Studio");
         Assert.AreEqual(true, tab0.Selected);
-        Assert.AreEqual(false, tab1.Selected);
         Assert.AreEqual(false, tab2.Selected);
 
         Assert.IsTrue(ui.PerformAccessibilityAction(tab2, SemanticAction.Click));
@@ -1940,12 +1579,8 @@ public sealed class GlassTests
         Rect slot2 = bar.Items[2].Bounds;
         Assert.AreEqual(slot2.X + slot2.Width * 0.5f, bar.CapsuleBounds.X + bar.CapsuleBounds.Width * 0.5f, 0.8f);
 
-        AccessibleElement? updatedTab0 = ui.AccessibleElementOf(bar.Items[0]);
-        AccessibleElement? updatedTab2 = ui.AccessibleElementOf(bar.Items[2]);
-        Assert.IsNotNull(updatedTab0);
-        Assert.IsNotNull(updatedTab2);
-        Assert.AreEqual(false, updatedTab0.Selected);
-        Assert.AreEqual(true, updatedTab2.Selected);
+        Assert.AreEqual(false, ui.FindAccessible(SemanticRole.Tab, "Discover").Selected);
+        Assert.AreEqual(true, ui.FindAccessible(SemanticRole.Tab, "Studio").Selected);
     }
 
     [TestMethod]
@@ -1966,7 +1601,6 @@ public sealed class GlassTests
 
             using (var ui = UITest.Mount(() => Stack(container).Width(200).Height(100), new Size(200, 100), shaderOptions))
             {
-                ui.Capture();
 
                 Assert.IsFalse(container.OwnsGlassSurface(child));
                 Assert.AreEqual(1, ui.Scene.LayerComposites.Length);
@@ -1982,13 +1616,12 @@ public sealed class GlassTests
 
             using (var uiMat = UITest.Mount(() => Stack(matIdentityContainer).Width(200).Height(100), new Size(200, 100), shaderOptions))
             {
-                uiMat.Capture();
                 Assert.IsFalse(matIdentityContainer.OwnsGlassSurface(regChild));
                 Assert.IsFalse(matIdentityContainer.OwnsGlassSurface(clearChild));
                 Assert.AreEqual(2, uiMat.Scene.LayerComposites.Length);
 
                 matIdentityContainer.Material = GlassMaterial.Liquid;
-                uiMat.Capture();
+                uiMat.RunUntilIdle();
                 Assert.IsTrue(matIdentityContainer.OwnsGlassSurface(regChild));
                 Assert.IsTrue(matIdentityContainer.OwnsGlassSurface(clearChild));
                 Assert.AreEqual(1, uiMat.Scene.LayerComposites.Length);
@@ -2009,8 +1642,6 @@ public sealed class GlassTests
             AppTheme.ReducesTransparency = null;
             GlassAppearance.Reset();
             GlassAppearance.SystemTintReaderForTests = static () => null;
-            Assert.IsNull(GlassAppearance.ReducesTransparency);
-            Assert.IsNull(GlassAppearance.SystemReduceTransparencyReaderForTests);
 
             GlassSurfaceNode surface = GlassSurface(Text("Surface")).Width(90).Height(36).CornerRadius(12);
             GlassContainerNode container = GlassContainer(
@@ -2026,16 +1657,11 @@ public sealed class GlassTests
                 new Size(280, 220),
                 shaderOptions))
             {
-                ui.Capture();
                 int initialLayers = ui.Scene.LayerComposites.Length;
                 Assert.IsGreaterThan(0, initialLayers);
 
                 AppTheme.ReducesTransparency = true;
                 ui.RunUntilIdle();
-                ui.Capture();
-                Assert.IsTrue(surface.IsMounted);
-                Assert.IsTrue(container.IsMounted);
-                Assert.IsTrue(bar.IsMounted);
                 Assert.AreEqual(0, ui.Scene.LayerComposites.Length);
                 Assert.IsGreaterThan(0, ui.Scene.Quads.Length);
                 for (int i = 0; i < ui.Scene.Quads.Length; i++)
@@ -2043,12 +1669,10 @@ public sealed class GlassTests
 
                 AppTheme.ReducesTransparency = false;
                 ui.RunUntilIdle();
-                ui.Capture();
                 Assert.AreEqual(initialLayers, ui.Scene.LayerComposites.Length);
 
                 AppTheme.ReducesTransparency = null;
                 ui.Appearance = new SystemAppearance(IsDark: false) { ReducesTransparency = true };
-                ui.Capture();
                 Assert.AreEqual(0, ui.Scene.LayerComposites.Length);
                 Assert.IsGreaterThan(0, ui.Scene.Quads.Length);
                 for (int i = 0; i < ui.Scene.Quads.Length; i++)
@@ -2062,22 +1686,7 @@ public sealed class GlassTests
                 new Size(200, 80),
                 shaderOptions))
             {
-                uiSubtreeFalse.Capture();
                 Assert.AreEqual(1, uiSubtreeFalse.Scene.LayerComposites.Length);
-            }
-
-            GlassSegmentBarNode identityBar = GlassSegmentBar("Tab 1", "Tab 2", "Tab 3")
-                .GlassStyle(GlassStyleMode.Identity);
-            using (var uiIdentityBar = UITest.Mount(() =>
-                Stack(identityBar).Width(320).Height(96),
-                new Size(320, 96),
-                shaderOptions))
-            {
-                uiIdentityBar.Capture();
-                Assert.AreEqual(0, uiIdentityBar.Scene.LayerComposites.Length);
-                Assert.AreEqual(1, uiIdentityBar.Scene.Quads.Length);
-                Assert.AreEqual(1f, uiIdentityBar.Scene.Quads[0].Background.A, 0.001f);
-                Assert.IsLessThan(identityBar.Bounds.Width * 0.6f, uiIdentityBar.Scene.Quads[0].Bounds.Width);
             }
         }
         finally

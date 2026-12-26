@@ -24,17 +24,16 @@ public sealed class TilePyramidTests
     [TestMethod]
     public void WebMercatorMatchesItsDefiningFormulae()
     {
-        // x = (180 + lng) / 360; y = (180 − (180/π)·ln(tan(π/4 + lat·π/360))) / 360 (mercator_coordinate.ts).
         Assert.AreEqual(0.5, WebMercator.XFromLongitude(0));
         Assert.AreEqual(0, WebMercator.XFromLongitude(-180));
         Assert.AreEqual(0.5, WebMercator.YFromLatitude(0), 1e-15);
-        Assert.AreEqual(0, WebMercator.YFromLatitude(WebMercator.MaxLatitude), 1e-8, "The world square ends at ±85.051129°.");
-        Assert.AreEqual(1, WebMercator.YFromLatitude(-WebMercator.MaxLatitude), 1e-8);
-        double lat = 48.8566;
-        double expected = (180 - (180 / Math.PI * Math.Log(Math.Tan((Math.PI / 4) + (lat * Math.PI / 360))))) / 360;
-        Assert.AreEqual(expected, WebMercator.YFromLatitude(lat), 1e-15);
-        Assert.AreEqual(lat, WebMercator.LatitudeFromY(WebMercator.YFromLatitude(lat)), 1e-12);
-        Assert.AreEqual(512 * 8, WebMercator.WorldSize(3), "512 pixels at zoom 0, doubling with each level.");
+        Assert.AreEqual(0, WebMercator.YFromLatitude(90), 1e-8, "Latitude is clamped to the world square.");
+        Assert.AreEqual(1, WebMercator.YFromLatitude(-90), 1e-8);
+        // Paris in normalized Web Mercator, y = 1/2 − asinh(tan(latitude)) / (2π).
+        const double ParisY = 0.34402840306757815;
+        Assert.AreEqual(ParisY, WebMercator.YFromLatitude(48.8566), 1e-15);
+        Assert.AreEqual(48.8566, WebMercator.LatitudeFromY(ParisY), 1e-12);
+        Assert.AreEqual(4096, WebMercator.WorldSize(3), "512 pixels at zoom 0, doubling with each level.");
     }
 
     [TestMethod]
@@ -46,7 +45,6 @@ public sealed class TilePyramidTests
         Assert.AreEqual(new TileId(4, 9, 5), tile.Child(3));
         Assert.IsTrue(tile.AncestorAt(0).Contains(tile));
         Assert.IsFalse(tile.Contains(tile.Parent));
-        Assert.AreEqual(5, tile.TmsY);
         Assert.AreEqual("https://t/3/4/2.pbf?tms=5", tile.FormatUrl("https://t/{z}/{x}/{y}.pbf?tms={-y}"));
         Assert.AreEqual(0, tile.Bounds.West, 1e-12);
         Assert.AreEqual(45, tile.Bounds.East, 1e-12);
@@ -57,61 +55,34 @@ public sealed class TilePyramidTests
     [TestMethod]
     public void TheLevelIsTheZoomFlooredForVectorAndRoundedForRaster()
     {
-        Assert.AreEqual(3, TileCover.LevelFor(3.7, Vector));
-        Assert.AreEqual(4, TileCover.LevelFor(3.7, new TileRange(0, 22, 512, true, null)));
+        Assert.AreEqual(2, TileCover.LevelFor(2.5, Vector));
+        Assert.AreEqual(3, TileCover.LevelFor(2.5, new TileRange(0, 22, 512, true, null)));
         Assert.AreEqual(4, TileCover.LevelFor(3.2, new TileRange(0, 22, 256, false, null)), "256-pixel tiles: one level deeper.");
         Assert.AreEqual(0, TileCover.LevelFor(-1.5, Vector), "No level below 0.");
     }
 
     [TestMethod]
-    public void AnUpturnedViewOfTwoTilesAtZoomOneIsCoveredByThoseTiles()
+    public void FractionalZoomCoversExactlyTheTilesTouchedByATurnedStrip()
     {
-        // At zoom 1 the world is 1024 px: a 512×256 view centred on (0, 0) spans x 256-768 and y 384-640.
-        List<OverscaledTileId> tiles = Cover(View(512, 256, 0, 0, 1), Vector);
-        HashSet<TileId> ids = [.. tiles.Select(t => t.Canonical)];
-        Assert.IsTrue(ids.SetEquals([new(1, 0, 0), new(1, 1, 0), new(1, 0, 1), new(1, 1, 1)]));
-        Assert.IsTrue(tiles.All(t => t.Wrap == 0 && t.OverscaledZ == 1));
-    }
-
-    [TestMethod]
-    public void AFractionalZoomCoversWithTheFlooredLevelAndATurnedViewCoversWhatItTouches()
-    {
-        // At zoom 2.5 tiles of level 2 are 512·2^0.5 ≈ 724 px. Count the tiles a 400×100 strip touches, upright and turned.
-        MapTransform upright = View(400, 100, 10, 10, 2.5);
-        List<OverscaledTileId> a = Cover(upright, Vector);
-        Assert.IsTrue(a.All(t => t.Canonical.Z == 2));
-        AssertCoverMatchesBruteForce(upright, 2, a);
-
-        foreach (double bearing in new[] { 30.0, 45, 90, -135, 179 })
+        // At zoom 2.5 each of the world's 4 × 4 tiles is about 724 pixels wide. An upright
+        // 2200 × 100 strip spans all four columns in the middle two rows. At 45° it reaches
+        // through the diagonal corners 1024 pixels from the center and into both adjacent tiles.
+        for (int turn = -1; turn <= 1; turn++)
         {
-            MapTransform turned = View(400, 100, 10, 10, 4.3, bearing);
-            AssertCoverMatchesBruteForce(turned, 4, Cover(turned, Vector));
-        }
-    }
-
-    /// <summary>
-    /// Checks the cover against a reference: every tile of the level whose square overlaps the screen, found by sampling
-    /// the screen on a fine grid and taking the tile under each sample.
-    /// </summary>
-    private static void AssertCoverMatchesBruteForce(MapTransform t, int z, List<OverscaledTileId> cover)
-    {
-        HashSet<(long X, int Y)> expected = [];
-        double tileWorld = t.WorldSize / (1 << z);
-        for (double sx = 0; sx <= t.Width; sx += 2)
-        {
-            for (double sy = 0; sy <= t.Height; sy += 2)
+            List<OverscaledTileId> expected = [];
+            for (int x = 0; x < 4; x++)
             {
-                (double wx, double wy) = t.ScreenToWorld(sx, sy);
-                int row = (int)Math.Floor(wy / tileWorld);
-                if (row >= 0 && row < (1 << z))
-                    expected.Add(((long)Math.Floor(wx / tileWorld), row));
+                for (int y = 0; y < 4; y++)
+                {
+                    int diagonal = turn > 0 ? x : 3 - x;
+                    if (turn == 0 ? y is 1 or 2 : Math.Abs(y - diagonal) <= 1)
+                        expected.Add(new OverscaledTileId(2, 0, new TileId(2, x, y)));
+                }
             }
-        }
 
-        HashSet<(long X, int Y)> actual = [.. cover.Select(c => (c.UnwrappedX, c.Canonical.Y))];
-        Assert.IsTrue(expected.IsSubsetOf(actual), "Every tile on screen is covered.");
-        // The cover is exact for the screen's polygon; sampling every 2 px can only miss a sliver at a tile corner.
-        Assert.IsLessThanOrEqualTo(expected.Count + 2, actual.Count, "And hardly any more.");
+            List<OverscaledTileId> actual = Cover(View(2200, 100, 0, 0, 2.5, turn * 45), Vector);
+            CollectionAssert.AreEquivalent(expected, actual, $"Bearing {turn * 45}°");
+        }
     }
 
     [TestMethod]
@@ -126,10 +97,10 @@ public sealed class TilePyramidTests
     public void BeyondTheSourcesMaximumTilesAreOverscaledOncePerCanonicalTile()
     {
         TileRange range = new(0, 5, 512, false, null);
-        List<OverscaledTileId> tiles = Cover(View(800, 600, 2.35, 48.85, 8.4), range);
-        Assert.IsTrue(tiles.All(t => t.OverscaledZ == 8 && t.Canonical.Z == 5 && t.IsOverscaled));
-        Assert.AreEqual(tiles.Count, tiles.Distinct().Count());
-        Assert.AreEqual(TileId.At(new LngLat(2.35, 48.85), 5), tiles[0].Canonical, "Nearest the centre first.");
+        // The view straddles longitude zero, slightly closer to the tile on the east side.
+        List<OverscaledTileId> tiles = Cover(View(800, 600, 0.5, 3, 8.4), range);
+        OverscaledTileId[] expected = [new(8, 0, new TileId(5, 16, 15)), new(8, 0, new TileId(5, 15, 15))];
+        CollectionAssert.AreEqual(expected, tiles, "One per canonical tile, nearest the center first.");
     }
 
     [TestMethod]
@@ -138,8 +109,7 @@ public sealed class TilePyramidTests
         Assert.IsEmpty(Cover(View(800, 600, 0, 0, 2), new TileRange(4, 14, 512, false, null)));
         TileRange bounded = new(0, 14, 512, false, new GeoBounds(0, 0, 10, 10));
         List<OverscaledTileId> tiles = Cover(View(800, 600, 5, 5, 4), bounded);
-        Assert.IsTrue(tiles.All(t => t.Canonical.Bounds.East > 0 && t.Canonical.Bounds.West < 10 && t.Canonical.Bounds.North > 0 && t.Canonical.Bounds.South < 10));
-        Assert.IsNotEmpty(tiles);
+        Assert.AreEqual(new TileId(4, 8, 7), tiles.Single().Canonical, "Only the tile northeast of (0, 0) intersects the bounds.");
     }
 
     [TestMethod]

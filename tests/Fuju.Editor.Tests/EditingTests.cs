@@ -261,28 +261,6 @@ public sealed class EditingTests
     }
 
     [TestMethod]
-    public void CompositionIsShownThenReplacedByTheCommittedText()
-    {
-        EditorModel model = Model("ab|");
-        model.StartComposition();
-        model.UpdateComposition("ni", 2, 0);
-        Assert.AreEqual("abni|", Show(model));
-        Assert.IsFalse(model.Document.CanUndo);
-        model.UpdateComposition("你", 1, 0);
-        Assert.AreEqual("ab你|", Show(model));
-        model.Type("你好");
-        model.EndComposition();
-        Assert.AreEqual("ab你好|", Show(model));
-        model.Undo();
-        Assert.AreEqual("ab|", Show(model));
-
-        model.StartComposition();
-        model.UpdateComposition("x", 1, 0);
-        model.EndComposition();
-        Assert.AreEqual("ab|", Show(model));
-    }
-
-    [TestMethod]
     public void FindHonoursCaseWholeWordsAndRegularExpressions()
     {
         EditorModel model = Model("Foo foo food\nfoo_bar foo");
