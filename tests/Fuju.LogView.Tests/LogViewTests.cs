@@ -28,6 +28,64 @@ public sealed class LogViewTests
         UITest.Mount(() => LogViewUI.LogView(source).AccessibleName("Events").TestId("log"), new Size(520, 140));
 
     [TestMethod]
+    public void FollowingKeepsTheEndInViewAcrossUnequalWrappedAppends()
+    {
+        var source = new Source();
+        source.Lines.AddRange(Enumerable.Repeat("short", 100));
+        using var ui = Mount(source);
+        var view = ui.Find<LogViewNode>();
+        var list = ui.Find<ListNode<long, long>>();
+        string wrapped = string.Concat(Enumerable.Repeat("long log message ", 80));
+        foreach (string last in new[] { wrapped, "short again", wrapped + "end" })
+        {
+            source.Trim(1);
+            source.Lines.Add(last);
+            view.Refresh();
+            ui.RunUntilIdle();
+            Assert.IsTrue(view.IsFollowing);
+            Assert.AreEqual(source.Count - 1, list.LastVisibleIndex);
+            Assert.AreEqual(UITest.BoundsOf(list).Bottom, UITest.BoundsOf(ui.FindByText(last)).Bottom, 1f);
+        }
+    }
+
+    [TestMethod]
+    public void SteadyFramesWithAnActiveMatchAndAnsiColoursAllocateNothing()
+    {
+        var source = new Source();
+        source.Lines.AddRange(Enumerable.Range(0, 100).Select(i => $"\u001b[32mINFO\u001b[0m message {i}"));
+        using var ui = Mount(source);
+        var view = ui.Find<LogViewNode>();
+        var list = ui.Find<ListNode<long, long>>();
+        view.AnsiColors = true;
+        view.Filter = "info";
+        view.Query = "message 50";
+        ui.RunAnimations();
+        Assert.IsTrue(view.FindNext());
+        ui.RunUntilIdle();
+        var row = ui.FindByText("INFO message 50");
+
+        Allocations.AssertNone(16, _ =>
+        {
+            view.Refresh();
+            ui.Window.RequestFrame();
+            ui.Window.Frame();
+        }, "idle frames with an unchanged source");
+        Allocations.AssertNone(16, _ =>
+        {
+            row.InvalidatePaint();
+            ui.Window.Frame();
+        }, "repainting a highlighted line");
+        // At the centred position the overscan ends exactly on a row boundary. Move inside it.
+        list.ScrollBy(0, 1);
+        ui.RunUntilIdle();
+        Allocations.AssertNone(16, i =>
+        {
+            list.ScrollBy(0, i % 2 == 0 ? 1 : -1);
+            ui.Window.Frame();
+        }, "scrolling within materialised rows");
+    }
+
+    [TestMethod]
     public void ScrollingPausesWhileTheWindowMovesAndEndCatchesUp()
     {
         var source = new Source();
@@ -107,7 +165,7 @@ public sealed class LogViewTests
     public void SelectionCopiesOnlyReadableTextThroughOffscreenRowsAndSurvivesAppend()
     {
         var source = new Source();
-        source.Lines.Add("\u001b[31m中文\t\u001b🎉\u001b[0m\u001b]52;c;hidden\a");
+        source.Lines.Add("\u001b[31m中文\t\u001b🎉\u001b[0m\u001b]52;c;hidden\a\u200fשלום");
         source.Lines.AddRange(Enumerable.Repeat("\u009d8;;hidden\u009clink\u001b]8;;\u001b\\\u001b[2K", 120));
         source.Lines.Add("end\u001bPhidden\u001b\\\u001b]unterminated");
         using var ui = Mount(source);
@@ -122,14 +180,15 @@ public sealed class LogViewTests
         source.Lines.Add("later");
         view.Refresh();
         ui.PressShortcut('c');
-        string expected = "中文\t🎉\n" + string.Concat(Enumerable.Repeat("link\n", 120)) + "end";
+        const string first = "中文\t🎉\u200fשלום\n";
+        string expected = first + string.Concat(Enumerable.Repeat("link\n", 120)) + "end";
         Assert.AreEqual(expected, ui.Platform.TestClipboard.Text);
         Assert.AreEqual(0, warnings);
         source.Trim(1);
         view.Refresh();
         ui.RunUntilIdle();
         Assert.AreEqual(1, warnings);
-        Assert.AreEqual(expected["中文\t🎉\n".Length..], view.Selection.GetText());
+        Assert.AreEqual(expected[first.Length..], view.Selection.GetText());
         source.Trim(121);
         view.Refresh();
         ui.RunUntilIdle();
