@@ -29,8 +29,8 @@ public static class LogViewPage
             Wrap(
                 Button("Previous", () => log.FindPrevious()).Enabled(() => log.MatchCount > 0),
                 Button("Next", () => log.FindNext()).Enabled(() => log.MatchCount > 0),
-                Text(() => log.IsSearching ? "Searching…" : log.CurrentMatch < 0
-                    ? $"{log.MatchCount} matches" : $"{log.CurrentMatch + 1} of {log.MatchCount}")
+                Text(() => log.IsSearching ? "Searching…" : log.CurrentMatch is int current
+                    ? $"{current + 1} of {log.MatchCount}" : $"{log.MatchCount} matches")
                     .FontFeatures(Fuju.Typography.FontFeatures.TabularFigures),
                 CheckBox("ANSI colours", () => log.AnsiColors, value => log.AnsiColors = value)
             ).Gap(8),

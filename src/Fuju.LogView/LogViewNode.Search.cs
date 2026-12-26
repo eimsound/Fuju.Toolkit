@@ -49,11 +49,11 @@ public sealed partial class LogViewNode
     /// <summary>The number of non-overlapping occurrences found so far.</summary>
     public int MatchCount { get => Get(ref field); private set => Set(ref field, value); }
 
-    /// <summary>Zero-based index of the active occurrence, or -1 before navigation or after eviction.</summary>
-    public int CurrentMatch { get => Get(ref field); private set => Set(ref field, value); } = -1;
+    /// <summary>Zero-based index of the active occurrence, or null before navigation or after its line expires.</summary>
+    public int? CurrentMatch { get => Get(ref field); private set => Set(ref field, value); }
 
     /// <summary>The active line key and UTF-16 offset in the readable text, or null when no match is active.</summary>
-    public (long Key, int Offset)? ActiveMatch => CurrentMatch < 0 ? null : _matches[CurrentMatch];
+    public (long Key, int Offset)? ActiveMatch => CurrentMatch is int current ? _matches[current] : null;
 
     /// <summary>Pauses and reveals the next occurrence, wrapping at the end. Returns false if none were found.</summary>
     public bool FindNext() => MoveMatch(false);
@@ -66,8 +66,9 @@ public sealed partial class LogViewNode
         if (MatchCount == 0)
             return false;
         Pause();
-        CurrentMatch = previous ? (CurrentMatch <= 0 ? MatchCount - 1 : CurrentMatch - 1)
-            : (CurrentMatch + 1) % MatchCount;
+        int? current = CurrentMatch;
+        CurrentMatch = previous ? (current is > 0 ? current.Value - 1 : MatchCount - 1)
+            : (current is int next ? (next + 1) % MatchCount : 0);
         _revealMatch = true;
         InvalidateLayout();
         return true;
@@ -132,7 +133,8 @@ public sealed partial class LogViewNode
         while (hits < _matches.Count && (_count == 0 || _matches[hits].Key < first))
             hits++;
         _matches.RemoveRange(0, hits);
-        CurrentMatch = Math.Max(-1, CurrentMatch - hits);
+        if (CurrentMatch is int current)
+            CurrentMatch = current >= hits ? current - hits : null;
         MatchCount = _matches.Count;
         if (_resetTop)
             InvalidateLayout();
@@ -141,7 +143,7 @@ public sealed partial class LogViewNode
     private void RestartSearch()
     {
         _matches.Clear();
-        CurrentMatch = -1;
+        CurrentMatch = null;
         MatchCount = 0;
         _searched = 0;
         _revealMatch = false;

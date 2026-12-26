@@ -114,8 +114,8 @@ public sealed partial class LogViewNode : Component
         {
             if (IsFollowing && (_tailPending || available != _available))
                 list.ScrollToIndex(list.Count - 1, ScrollAlignment.End);
-            else if (_revealMatch && CurrentMatch >= 0)
-                list.ScrollToItem(_matches[CurrentMatch].Key, ScrollAlignment.Center);
+            else if (_revealMatch && ActiveMatch is { } match)
+                list.ScrollToItem(match.Key, ScrollAlignment.Center);
             else if (_resetTop)
                 list.ScrollToIndex(0);
         }

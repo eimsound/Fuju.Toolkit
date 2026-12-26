@@ -77,10 +77,11 @@ clears the count and follows the end again.
 
 Set `Filter` to show matching lines and `Query` to highlight occurrences within those lines. Both use literal,
 ordinal, case-insensitive matching on readable text. Set either to the empty string to turn it off. Changing the
-filter clears the selection. Larger scans continue on the window clock while `IsSearching` is true. `MatchCount`
-counts non-overlapping hits found so far. `FindNext()` and `FindPrevious()` pause following and wrap around the
-results. `CurrentMatch` is zero-based, or -1 when none is active. `ActiveMatch` gives the key and UTF-16 offset
-in the readable line, or null. A trim removes expired results and preserves a surviving active occurrence.
+filter clears the selection. Larger scans continue on the window clock while `IsSearching` is true, one slice per
+frame however often `Refresh()` is called. `MatchCount` counts non-overlapping hits found so far. `FindNext()` and
+`FindPrevious()` pause following and wrap around the results. `CurrentMatch` is zero-based, or null when none is
+active. `ActiveMatch` gives the key and UTF-16 offset in the readable line, or null. A trim removes expired results
+and preserves a surviving active occurrence.
 
 With focus in the view, use the arrows, Page Up, Page Down and Home to scroll, End to resume following, and F3
 or Shift+F3 to visit matches. Drag or Shift-click across rows, or use the system's selection and copy keys.
