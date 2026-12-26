@@ -22,7 +22,7 @@ internal sealed partial class EditorDemo : Component
 
     private static readonly SyntaxLanguage[] s_languages =
     [
-        SyntaxLanguage.CSharp, SyntaxLanguage.Json, SyntaxLanguage.JavaScript, SyntaxLanguage.TypeScript, SyntaxLanguage.Xml,
+        SyntaxLanguage.CSharp, SyntaxLanguage.Json, SyntaxLanguage.Yaml, SyntaxLanguage.JavaScript, SyntaxLanguage.TypeScript, SyntaxLanguage.Xml,
         SyntaxLanguage.Html, SyntaxLanguage.Css, SyntaxLanguage.Markdown, SyntaxLanguage.PlainText,
     ];
 
@@ -124,6 +124,27 @@ internal sealed partial class EditorDemo : Component
               // JSON with comments
               "nothing": null
             }
+
+            """,
+        "YAML" => """
+            ---
+            defaults: &layout
+              columns: 2
+              wrap: true
+            pages:
+              - title: 'Editor''s notes'
+                layout: *layout
+                text: |-  # Keep the line breaks
+                  # Heading
+                  See also: "Shortcuts"
+              - title: "Chapter #2"
+                layout: { columns: 1, wrap: false }
+            ...
+            ---
+            edition: !!str 2026
+            summary: >
+              A guide to editing
+              and publishing a page.
 
             """,
         "JavaScript" => """

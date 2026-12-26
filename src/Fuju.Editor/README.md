@@ -38,10 +38,13 @@ public sealed partial class Scratch : Component
 - **The document** (`CodeDocument`) is a rope indexed by line: opening, typing and undoing cost in proportion to the
   edit, not to the file. It reports each change (`TextChanged`), keeps the undo history (typing grouped by word, as
   Fuju's text box does) and can be shared by several editors. Line breaks are kept as `\n`.
-- **Highlighting** is incremental: each line is coloured from the state the line before it ends in, and after an edit
-  only the lines whose state changed are coloured again. Built in: C#, JSON (with comments), JavaScript, TypeScript,
-  XML, HTML (with its scripts and styles), CSS, Markdown (with fenced code in those languages) and plain text. Another
-  language is a `SyntaxLanguage` with a `SyntaxGrammar` of its own.
+- **Highlighting** is incremental. Each line starts in the state the previous line ended in. After an edit the
+  grammar scans from the changed line until the states agree again. Built-in languages include C#, JSON (with
+  comments), JavaScript, TypeScript, XML, HTML (with its scripts and styles), CSS, YAML, Markdown (with fenced code
+  in those languages) and plain text. Use `.Language(SyntaxLanguage.Yaml)` or `SyntaxLanguage.FromFileName` for
+  `.yaml` and `.yml` files. YAML highlighting follows document boundaries, quoted strings and the indentation of
+  literal and folded blocks, and recognises comments, anchors, aliases and tags. Another language is a
+  `SyntaxLanguage` with a `SyntaxGrammar` of its own.
 - **Editing**: brackets and quotes typed in pairs (and typed over, and deleted together), the indentation kept on
   `Enter` and opened after a bracket, `Tab` and `Shift+Tab` to indent and outdent, `Ctrl+/` (`Cmd+/`) to toggle
   comments, `Alt+Up` and `Alt+Down` to move lines, `Shift+Alt+Up` and `Down` to copy them, the matching bracket
