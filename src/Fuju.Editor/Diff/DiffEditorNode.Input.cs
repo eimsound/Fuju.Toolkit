@@ -17,10 +17,12 @@ public sealed partial class DiffEditorNode : ITextInputTarget
     {
         if (e.Handled || !IsEffectivelyEnabled)
             return;
-        if (e.Matches(s_next))
-            e.Handled = NextChange();
-        else if (e.Matches(s_previous))
-            e.Handled = PreviousChange();
+        if (e.Matches(s_next) || e.Matches(s_previous))
+        {
+            // Keep F7 from toggling browser caret browsing even when the revisions match.
+            Step(e.Matches(s_next));
+            e.Handled = true;
+        }
         else if (e.Matches(s_switch))
         {
             SwitchSide();
@@ -187,16 +189,6 @@ public sealed partial class DiffEditorNode : ITextInputTarget
             _owner = owner;
             Model = new EditorModel(document) { IsReadOnly = true, Layout = this };
             Text = new EditorText(document);
-        }
-
-        public void SetFont(ITextSystem system, FontId font, float size, float height, float space)
-        {
-            Text.TextSystem = system;
-            Text.Font = font;
-            Text.Size = size;
-            Text.LineHeight = height;
-            Text.SpaceAdvance = space;
-            Text.Clear();
         }
 
         public void Prepare(float width)

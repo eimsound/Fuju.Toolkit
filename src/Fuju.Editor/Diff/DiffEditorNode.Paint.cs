@@ -1,4 +1,3 @@
-using Fuju.Fluent;
 using Fuju.Typography;
 
 namespace Fuju.Editor;
@@ -52,18 +51,20 @@ public sealed partial class DiffEditorNode
         if (changed)
         {
             bool added = side == _modified;
-            Color fill = theme.Get(added ? FluentColors.SystemFillColorSuccessBackground : FluentColors.SystemFillColorCriticalBackground);
-            Color ink = theme.Get(added ? FluentColors.SystemFillColorSuccess : FluentColors.SystemFillColorCritical);
+            Color fill = theme.Get(added ? EditorTokens.AddedLineBackground : EditorTokens.RemovedLineBackground);
+            Color ink = theme.Get(added ? EditorTokens.AddedLineMarker : EditorTokens.RemovedLineMarker);
             context.FillRect(new Rect(left, y, ColumnWidth, paragraph.LineCount * _height), fill);
             // Keep a sign in sight even in the middle of a long wrapped line.
             float centre = left + (IsRightToLeft ? ColumnWidth - Gutter / 2 : Gutter / 2);
+            // Ours: centre a half-gutter sign with a two-pixel stroke, thinning it to keep the arms distinct.
             float radius = Gutter / 4;
+            float halfStroke = MathF.Min(1, radius / 3);
             for (int i = first; i <= last; i++)
             {
                 float middle = y + ((i + 0.5f) * _height);
-                context.FillRect(new Rect(centre - radius, middle - 1, radius * 2, 2), ink);
+                context.FillRect(new Rect(centre - radius, middle - halfStroke, radius * 2, halfStroke * 2), ink);
                 if (added)
-                    context.FillRect(new Rect(centre - 1, middle - radius, 2, radius * 2), ink);
+                    context.FillRect(new Rect(centre - halfStroke, middle - radius, halfStroke * 2, radius * 2), ink);
             }
         }
 
@@ -76,7 +77,7 @@ public sealed partial class DiffEditorNode
         var origin = new Point(TextLeft(side), y);
         double originY = layout.ParagraphTop(line);
         if (selected)
-            layout.PaintSelectionBackground(context, origin, a, b, theme.Get(EditorTokens.Selection), originY);
+            layout.PaintSelectionBackground(context, origin, a, b, theme.Get(IsFocused ? EditorTokens.Selection : EditorTokens.InactiveSelection), originY);
         if (end > start)
             layout.Paint(context, origin, theme.Get(EditorTokens.Foreground), start, end, originY);
         if (selected && theme.Variant == ThemeVariant.HighContrast)

@@ -1,5 +1,4 @@
 using Fuju.Fluent;
-using Fuju.Typography;
 
 namespace Fuju.Editor;
 
@@ -189,8 +188,11 @@ public sealed partial class DiffEditorNode : Layout
 
     private float ColumnWidth => Inline ? _width : _width / 2;
     private float Left(Side side) => Inline || (side == _original) != IsRightToLeft ? 0 : ColumnWidth;
+
+    // Ours: one square per sign, leaving at least half a narrow column for the text.
     private float Gutter => MathF.Min(_height, ColumnWidth / 2);
-    private float TextLeft(Side side) => Left(side) + (IsRightToLeft ? 0 : Gutter);
+    private float EndPadding => MathF.Min(CodeEditorNode.TextPadding, (ColumnWidth - Gutter) / 2);
+    private float TextLeft(Side side) => Left(side) + (IsRightToLeft ? EndPadding : Gutter);
 
     private void MeasureText(float width)
     {
@@ -204,27 +206,14 @@ public sealed partial class DiffEditorNode : Layout
             if (_style != style)
             {
                 _style = style;
-                FontId font = system.ResolveFont(new FontDescriptor(null, style.Weight, style.Italic));
-                foreach (string name in style.Family?.Names ?? [])
-                {
-                    if (system.TryResolveFont(new FontDescriptor(name, style.Weight, style.Italic), out FontId found))
-                    {
-                        font = found;
-                        break;
-                    }
-                }
-                float size = style.Size > 0 ? style.Size : 14;
-                FontMetrics metrics = system.GetFontMetrics(font, size);
-                _height = Math.Max(style.LineHeight, metrics.Ascent + metrics.Descent);
-                var buffer = new GlyphBuffer(4);
-                system.ShapeRun(" ", new ShapingRun(0, 1, font, size, 0, null), buffer);
-                float space = buffer.RunCount > 0 && buffer.RunWidths[0] > 0 ? buffer.RunWidths[0] : size * 0.6f;
-                _original.SetFont(system, font, size, _height, space);
-                _modified.SetFont(system, font, size, _height, space);
+                EditorMetrics.Apply(system, style, _original.Text, _modified.Text);
+                _height = _original.Text.LineHeight;
+                _original.Text.Clear();
+                _modified.Text.Clear();
             }
         }
 
-        float wrap = MathF.Max(1, ColumnWidth - Gutter - CodeEditorNode.TextPadding);
+        float wrap = MathF.Max(1, ColumnWidth - Gutter - EndPadding);
         _original.Prepare(wrap);
         _modified.Prepare(wrap);
         float top = _scroll.ScrollOffset.Y;

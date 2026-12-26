@@ -67,6 +67,18 @@ public static class EditorTokens
     /// <summary>Selected text in high contrast (HighlightText); elsewhere selected text keeps its syntax colours.</summary>
     public static readonly ColorToken SelectedText = ColorToken.DefineAlias(FluentColors.TextFillColorPrimary, HighContrastRole.HighlightText);
 
+    /// <summary>The minus sign beside a removed line, WindowText in high contrast.</summary>
+    public static readonly ColorToken RemovedLineMarker = ColorToken.DefineAlias(FluentColors.SystemFillColorCritical, HighContrastRole.WindowText);
+
+    /// <summary>The plus sign beside an added line, WindowText in high contrast.</summary>
+    public static readonly ColorToken AddedLineMarker = ColorToken.DefineAlias(FluentColors.SystemFillColorSuccess, HighContrastRole.WindowText);
+
+    /// <summary>Behind a removed line, Window in high contrast.</summary>
+    public static readonly ColorToken RemovedLineBackground = ColorToken.DefineAlias(FluentColors.SystemFillColorCriticalBackground, HighContrastRole.Window);
+
+    /// <summary>Behind an added line, Window in high contrast.</summary>
+    public static readonly ColorToken AddedLineBackground = ColorToken.DefineAlias(FluentColors.SystemFillColorSuccessBackground, HighContrastRole.Window);
+
     /// <summary>Behind each match of a search. Source: Visual Studio Code's <c>editor.findMatchHighlightBackground</c>; Hotlight in high contrast.</summary>
     public static readonly ColorToken FindMatch = ColorToken.Define(Color.Argb(0x55EA5C00), Color.Argb(0x55EA5C00), HighContrastRole.Hotlight);
 

@@ -1,4 +1,5 @@
 using Fuju.Accessibility;
+using Fuju.Fluent;
 using Fuju.Graphics;
 using Fuju.Platform;
 using Fuju.Testing;
@@ -35,6 +36,101 @@ public sealed class DiffEditorTests
             ui.Expect(view).HasAnnotation(TextAnnotationKind.Information, "a", "Added line");
             ui.Audit();
         });
+    }
+
+    [TestMethod]
+    public void MatchingRevisionsKeepTheChangeKeysAndSelection()
+    {
+        var view = DiffEditor("same", "same").AccessibleName("Changes");
+        using var ui = UITest.Mount(() => view);
+        ui.Focus(view);
+        view.Select(true, 3, 1);
+        Assert.IsTrue(ui.Press(Change));
+        Assert.IsTrue(ui.Press(Change, KeyModifiers.Shift));
+        Assert.AreEqual(new EditorSelection(3, 1), view.Selection);
+        ui.Audit();
+    }
+
+    [TestMethod]
+    public void LeavingTheComparisonRepaintsTheSelectionWithoutClearingIt()
+    {
+        var view = DiffEditor("old", "new").AccessibleName("Changes").Height(120);
+        var button = FluentUI.Button("Next", () => view.NextChange());
+        using var ui = UITest.Mount(() => UI.Column(view, button));
+        ui.Focus(view);
+        ui.PressShortcut('a');
+        Rect line = Line(ui, view, "old");
+        CheckSelection(EditorTokens.Selection);
+        ui.Focus(button);
+        CheckSelection(EditorTokens.InactiveSelection);
+        ui.Focus(view);
+        ui.PressShortcut('c');
+        Assert.AreEqual("old", ui.Platform.TestClipboard.Text);
+        ui.Audit();
+
+        void CheckSelection(ColorToken token)
+        {
+            Color expected = view.EffectiveTheme.Get(token);
+            foreach (Quad quad in ui.Scene.Quads)
+                if (quad.Background == expected && quad.Bounds.Contains(new Point(line.X + 1, line.Y + 1)))
+                    return;
+            Assert.Fail("The selected text did not have the expected background.");
+        }
+    }
+
+    [TestMethod]
+    public void BothEditorsUseTheSameRowHeightWhenTheStyleOmitsIt()
+    {
+        var editor = CodeEditor(new CodeDocument("a\nb")).AccessibleName("Source").Height(120);
+        var view = DiffEditor("a\nb", "a\nc").AccessibleName("Changes").Height(120);
+        var style = new TextStyle(FontFamily.Monospace, 24);
+        using var ui = UITest.Mount(() => UI.Column(editor, view).Theme(t => t.With(b => b.Set(EditorTokens.Text, style))));
+        Rect first = Line(ui, view, "a\n"), second = Line(ui, view, "b");
+        Assert.AreEqual(style.Size, editor.FontSize);
+        Assert.IsTrue(float.IsFinite(first.Height) && first.Height > 0);
+        Assert.AreEqual(editor.LineHeight, first.Height);
+        Assert.AreEqual(first.Height, second.Y - first.Y);
+        ui.Audit();
+    }
+
+    [TestMethod]
+    public void HighContrastKeepsAMinusAndACrossingPlusInTheInlineGutter()
+    {
+        var view = DiffEditor("old", "new", inline: true).AccessibleName("Changes");
+        using var ui = UITest.Mount(() => view);
+        ui.SetThemeMode(ThemeMode.HighContrast);
+        ui.RunAnimations();
+        Rect removed = Line(ui, view, "old");
+        ui.Focus(view);
+        ui.Press(Switch);
+        Rect added = Line(ui, view, "new");
+        Theme theme = view.EffectiveTheme;
+        Color ink = theme.Get(EditorTokens.Foreground);
+        Assert.AreNotEqual(theme.Get(EditorTokens.Background), ink);
+        int minus = 0;
+        Rect horizontal = default, vertical = default;
+        foreach (Quad quad in ui.Scene.Quads)
+        {
+            Rect stroke = quad.Bounds;
+            if (stroke.Right > removed.X || quad.Background != ink)
+                continue;
+            if (stroke.Y >= removed.Y && stroke.Bottom <= removed.Bottom)
+            {
+                Assert.IsTrue(stroke.Width > stroke.Height);
+                minus++;
+            }
+            else if (stroke.Y >= added.Y && stroke.Bottom <= added.Bottom)
+            {
+                if (stroke.Width > stroke.Height)
+                    horizontal = stroke;
+                else
+                    vertical = stroke;
+            }
+        }
+        Assert.AreEqual(1, minus);
+        Assert.IsTrue(horizontal.X < vertical.X && horizontal.Right > vertical.Right
+            && vertical.Y < horizontal.Y && vertical.Bottom > horizontal.Bottom);
+        ui.Audit();
     }
 
     [TestMethod]
@@ -90,8 +186,9 @@ public sealed class DiffEditorTests
             Assert.AreEqual(right.Y - 55, Line(ui, view, "anchor\n").Y);
             ui.Direction = LayoutDirection.RightToLeft;
             ui.RunUntilIdle();
-            Assert.IsTrue(Line(ui, view, "anchor\n").X < right.X);
-            ui.Capture();
+            Rect mirrored = Line(ui, view, "anchor\n");
+            Assert.AreEqual(ui.Find<ScrollViewNode>().BoundsInWindow.X + CodeEditorNode.TextPadding, mirrored.X);
+            Assert.AreEqual(right.Y - 55, mirrored.Y);
             ui.Audit();
         }, new Size(240, 220));
     }
