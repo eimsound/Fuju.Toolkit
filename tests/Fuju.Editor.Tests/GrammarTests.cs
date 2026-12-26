@@ -77,6 +77,120 @@ public sealed class GrammarTests
     }
 
     [TestMethod]
+    public void YamlSeparatesNodePropertiesAndCommentsFromScalarText()
+    {
+        SyntaxLanguage yaml = SyntaxLanguage.Yaml;
+        Assert.AreEqual("#########.cc", Kinds(yaml, "%YAML 1.2 #1"));
+        Assert.AreEqual("###.cc", Kinds(yaml, "--- #1"));
+        Assert.AreEqual("yyp.tt.ggggg.sss", Kinds(yaml, "id: &a !!str '1'"));
+        Assert.AreEqual("pggggg.tt.ssssp.np", Kinds(yaml, "[!!str &a true, 1]"));
+        Assert.AreEqual("..ssss", Kinds(yaml, "k: !!str\n  2026", 1));
+        Assert.AreEqual("ggggg.yp.CCCC", Kinds(yaml, "!!str 2: true"));
+        Assert.AreEqual("p.ll", Kinds(yaml, "- *a"));
+        Assert.AreEqual("yyyp.sseesss.cc", Kinds(yaml, "'k': 'a''#b' #c"));
+        Assert.AreEqual("yp.sseesss.cc", Kinds(yaml, "k: \"a\\\"#b\" #c"));
+        Assert.AreEqual("seeeeseeeeeeseeeeeeeeeesees", Kinds(yaml, "\"\\x41a\\u1234b\\U0001F600c\\n\""));
+        Assert.AreEqual("seessssss", Kinds(yaml, "\"\\u{61}x\""));
+        Assert.AreEqual("yp.sssssss.cc", Kinds(yaml, "k: a:b/c#d #c"));
+        Assert.AreEqual("ppyp.nnnnpp.CCCCp", Kinds(yaml, "[{x: -2e3}, true]"));
+        Assert.AreEqual("sssss.cc", Kinds(yaml, "k: \"one\n  #2\" #c", 1));
+        Assert.AreEqual("sssseess", Kinds(yaml, "k: 'one\n  #2''x'", 1));
+        Assert.AreEqual("###", Kinds(yaml, "k: 'open\n...", 1));
+        Assert.AreEqual("yp.CCCC", Kinds(yaml, "k: 'open\n---\nx: true", 2));
+    }
+
+    [TestMethod]
+    public void YamlPlainContinuationsTreatLeadingIndicatorsAsText()
+    {
+        SyntaxLanguage yaml = SyntaxLanguage.Yaml;
+        const string summary = "summary: Use the\n  'til the end\nnext: 1";
+        Assert.AreEqual("..ssssssssssss", Kinds(yaml, summary, 1));
+        Assert.AreEqual("yyyyp.n", Kinds(yaml, summary, 2));
+        Assert.AreEqual("..sssssssssssss.cc", Kinds(yaml, "- text\n\n  > quoted text #c", 2));
+        Assert.AreEqual("..ssssp.np", Kinds(yaml, "k: [Use\n  'til, 1]", 1));
+        Assert.AreEqual("..o", Kinds(yaml, "- text #c\n  >", 1));
+    }
+
+    [TestMethod]
+    public void YamlDedentEndsAnUnfinishedValueAtItsSibling()
+    {
+        SyntaxLanguage yaml = SyntaxLanguage.Yaml;
+        Assert.AreEqual("yp.sss", Kinds(yaml, "k: [\nd: 1\ne: a,b", 2));
+        Assert.AreEqual("yp.n", Kinds(yaml, "k: 'open\nd: 1", 1));
+        Assert.AreEqual("..yp.n", Kinds(yaml, "- k: \"open\n  d: 1", 1));
+        Assert.AreEqual("ssssss", Kinds(yaml, "k:\n    'open\n  end'", 2));
+        Assert.AreEqual("sssss", Kinds(yaml, "\"open\n#end\"", 1));
+        Assert.AreEqual("..yp.np.yp.CCCC", Kinds(yaml, "k: {\n  x: 1, y: true\n}", 1));
+        Assert.AreEqual("pp.np", Kinds(yaml, "k: [{\n  x: 1\n}, 2]", 2));
+    }
+
+    [TestMethod]
+    public void YamlBlockContentEndsAtTheFirstNonBlankDedent()
+    {
+        SyntaxLanguage yaml = SyntaxLanguage.Yaml;
+        const string block = "- x: |- #c\n\n      a\n  \n      #b\n    y: 2";
+        Assert.AreEqual("p.yp.oo.cc", Kinds(yaml, block));
+        Assert.AreEqual("ssssssss", Kinds(yaml, block, 4));
+        Assert.AreEqual("....yp.n", Kinds(yaml, block, 5));
+        Assert.AreEqual("....yp.n", Kinds(yaml, "- x: |4\n    y: 2", 1));
+        Assert.AreEqual("ssssssss", Kinds(yaml, "- x: >+2\n      a\n    y: 2", 2));
+        Assert.AreEqual("ssss", Kinds(yaml, "--- |\n  #b", 1));
+        Assert.AreEqual("ssss", Kinds(yaml, "x: |\n  \ta\n  #b", 2));
+        Assert.AreEqual("..yp.n", Kinds(yaml, "- x: |\n  y: 2", 1));
+    }
+
+    [TestMethod]
+    public void YamlEditsMatchAFullScanAcrossLinesAndDocuments()
+    {
+        var document = new CodeDocument("a: |\n    first\n  b: 2\n  # text\nc: 'one\n  two'\nd: 3\n---\ne: 4");
+        var model = new EditorModel(document) { Language = SyntaxLanguage.Yaml };
+        var actual = new TokenWriter();
+        var expected = new TokenWriter();
+        Check();
+        document.Replace(5, 7, ""); // The first content line now brings b and the comment into the block.
+        Check();
+        document.Replace(3, 4, ">4-");
+        Check();
+        document.Insert(document.GetLineStart(2), "    extra\n");
+        Check();
+        document.Undo();
+        Check();
+        document.Replace(document.GetLineStart(5), document.GetLineStart(6), "  two\n");
+        Check();
+        document.Insert(document.GetLineStart(6) - 1, "'");
+        Check();
+        document.Insert(0, "k: [\nd: 1\ne: a,b\n---\n");
+        Check();
+        document.Insert(document.GetLineStart(1), "  ");
+        document.Insert(document.GetLineStart(2), "  ");
+        Check();
+        document.Replace(3, 4, "Use");
+        Check();
+        document.Replace(document.GetLineStart(1), document.GetLineStart(2), "  'til\n");
+        Check();
+        document.Insert(0, "  "); // The same continuation now starts a separate quoted node.
+        Check();
+        document.Undo();
+        Check();
+
+        void Check()
+        {
+            SyntaxGrammar grammar = SyntaxLanguage.Yaml.Grammar;
+            int state = grammar.InitialState;
+            for (int line = 0; line < document.LineCount; line++)
+            {
+                Assert.AreEqual(state, model.States.StateOf(line), $"State at line {line}");
+                model.States.Tokenize(line, actual);
+                expected.Clear();
+                string text = document.GetLine(line);
+                state = grammar.Tokenize(text, state, expected);
+                for (int i = 0; i < text.Length; i++)
+                    Assert.AreEqual(expected.KindAt(i), actual.KindAt(i), $"Line {line}, column {i}");
+            }
+        }
+    }
+
+    [TestMethod]
     public void JavaScriptTemplatesAndRegularExpressions()
     {
         string template = Kinds(SyntaxLanguage.JavaScript, "const t = `a ${b + 1} c`;");
@@ -117,6 +231,7 @@ public sealed class GrammarTests
     {
         Assert.AreEqual('h', Kinds(SyntaxLanguage.Markdown, "# Title")[2]);
         Assert.AreEqual('m', Kinds(SyntaxLanguage.Markdown, "some **bold** text")[7]);
+        Assert.AreEqual("ssss", Kinds(SyntaxLanguage.Markdown, "```yml\nx: |\n  #a\n```", 2));
         Assert.AreEqual('d', Kinds(SyntaxLanguage.Markdown, "use `code` here")[5]);
         Assert.AreEqual('l', Kinds(SyntaxLanguage.Markdown, "[a](http://x)")[1]);
         Assert.AreEqual('k', Kinds(SyntaxLanguage.Markdown, "```csharp\nvar x = 1;\n```", 1)[0]);
@@ -129,6 +244,8 @@ public sealed class GrammarTests
         Assert.AreSame(SyntaxLanguage.CSharp, SyntaxLanguage.FromFileName("Program.cs"));
         Assert.AreSame(SyntaxLanguage.TypeScript, SyntaxLanguage.FromFileName("app.tsx"));
         Assert.AreSame(SyntaxLanguage.Markdown, SyntaxLanguage.FromFileName("README.md"));
+        Assert.AreSame(SyntaxLanguage.Yaml, SyntaxLanguage.FromFileName("settings.yaml"));
+        Assert.AreSame(SyntaxLanguage.Yaml, SyntaxLanguage.FromFileName("config.YML"));
         Assert.AreSame(SyntaxLanguage.PlainText, SyntaxLanguage.FromFileName("notes.unknown"));
     }
 

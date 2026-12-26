@@ -7,7 +7,7 @@ namespace Fuju.Editor;
 /// </summary>
 public sealed class SyntaxLanguage
 {
-    private static SyntaxLanguage? s_plainText, s_csharp, s_json, s_javaScript, s_typeScript, s_xml, s_html, s_css, s_markdown;
+    private static SyntaxLanguage? s_plainText, s_csharp, s_json, s_javaScript, s_typeScript, s_xml, s_html, s_css, s_markdown, s_yaml;
 
     /// <summary>Describes a language.</summary>
     /// <param name="name">The name shown to users: "C#", "JSON".</param>
@@ -78,9 +78,12 @@ public sealed class SyntaxLanguage
     /// <summary>Markdown: headings, emphasis, links, lists, quotes, and code, fenced code in a known language coloured as that language.</summary>
     public static SyntaxLanguage Markdown => s_markdown ??= new("Markdown", MarkdownGrammar.Instance, null, ("<!--", "-->"), "()[]", "");
 
+    /// <summary>YAML, with multiple documents, tags, anchors, aliases and block scalars.</summary>
+    public static SyntaxLanguage Yaml => s_yaml ??= new("YAML", YamlGrammar.Instance, "#", brackets: "[]{}");
+
     /// <summary>The built-in languages, for a picker.</summary>
     public static IReadOnlyList<SyntaxLanguage> BuiltIn =>
-        [PlainText, CSharp, Css, Html, JavaScript, Json, Markdown, TypeScript, Xml];
+        [PlainText, CSharp, Css, Html, JavaScript, Json, Markdown, TypeScript, Xml, Yaml];
 
     /// <summary>
     /// The built-in language for a file name's extension (<c>.cs</c>, <c>.json</c>, <c>.ts</c>, <c>.html</c>, ...), or
@@ -101,6 +104,7 @@ public sealed class SyntaxLanguage
                 Is(extension, ".targets") || Is(extension, ".svg") || Is(extension, ".slnx") => Xml,
             _ when Is(extension, ".css") => Css,
             _ when Is(extension, ".md") || Is(extension, ".markdown") => Markdown,
+            _ when Is(extension, ".yaml") || Is(extension, ".yml") => Yaml,
             _ => PlainText,
         };
 
@@ -127,6 +131,8 @@ public sealed class SyntaxLanguage
             return 6;
         if (name.Equals("css", StringComparison.OrdinalIgnoreCase))
             return 7;
+        if (name.Equals("yaml", StringComparison.OrdinalIgnoreCase) || name.Equals("yml", StringComparison.OrdinalIgnoreCase))
+            return 8;
         return 0;
     }
 
@@ -140,6 +146,7 @@ public sealed class SyntaxLanguage
         5 => Xml.Grammar,
         6 => Html.Grammar,
         7 => Css.Grammar,
+        8 => Yaml.Grammar,
         _ => null,
     };
 
