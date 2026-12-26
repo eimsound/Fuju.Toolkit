@@ -151,14 +151,14 @@ public sealed class ReferenceTests
     public void TheFocalPointIsTheHighlightAlongTheTurnedRadius(float h, float percent)
     {
         string fill = "{\"ty\":\"gf\",\"t\":2,\"s\":{\"a\":0,\"k\":[0,0]},\"e\":{\"a\":0,\"k\":[0,20]},\"h\":{\"a\":0,\"k\":" + N(h)
-            + "},\"a\":{\"a\":0,\"k\":-90},\"o\":{\"a\":0,\"k\":100},\"g\":{\"p\":2,\"k\":{\"a\":0,\"k\":[0,1,0,0,1,0,0,1]}}}";
+            + "},\"a\":{\"a\":0,\"k\":-30},\"o\":{\"a\":0,\"k\":100},\"g\":{\"p\":2,\"k\":{\"a\":0,\"k\":[0,1,0,0,1,0,0,1]}}}";
         DisplayList list = Evaluate(AnimationJson(ShapeLayer(Rect(0, 0, 40, 40) + "," + fill)), 0);
         DisplayPaint paint = list.Paints[Commands(list, DisplayOp.FillPath)[0].Paint];
 
-        // ang = atan2(20, 0) = 90°, plus a = −90°: along +x; dist = 20 · percent.
+        // Turning the vertical radius by −30° leaves it at 60° to the x axis.
         Assert.AreEqual(PaintKind.RadialGradient, paint.Kind);
         Assert.AreEqual(20f, paint.Radius);
-        AreNear(new Vector2(20 * percent, 0), paint.Focal, 1e-3f);
+        AreNear(new Vector2(10, 10 * MathF.Sqrt(3)) * percent, paint.Focal, 1e-3f);
     }
 
     // ---- Offset path and mask expansion ----

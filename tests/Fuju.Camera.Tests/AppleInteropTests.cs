@@ -1,6 +1,7 @@
-using Fuju.Graphics;
 using System.Runtime.InteropServices;
+using System.Text;
 using Fuju.Camera.Apple;
+using Fuju.Graphics;
 
 namespace Fuju.Camera.Tests;
 
@@ -9,7 +10,7 @@ namespace Fuju.Camera.Tests;
 /// (https://clang.llvm.org/docs/Block-ABI-Apple.html), and its interpretation of native capture metadata.
 /// </summary>
 [TestClass]
-public sealed class AppleInteropTests
+public sealed partial class AppleInteropTests
 {
     private static void Header(long header, long declared) => Assert.AreEqual(header, declared);
 
@@ -47,6 +48,39 @@ public sealed class AppleInteropTests
     }
 
     [TestMethod]
+    public void DelegateMethodIsTheProtocols()
+    {
+        // The Objective-C runtime on macOS 27.2, including the byte offsets omitted by class_addMethod.
+        string encoding = "v40@0:8@16^{opaqueCMSampleBuffer=}24@32";
+        if (OperatingSystem.IsMacOS())
+        {
+            Assert.IsTrue(ObjC.Load(AppleLibraries.AVFoundation));
+            nint protocol = objc_getProtocol("AVCaptureVideoDataOutputSampleBufferDelegate");
+            Assert.AreNotEqual(0, protocol);
+            nint selector = ObjC.Sel("captureOutput:didOutputSampleBuffer:fromConnection:"u8);
+            MethodDescription method = protocol_getMethodDescription(protocol, selector, 0, 1);
+            Assert.AreNotEqual(0, method.Types);
+            encoding = Marshal.PtrToStringUTF8(method.Types)!;
+        }
+
+        string types = string.Concat(encoding.Where(static c => !char.IsAsciiDigit(c)));
+        Assert.AreEqual(types + '\0', Encoding.ASCII.GetString(AppleCaptureStream.DelegateMethodTypes));
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MethodDescription
+    {
+        public nint Name;
+        public nint Types;
+    }
+
+    [LibraryImport(AppleLibraries.ObjC, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial nint objc_getProtocol(string name);
+
+    [LibraryImport(AppleLibraries.ObjC)]
+    private static partial MethodDescription protocol_getMethodDescription(nint protocol, nint selector, byte required, byte instance);
+
+    [TestMethod]
     public void ErrorsMeanWhatTheHeadersSay()
     {
         Assert.AreEqual(CameraFailure.Denied, AppleCaptureStream.ClassifyCode(-11852));
@@ -56,6 +90,7 @@ public sealed class AppleInteropTests
         Assert.AreEqual(CameraFailure.InUse, AppleCaptureStream.ClassifyCode(-11818));
         Assert.AreEqual(CameraFailure.Other, AppleCaptureStream.ClassifyCode(-11800));
         Assert.IsTrue(AppleCaptureStream.IsInUse(3));
+        Assert.IsTrue(AppleCaptureStream.IsInUse(4)); // VideoDeviceNotAvailableWithMultipleForegroundApps
         Assert.IsFalse(AppleCaptureStream.IsInUse(2)); // AudioDeviceInUseByAnotherClient
     }
 

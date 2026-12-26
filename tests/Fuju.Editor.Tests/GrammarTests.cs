@@ -45,7 +45,7 @@ public sealed class GrammarTests
     [TestMethod]
     public void CSharpColoursKeywordsStringsCommentsAndInterpolation()
     {
-        string kinds = Kinds(SyntaxLanguage.CSharp, "var s = $\"a{b}\\n\"; // c");
+        string kinds = Kinds(SyntaxLanguage.FromFileName("Program.CS"), "var s = $\"a{b}\\n\"; // c");
         Assert.AreEqual('k', kinds[0]);
         Assert.AreEqual('s', kinds[8]); // $"
         Assert.AreEqual('s', kinds[10]); // a
@@ -86,7 +86,7 @@ public sealed class GrammarTests
         Assert.AreEqual('n', template[19]); // 1, inside the hole
         Assert.AreEqual('s', template[22]); // c
         Assert.AreEqual('r', Kinds(SyntaxLanguage.JavaScript, "x = /ab+c/g.test(y)")[5]);
-        Assert.AreEqual('k', Kinds(SyntaxLanguage.TypeScript, "interface Shape { }")[0]);
+        Assert.AreEqual('k', Kinds(SyntaxLanguage.FromFileName("app.tsx"), "interface Shape { }")[0]);
         Assert.AreEqual('s', Kinds(SyntaxLanguage.JavaScript, "`one\ntwo ${x}`", 1)[0]);
     }
 
@@ -116,7 +116,8 @@ public sealed class GrammarTests
     [TestMethod]
     public void MarkdownColoursHeadingsEmphasisAndFencedCode()
     {
-        Assert.AreEqual('h', Kinds(SyntaxLanguage.Markdown, "# Title")[2]);
+        Assert.AreEqual('h', Kinds(SyntaxLanguage.FromFileName("README.md"), "# Title")[2]);
+        Assert.AreEqual('.', Kinds(SyntaxLanguage.FromFileName("notes.unknown"), "# Title")[2]);
         Assert.AreEqual('m', Kinds(SyntaxLanguage.Markdown, "some **bold** text")[7]);
         Assert.AreEqual('d', Kinds(SyntaxLanguage.Markdown, "use `code` here")[5]);
         Assert.AreEqual('l', Kinds(SyntaxLanguage.Markdown, "[a](http://x)")[1]);

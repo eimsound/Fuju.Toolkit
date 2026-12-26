@@ -210,11 +210,12 @@ public sealed class LinuxInteropTests
     }
 
     [TestMethod]
-    public void V4L2PixelCodesMatchTheKernelFourCCs()
+    public void V4L2PixelCodesAndBt2020MatchTheKernel()
     {
         Header(0x3231564Eu, V4L2.Nv12, "V4L2_PIX_FMT_NV12 'NV12'");
         Header(0x56595559u, V4L2.Yuyv, "V4L2_PIX_FMT_YUYV 'YUYV'");
         Header(0x47504A4Du, V4L2.Mjpeg, "V4L2_PIX_FMT_MJPEG 'MJPG'");
+        Header(6u, V4L2.YCbCrBt2020, "V4L2_YCBCR_ENC_BT2020 (4 is XV709)");
     }
 
     [TestMethod]
@@ -250,6 +251,18 @@ public sealed class LinuxInteropTests
         Header(Offset<PwRegistryMethodsMirror>(nameof(PwRegistryMethodsMirror.Bind)), PW.RegistryBind);
         Header(Offset<PwNodeMethodsMirror>(nameof(PwNodeMethodsMirror.AddListener)), PW.NodeAddListener);
         Header(Offset<PwNodeMethodsMirror>(nameof(PwNodeMethodsMirror.EnumParams)), PW.NodeEnumParams);
+    }
+
+    [TestMethod]
+    public void PipeWireCallbackSlotsAndTableSizesMatchTheHeaders()
+    {
+        // The native event tables start with the version in slot zero. Each tuple ends with the
+        // allocation size in slots, including bound_props on pw_core_events since PipeWire 1.2.
+        Header((2, 4, 10), (PW.CoreEventDone, PW.CoreEventError, PW.CoreEventsSlots), "pw_core_events");
+        Header((1, 2, 3), (PW.RegistryEventGlobal, PW.RegistryEventGlobalRemove, PW.RegistryEventsSlots), "pw_registry_events");
+        Header((2, 3), (PW.NodeEventParam, PW.NodeEventsSlots), "pw_node_events");
+        Header((2, 5, 8, 12), (PW.StreamEventStateChanged, PW.StreamEventParamChanged, PW.StreamEventProcess, PW.StreamEventsSlots),
+            "pw_stream_events");
     }
 
     [TestMethod]

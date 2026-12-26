@@ -1726,7 +1726,8 @@ public sealed class GlassTests
 
         public void DestroyTexture(TextureId texture) => _inner.DestroyTexture(texture);
 
-        public bool SupportsEffect(EffectShader shader) => true;
+        public bool SupportsEffect(EffectShader shader) =>
+            !shader.Wgsl.IsEmpty && !shader.Msl.IsEmpty && !shader.Hlsl.IsEmpty;
 
         public void Dispose() => _inner.Dispose();
     }

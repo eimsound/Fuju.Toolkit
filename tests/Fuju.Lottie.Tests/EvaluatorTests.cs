@@ -147,9 +147,10 @@ public sealed class EvaluatorTests
     {
         string mask = """{"mode":"%M","inv":%I,"o":{"a":0,"k":50},"f":{"a":0,"k":[2,4]},"pt":{"a":0,"k":{"c":true,"v":[[0,0],[20,0],[20,20],[0,20]],"i":[[0,0],[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0],[0,0]]}}}""";
         string masks = mask.Replace("%M", "a").Replace("%I", "false") + "," + mask.Replace("%M", "s").Replace("%I", "true") + "," + mask.Replace("%M", "n").Replace("%I", "false");
-        string json = AnimationJson(ShapeLayer(Square, extra: $$""","hasMask":true,"masksProperties":[{{masks}}]"""));
+        string json = AnimationJson(ShapeLayer(Square, """{"o":{"a":0,"k":40}}""", extra: $$""","hasMask":true,"masksProperties":[{{masks}}]"""));
         DisplayList list = Evaluate(json, 0);
         DisplayCommand layer = Commands(list, DisplayOp.PushLayer)[1];
+        AreNear(0.4f, layer.Opacity);
         Assert.AreEqual(2, layer.MaskCount, "A mask of mode none is not drawn.");
         DisplayMask first = list.Masks[layer.MaskStart];
         DisplayMask second = list.Masks[layer.MaskStart + 1];
