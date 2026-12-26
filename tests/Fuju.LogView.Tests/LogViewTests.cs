@@ -1,0 +1,229 @@
+using Fuju.Accessibility;
+using Fuju.Platform;
+using Fuju.Testing;
+using Fuju.Theming;
+
+namespace Fuju.LogView.Tests;
+
+[TestClass]
+[DoNotParallelize]
+public sealed class LogViewTests
+{
+    private sealed class Source : ILogSource
+    {
+        public List<string> Lines { get; } = [];
+        private long _first = 10;
+        public int Count => Lines.Count;
+        public long KeyAt(int index) => _first + (2 * index);
+        public string GetText(long key) => Lines[checked((int)((key - _first) / 2))];
+
+        public void Trim(int count)
+        {
+            Lines.RemoveRange(0, count);
+            _first += count * 2;
+        }
+    }
+
+    private static UITest Mount(Source source) =>
+        UITest.Mount(() => new LogView(source).AccessibleName("Events").TestId("log"), new Size(520, 140));
+
+    [TestMethod]
+    public void ScrollingPausesWhileTheWindowMovesAndEndCatchesUp()
+    {
+        var source = new Source();
+        using var ui = Mount(source);
+        var view = ui.Find<LogView>();
+        var list = ui.Find<ListNode<long, long>>();
+        ui.Expect(ui.FindByRole(SemanticRole.Group, "Events")).HasName("Events");
+        ui.Audit();
+        source.Lines.AddRange(Enumerable.Range(0, 200).Select(i => $"Line {i}"));
+        view.Refresh();
+        ui.ExpectText("Line 199").IsVisible();
+        ui.ExpectText("Line 0").IsAbsent();
+        ui.Tab();
+        ui.Expect("log").IsFocused();
+        ui.Scroll(list, 0, -360);
+        ui.RunAnimations();
+        Assert.IsFalse(view.IsFollowing);
+        long first = list[list.FirstVisibleIndex];
+        source.Trim(80);
+        source.Lines.AddRange(["Next", "Last"]);
+        view.Refresh();
+        ui.RunUntilIdle();
+        Assert.AreEqual(first, list[list.FirstVisibleIndex]);
+        Assert.AreEqual(2, view.UnreadCount);
+        ui.Press(Key.End);
+        ui.ExpectText("Last").IsVisible();
+        Assert.IsTrue(view.IsFollowing);
+        Assert.AreEqual(0, view.UnreadCount);
+        ui.Press(Key.PageUp);
+        Assert.IsFalse(view.IsFollowing);
+        source.Trim(source.Count);
+        source.Lines.Add("New window");
+        view.Refresh();
+        ui.ExpectText("New window").IsVisible();
+        Assert.AreEqual(1, view.UnreadCount);
+        ui.Audit();
+    }
+
+    [TestMethod]
+    public void FilterAndNavigationFollowSurvivingOccurrencesAcrossSgrAndPrefixRemoval()
+    {
+        var source = new Source();
+        source.Lines.AddRange(["A: one ONE", "B: one", "A: o\u001b[31mne", "A: zero"]);
+        using var ui = Mount(source);
+        var view = ui.Find<LogView>();
+        view.AnsiColors = true;
+        view.Filter = "a:";
+        view.Query = "one";
+        ui.Focus("log");
+        ui.ExpectText("B: one").IsAbsent();
+        ui.ExpectText("A: one").IsVisible();
+        Assert.AreEqual(3, view.MatchCount);
+        ui.Press(NamedKey.F3, KeyModifiers.Shift);
+        Assert.AreEqual((14L, 3), view.ActiveMatch);
+        ui.Press(NamedKey.F3);
+        ui.Press(NamedKey.F3);
+        Assert.AreEqual((10L, 7), view.ActiveMatch);
+        Assert.IsFalse(view.IsFollowing);
+        source.Trim(1);
+        source.Lines.Add("A: one");
+        view.Refresh();
+        Assert.IsNull(view.ActiveMatch);
+        Assert.AreEqual(2, view.MatchCount);
+        Assert.IsTrue(view.FindPrevious());
+        source.Trim(2);
+        view.Refresh();
+        Assert.AreEqual(0, view.CurrentMatch);
+        Assert.AreEqual((18L, 3), view.ActiveMatch);
+        view.Query = "zero";
+        Assert.IsNull(view.ActiveMatch);
+        view.Filter = "missing";
+        Assert.IsFalse(view.FindNext());
+        ui.ExpectText("A: zero").IsAbsent();
+    }
+
+    [TestMethod]
+    public void SelectionCopiesOnlyReadableTextThroughOffscreenRowsAndSurvivesAppend()
+    {
+        var source = new Source();
+        source.Lines.Add("\u001b[31m中文\t\u001b🎉\u001b[0m\u001b]52;c;hidden\a");
+        source.Lines.AddRange(Enumerable.Repeat("\u009d8;;hidden\u009clink\u001b]8;;\u001b\\\u001b[2K", 120));
+        source.Lines.Add("end\u001bPhidden\u001b\\\u001b]unterminated");
+        using var ui = Mount(source);
+        var view = ui.Find<LogView>();
+        int warnings = 0;
+        view.SelectionMayBeIncomplete += () => warnings++;
+        view.AnsiColors = true;
+        view.Query = "hidden";
+        Assert.AreEqual(0, view.MatchCount);
+        ui.Focus("log");
+        ui.PressShortcut('a');
+        source.Lines.Add("later");
+        view.Refresh();
+        ui.PressShortcut('c');
+        string expected = "中文\t🎉\n" + string.Concat(Enumerable.Repeat("link\n", 120)) + "end";
+        Assert.AreEqual(expected, ui.Platform.TestClipboard.Text);
+        Assert.AreEqual(0, warnings);
+        source.Trim(1);
+        view.Refresh();
+        ui.RunUntilIdle();
+        Assert.AreEqual(1, warnings);
+        Assert.AreEqual(expected["中文\t🎉\n".Length..], view.Selection.GetText());
+        source.Trim(121);
+        view.Refresh();
+        ui.RunUntilIdle();
+        Assert.IsFalse(view.Selection.HasSelection);
+        ui.ExpectText("later").IsVisible();
+    }
+
+    [TestMethod]
+    public void ReverseSelectionKeepsPartialEndsWhenThePrefixExpires()
+    {
+        var source = new Source();
+        source.Lines.AddRange(Enumerable.Range(0, 180).Select(i => $"message {i} 中文\t🎉"));
+        using var ui = Mount(source);
+        var view = ui.Find<LogView>();
+        var list = ui.Find<ListNode<long, long>>();
+        string? atNotification = null;
+        view.SelectionMayBeIncomplete += () => atNotification = view.Selection.GetText();
+
+        void PressInside(int line, KeyModifiers modifiers)
+        {
+            Rect bounds = UITest.BoundsOf(ui.FindByText(source.Lines[line]));
+            Point point = new(bounds.X + 24, bounds.Y + (bounds.Height / 2));
+            ui.Window.Move(point);
+            ui.Window.Down(point, modifiers: modifiers);
+            ui.Window.Up(point, modifiers: modifiers);
+        }
+
+        PressInside(177, KeyModifiers.None);
+        list.ScrollToIndex(30);
+        ui.RunUntilIdle();
+        PressInside(31, KeyModifiers.Shift);
+        ui.PressShortcut('c');
+        string selected = ui.Platform.TestClipboard.Text!;
+        Assert.IsTrue(selected.Contains("message 100 中文\t🎉", StringComparison.Ordinal));
+        Assert.IsFalse(selected.StartsWith("message", StringComparison.Ordinal));
+        Assert.IsFalse(selected.EndsWith("🎉", StringComparison.Ordinal));
+        source.Trim(20);
+        view.Refresh();
+        ui.RunUntilIdle();
+        Assert.AreEqual(selected, atNotification);
+        Assert.AreEqual(selected, view.Selection.GetText());
+        Assert.AreEqual(source.KeyAt(10), list[list.FirstVisibleIndex]);
+        source.Trim(30);
+        view.Refresh();
+        ui.RunUntilIdle();
+        Assert.AreEqual(selected[selected.IndexOf("message 50 ", StringComparison.Ordinal)..], atNotification);
+    }
+
+    [TestMethod]
+    public void HighlightingCrossesStylesAndClearsWithoutChangingTheText()
+    {
+        var source = new Source();
+        source.Lines.Add("ab\u001b[32mcd\u001b[0me");
+        using var ui = Mount(source);
+        var view = ui.Find<LogView>();
+        view.AnsiColors = true;
+        view.Query = "bc";
+        ui.Direction = LayoutDirection.RightToLeft;
+        ui.Appearance = new SystemAppearance(IsDark: true, IsHighContrast: true);
+        ui.Capture();
+        var text = ui.FindByText("abcde");
+        Assert.HasCount(5, text.Spans.ToArray());
+        Assert.AreEqual(TextDecorations.Underline, text.Spans[1].Decorations);
+        Assert.AreEqual(TextDecorations.Underline, text.Spans[2].Decorations);
+        view.Query = "";
+        view.AnsiColors = false;
+        ui.Expect(text).HasText("abcde");
+        Assert.IsTrue(text.Spans.IsEmpty);
+    }
+
+    [TestMethod]
+    public void ChangingQueriesDuringABatchedScanDiscardsOldResults()
+    {
+        var source = new Source();
+        source.Lines.AddRange(Enumerable.Repeat("old", 10000));
+        using var ui = Mount(source);
+        var view = ui.Find<LogView>();
+        view.Query = "old";
+        Assert.IsTrue(view.IsSearching);
+        view.Filter = "new";
+        view.Query = "new";
+        source.Trim(5000);
+        source.Lines.Add("\u001b[32mNEW\u001b[0m");
+        view.Refresh();
+        ui.RunAnimations();
+        Assert.IsFalse(view.IsSearching);
+        Assert.AreEqual(1, view.MatchCount);
+        Assert.IsTrue(view.FindNext());
+        ui.ExpectText("NEW").IsVisible();
+        view.AnsiColors = true;
+        view.Query = "";
+        ui.SetThemeMode(ThemeMode.Dark);
+        ui.Capture();
+        view.AnsiColors = false;
+        ui.ExpectText("NEW").IsVisible();
+    }
+}

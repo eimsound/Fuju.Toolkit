@@ -1,0 +1,102 @@
+# Fuju.LogView
+
+A read-only, virtualized viewer for streaming logs in [Fuju](https://github.com/eimsound/Fuju). The application
+owns the source and sets its capacity. The view keeps keys, search positions and the text of materialized rows.
+It uses Fuju's list, text selection and clipboard on Linux, macOS, Windows and the web.
+
+```sh
+dotnet add package Fuju.LogView --prerelease
+```
+
+## A bounded source
+
+Give each line a strictly increasing `long` key. Keys can have gaps. Keep a line and its key unchanged until it
+expires. Supply one string per line without the line terminator. This example for a Fuju.Sdk application uses
+a ring so both lookups are constant time.
+
+```csharp
+using Fuju;
+using Fuju.LogView;
+using static Fuju.UI;
+using static Fuju.Fluent.FluentUI;
+
+public sealed class LogBuffer(int capacity) : ILogSource
+{
+    private readonly string[] _lines = new string[capacity];
+    private long _next;
+
+    public int Count => (int)Math.Min(_next, capacity);
+    public long KeyAt(int index) => _next - Count + index;
+    public string GetText(long key) => _lines[key % capacity];
+
+    public void Append(string line)
+    {
+        _lines[_next % capacity] = line;
+        _next++;
+    }
+}
+
+public sealed class Output : Component
+{
+    private readonly LogBuffer _buffer = new(50_000);
+    private LogView _log = null!;
+
+    protected override Node Build()
+    {
+        _log = new LogView(_buffer) { AnsiColors = true };
+        return Column(
+            TextField(() => _log.Query, value => _log.Query = value).Header("Find"),
+            _log.Height(320).AccessibleName("Build output"),
+            Button("Latest", _log.GoToLatest),
+            Text(() => _log.IsFollowing ? "Following" : $"{_log.UnreadCount} unread")
+        );
+    }
+
+    // Called on the UI thread while mounted.
+    public void Receive(IEnumerable<string> batch)
+    {
+        foreach (string line in batch)
+            _buffer.Append(line);
+        _log.Refresh();
+    }
+}
+```
+
+Append and remove prefixes on the UI thread. Call `Refresh()` once immediately after each batch, including
+a trim with no new lines. The view infers the overlap from the keys. Fuju applies changes to the virtual list
+on its next reactive update. Give the view a bounded height, for example with `.Height(320)` or `.Grow()`
+in a column with a bounded height.
+
+## Following and searching
+
+Scrolling up or calling `Pause()` stops following. Keep calling `Refresh()` as data arrives. The first visible row
+keeps its place while its key survives. If it expires, the view starts at the oldest remaining displayed row.
+`UnreadCount` counts retained arrivals during the pause, including lines outside the filter. `GoToLatest()`
+clears the count and follows the end again.
+
+Set `Filter` to show matching lines and `Query` to highlight occurrences within those lines. Both use literal,
+ordinal, case-insensitive matching on readable text. Set either to the empty string to turn it off. Changing the
+filter clears the selection. Larger scans continue on the window clock while `IsSearching` is true. `MatchCount`
+counts non-overlapping hits found so far. `FindNext()` and `FindPrevious()` pause following and wrap around the
+results. `CurrentMatch` is zero-based, or -1 when none is active. `ActiveMatch` gives the key and UTF-16 offset
+in the readable line, or null. A trim removes expired results and preserves a surviving active occurrence.
+
+With focus in the view, use the arrows, Page Up, Page Down and Home to scroll, End to resume following, and F3
+or Shift+F3 to visit matches. Drag or Shift-click across rows, or use the system's selection and copy keys.
+`Selection` exposes Fuju's `SelectionArea` including `SelectAll()`, `Clear()`, `GetText()` and `Copy()`.
+Whole offscreen lines copy directly from the source. Copy joins readable lines with a newline and preserves tabs.
+
+Subscribe to `SelectionMayBeIncomplete` to warn when displayed lines expire during a selection. This can also
+fire when all removed lines were before the selection. Read the surviving selection in the handler. `Copy()`
+returns whether a clipboard write was requested. The platform can still decline the write. On the web, call
+it directly from a user gesture.
+
+## Text and colours
+
+The view removes control characters except tabs, skips escape sequences and discards control strings such as
+OSC through their terminator or the end of the line. It never opens a link, runs a command or performs I/O
+from a sequence. With `AnsiColors` enabled, SGR 30–37 and 90–97 map to theme foregrounds, and 0 or 39 resets
+the colour. Each line starts fresh. Colour is off by default. Search and copy use the same text in either mode.
+
+For a complete page with controls for filtering, searching, pausing and appending, see the
+[Gallery example](https://github.com/eimsound/Fuju.Toolkit/blob/main/samples/Gallery/Pages/LogViewPage.cs).

@@ -19,6 +19,7 @@
     <ProjectReference Include="../../src/Fuju.Editor/Fuju.Editor.csproj" />
     <ProjectReference Include="../../src/Fuju.FlipView/Fuju.FlipView.csproj" />
     <ProjectReference Include="../../src/Fuju.Glass/Fuju.Glass.csproj" />
+    <ProjectReference Include="../../src/Fuju.LogView/Fuju.LogView.csproj" />
     <ProjectReference Include="../../src/Fuju.Lottie/Fuju.Lottie.csproj" />
     <ProjectReference Include="../../src/Fuju.Maps/Fuju.Maps.csproj" />
     <ProjectReference Include="../../src/Fuju.Markdown/Fuju.Markdown.csproj" />
