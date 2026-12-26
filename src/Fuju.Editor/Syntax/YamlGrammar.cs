@@ -5,14 +5,20 @@ internal sealed class YamlGrammar : SyntaxGrammar
 {
     public static readonly YamlGrammar Instance = new();
 
-    // The low three bits distinguish quotes and blocks. Above them is the nesting depth of flow collections,
-    // or a block's minimum indentation until its first non-empty line fixes the indentation for the rest.
-    private const int Single = 1, Double = 2, Pending = 3, Block = 4;
+    // A flow collection keeps its enclosing block's indentation throughout. Keep common states small
+    // enough for Markdown's fenced code, which saves only the low 16 bits of the embedded state.
+    private const int Normal = 0, Single = 1, Double = 2, Pending = 3, Block = 4, Plain = 5, Node = 6, StringTag = 7;
+
+    private static int State(int mode, int minimum, int depth = 0) =>
+        depth < 64 && minimum < 64
+            ? mode | (depth << 3) | (minimum << 9)
+            : int.MinValue | mode | (Math.Min(depth, 0x3FFF) << 3) | (Math.Min(minimum, 0x3FFF) << 17);
 
     public override int Tokenize(ReadOnlySpan<char> line, int state, TokenWriter tokens)
     {
         int mode = state & 7;
-        int depth = state >> 3;
+        int depth = (state >> 3) & (state < 0 ? 0x3FFF : 63);
+        int minimum = (state & int.MaxValue) >> (state < 0 ? 17 : 9);
         // A tab after the indentation is part of a block's text.
         int i = line.IndexOfAnyExcept(' ');
         if (i < 0)
@@ -21,29 +27,52 @@ internal sealed class YamlGrammar : SyntaxGrammar
         if (i == 0 && (Scan.At(line, 0, "---") || Scan.At(line, 0, "...")) && Separated(line, 3))
         {
             tokens.Add(0, 3, TokenKind.Preprocessor);
-            depth = 0;
+            mode = depth = minimum = 0;
             i = 3;
         }
-        else if (mode is Pending or Block)
+        else if (mode is Pending or Block && i >= minimum)
         {
-            if (i >= depth)
-            {
-                tokens.Add(0, line.Length, TokenKind.String);
-                return mode == Pending ? (i << 3) | Block : state;
-            }
-
-            depth = 0;
+            tokens.Add(0, line.Length, TokenKind.String);
+            return mode == Pending ? State(Block, i) : state;
         }
-        else if (mode is Single or Double)
+        else if (i < minimum)
+        {
+            // A sibling starts a new node even if the previous quote or collection is still open.
+            // A collection's closing delimiter can line up with the enclosing key.
+            if (depth == 0 || line[i] is not (']' or '}' or '#'))
+                depth = minimum = 0;
+            mode = Normal;
+        }
+
+        if (mode is Single or Double)
         {
             i = 0;
             if (!Quoted(line, ref i, mode == Single ? '\'' : '"', true, tokens))
                 return state;
+            mode = Normal;
+        }
+        else if (mode == Plain)
+        {
+            // Indicators such as an apostrophe or '>' are text after the first line of a plain scalar.
+            i = Scan.SkipSpace(line, i);
+            if (i == line.Length)
+                return state;
+            if (line[i] != '#' && !(depth > 0 && FlowSeparator(line[i])))
+            {
+                int end = PlainEnd(line, i, depth > 0);
+                if (end == line.Length || line[end] != ':')
+                {
+                    tokens.Add(i, line[i..end].TrimEnd().Length, TokenKind.String);
+                    if (end == line.Length)
+                        return state;
+                    i = end;
+                }
+            }
+            mode = Normal;
         }
 
         // In "- key: |" the key's column sets the parent indentation. In "- |" the dash's does.
         i = Scan.SkipSpace(line, i);
-        int parent = 0;
         int key = i;
         while (i < line.Length)
         {
@@ -53,30 +82,38 @@ internal sealed class YamlGrammar : SyntaxGrammar
             {
                 case '#':
                     tokens.Add(start, line.Length - start, TokenKind.Comment);
-                    return depth << 3;
+                    i = line.Length;
+                    break;
                 case '%' when start == 0:
                     while (i < line.Length && !Comment(line, i))
                         i++;
-                    tokens.Add(start, i - start, TokenKind.Preprocessor);
+                    tokens.Add(start, line[..i].TrimEnd().Length, TokenKind.Preprocessor);
                     break;
                 case '[' or '{':
+                    mode = Normal;
                     depth++;
                     tokens.Add(start, 1, TokenKind.Punctuation);
                     break;
                 case ']' or '}':
+                    mode = Normal;
                     depth = Math.Max(0, depth - 1);
                     tokens.Add(start, 1, TokenKind.Punctuation);
                     break;
                 case ',' when depth > 0:
+                    mode = Normal;
                     tokens.Add(start, 1, TokenKind.Punctuation);
                     break;
                 case '-' or '?' when Separated(line, i):
-                    parent = start;
+                    if (depth == 0)
+                        minimum = start + 1;
                     key = Scan.SkipSpace(line, i);
+                    mode = Node;
                     tokens.Add(start, 1, TokenKind.Punctuation);
                     break;
                 case ':' when depth > 0 || Separated(line, i):
-                    parent = key;
+                    if (depth == 0)
+                        minimum = key + 1;
+                    mode = Node;
                     tokens.Add(start, 1, TokenKind.Punctuation);
                     break;
                 case '&' or '*' or '!':
@@ -91,29 +128,42 @@ internal sealed class YamlGrammar : SyntaxGrammar
                             i++;
                     }
 
+                    if (c == '!')
+                        mode = line[start..i] is "!!str" or "!<tag:yaml.org,2002:str>" ? StringTag : Node;
+                    else if (c == '*')
+                        mode = Normal;
                     tokens.Add(start, i - start, c == '!' ? TokenKind.Tag : c == '&' ? TokenKind.Type : TokenKind.Link);
                     break;
                 case '\'' or '"':
                     i = start;
                     if (!Quoted(line, ref i, c, false, tokens))
-                        return (depth << 3) | (c == '\'' ? Single : Double);
+                        return State(c == '\'' ? Single : Double, minimum, depth);
+                    mode = Normal;
                     break;
                 case '|' or '>' when depth == 0:
-                    return BlockHeader(line, start, parent, tokens);
+                    return BlockHeader(line, start, Math.Max(0, minimum - 1), tokens);
                 default:
                     // A plain scalar can include spaces, apostrophes, URL fragments and colons.
-                    while (i < line.Length && !EndsPlain(line, i, depth > 0))
-                        i++;
+                    i = PlainEnd(line, start, depth > 0);
                     ReadOnlySpan<char> text = line[start..i].TrimEnd();
                     bool property = i < line.Length && line[i] == ':';
-                    tokens.Add(start, text.Length, property ? TokenKind.Property : Scalar(text));
+                    tokens.Add(start, text.Length, property ? TokenKind.Property : mode == StringTag ? TokenKind.String : Scalar(text));
+                    mode = i == line.Length ? Plain : Normal;
                     break;
             }
 
             i = Scan.SkipSpace(line, i);
         }
 
-        return depth << 3;
+        return depth == 0 && mode == Normal ? 0 : State(mode, minimum, depth);
+    }
+
+    private static int PlainEnd(ReadOnlySpan<char> line, int start, bool flow)
+    {
+        int i = start + 1;
+        while (i < line.Length && !EndsPlain(line, i, flow))
+            i++;
+        return i;
     }
 
     private static bool Separated(ReadOnlySpan<char> line, int i) => i == line.Length || char.IsWhiteSpace(line[i]);
@@ -151,7 +201,7 @@ internal sealed class YamlGrammar : SyntaxGrammar
         tokens.Add(start, end - start, TokenKind.Operator);
         if (i < line.Length)
             tokens.Add(i, line.Length - i, TokenKind.Comment);
-        return indent == 0 ? ((parent + 1) << 3) | Pending : ((parent + indent) << 3) | Block;
+        return indent == 0 ? State(Pending, parent + 1) : State(Block, parent + indent);
     }
 
     private static bool Quoted(ReadOnlySpan<char> line, ref int i, char quote, bool continued, TokenWriter tokens)
@@ -179,9 +229,7 @@ internal sealed class YamlGrammar : SyntaxGrammar
             if (!IsEscape(line, j, quote))
                 continue;
             tokens.Add(start, j - start, kind);
-            int end = quote == '\'' ? j + 2 : Scan.Escape(line[..i], j);
-            if (end > j + 4 && line[j + 1] == 'x')
-                end = j + 4; // YAML's \x takes just two hex digits.
+            int end = EscapeEnd(line[..i], j);
             tokens.Add(j, end - j, TokenKind.Escape);
             start = end;
             j = end - 1;
@@ -193,6 +241,16 @@ internal sealed class YamlGrammar : SyntaxGrammar
 
     private static bool IsEscape(ReadOnlySpan<char> line, int i, char quote) =>
         quote == '"' ? line[i] == '\\' : Scan.At(line, i, "''");
+
+    private static int EscapeEnd(ReadOnlySpan<char> line, int i)
+    {
+        if (++i == line.Length)
+            return i;
+        int digits = line[i++] switch { 'x' => 2, 'u' => 4, 'U' => 8, _ => 0 };
+        while (digits-- > 0 && i < line.Length && char.IsAsciiHexDigit(line[i]))
+            i++;
+        return i;
+    }
 
     private static TokenKind Scalar(ReadOnlySpan<char> text)
     {

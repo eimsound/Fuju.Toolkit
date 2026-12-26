@@ -42,7 +42,7 @@ public sealed partial class Scratch : Component
   grammar scans from the changed line until the states agree again. Built-in languages include C#, JSON (with
   comments), JavaScript, TypeScript, XML, HTML (with its scripts and styles), CSS, YAML, Markdown (with fenced code
   in those languages) and plain text. Use `.Language(SyntaxLanguage.Yaml)` or `SyntaxLanguage.FromFileName` for
-  `.yaml` and `.yml` files. YAML highlighting follows document boundaries, quoted strings and the indentation of
+  `.yaml` and `.yml` files. YAML highlighting follows document boundaries, multiline scalars and the indentation of
   literal and folded blocks, and recognises comments, anchors, aliases and tags. Another language is a
   `SyntaxLanguage` with a `SyntaxGrammar` of its own.
 - **Editing**: brackets and quotes typed in pairs (and typed over, and deleted together), the indentation kept on
