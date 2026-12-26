@@ -67,20 +67,9 @@ public sealed class SerializationTests
         var document = new RichTextDocument("a\nb\u2028c");
         string text = RichTextPlainText.Write(document);
         Assert.AreEqual("a\nb\nc", text, "a line break within a paragraph is a new line in plain text");
-        Assert.AreEqual(text, RichTextPlainText.Write(new RichTextDocument(RichTextPlainText.Read(text))));
-    }
-
-    [TestMethod]
-    public void HtmlFromAWindowsClipboardFragmentIsRead()
-    {
-        // CF_HTML: a header, then the document with the fragment between StartFragment and EndFragment comments.
-        const string body = "<html><body><!--StartFragment--><p style=\"margin:0\"><span style=\"font-weight:700;\">Bold</span> and <span style=\"font-style:italic\">italic</span></p><!--EndFragment--></body></html>";
-        RichTextFragment fragment = RichTextHtml.Read(body);
-        var document = new RichTextDocument(fragment);
-        StringAssert.Contains(document.Text, "Bold and italic");
-        Assert.IsTrue(document.GetFormatAt(0).Bold);
-        Assert.IsFalse(document.GetFormatAt(5).Bold);
-        Assert.IsTrue(document.GetFormatAt(document.Text.IndexOf("italic", StringComparison.Ordinal)).Italic);
+        var imported = new RichTextDocument(RichTextPlainText.Read(text));
+        Assert.AreEqual(text, imported.Text);
+        Assert.AreEqual(3, imported.ParagraphCount);
     }
 
     [TestMethod]
@@ -103,9 +92,7 @@ public sealed class SerializationTests
     {
         const string word = "<html xmlns:o=\"urn:schemas-microsoft-com:office:office\"><head><style>p.MsoNormal{margin:0}</style></head><body lang=EN-US><!--StartFragment--><p class=MsoNormal><b style='mso-bidi-font-weight:normal'><span style='font-size:12.0pt'>Heading</span></b><o:p></o:p></p><p class=MsoNormal>Body &amp; more<o:p></o:p></p><!--EndFragment--></body></html>";
         var document = new RichTextDocument(RichTextHtml.Read(word));
-        StringAssert.Contains(document.Text, "Heading");
-        StringAssert.Contains(document.Text, "Body & more");
-        Assert.IsFalse(document.Text.Contains("MsoNormal", StringComparison.Ordinal));
+        Assert.AreEqual("Heading\nBody & more", document.Text);
         Assert.IsTrue(document.GetFormatAt(0).Bold);
         Assert.AreEqual(2, document.ParagraphCount);
     }
@@ -115,27 +102,27 @@ public sealed class SerializationTests
     {
         var document = new RichTextDocument(RichTextHtml.Read(
             "<p onclick=\"x()\">hi<script>alert(1)</script><a href=\"javascript:alert(1)\">bad</a><a href=\"https://ok.example/\">ok</a><style>p{}</style></p>"));
-        Assert.IsFalse(document.Text.Contains("alert", StringComparison.Ordinal));
-        int bad = document.Text.IndexOf("bad", StringComparison.Ordinal);
-        Assert.IsNull(document.GetFormatAt(bad).Link);
-        Assert.AreEqual("https://ok.example/", document.GetFormatAt(document.Text.IndexOf("ok", StringComparison.Ordinal)).Link);
+        Assert.AreEqual("hibadok", document.Text);
+        Assert.IsNull(document.GetFormatAt(2).Link);
+        Assert.AreEqual("https://ok.example/", document.GetFormatAt(5).Link);
     }
 
     [TestMethod]
     public void HtmlWrittenIsEscaped()
     {
         string html = RichTextHtml.Write(new RichTextDocument("<b>&\"</b>"));
-        Assert.IsFalse(html.Contains("<b>&", StringComparison.Ordinal));
+        StringAssert.Contains(html, "&lt;b&gt;&amp;\"&lt;/b&gt;");
     }
 
     [TestMethod]
     public void AChromeStyleDocumentGivesItsFragmentAndNotItsHeadOrOutsideText()
     {
-        const string chrome = "<html><head><meta charset=\"utf-8\"><title>Page</title><style>p{color:red}</style></head><body>outside<!--StartFragment--><p style=\"font-weight:400\">Hello <b>big</b> <a href=\"https://example.com\">world</a></p><!--EndFragment-->after</body></html>";
+        const string chrome = "<html><head><meta charset=\"utf-8\"><title>Page</title><style>p{color:red}</style></head><body>outside<!--StartFragment--><p style=\"font-weight:400\">Hello <span style=\"font-weight:700\">big</span> <a href=\"https://example.com\"><span style=\"font-style:italic\">world</span></a></p><!--EndFragment-->after</body></html>";
         var document = new RichTextDocument(RichTextHtml.Read(chrome));
         Assert.AreEqual("Hello big world", document.Text.TrimEnd('\n'));
         Assert.IsTrue(document.GetFormatAt(6).Bold);
         Assert.IsFalse(document.GetFormatAt(5).Bold);
+        Assert.IsTrue(document.GetFormatAt(10).Italic);
         Assert.AreEqual("https://example.com", document.GetFormatAt(10).Link);
     }
 

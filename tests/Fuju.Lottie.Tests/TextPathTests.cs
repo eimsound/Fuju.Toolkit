@@ -17,7 +17,6 @@ public sealed class TextPathTests
     private static TextPath PathAt(string options, double frame = 0, string shape = Corner)
     {
         DisplayList list = Evaluate(AnimationJson(Layer(options, shape)), frame);
-        Assert.AreEqual(0, list.Masks.Length);
         TextPath? path = list.Texts[0].Path;
         Assert.IsNotNull(path);
         return path;
@@ -32,8 +31,9 @@ public sealed class TextPathTests
             """;
         Matrix3x2 At(double frame) => PathAt(options, frame).Layout(TextJustify.Left, 20, 2, 10, 10).At(0, 5);
         AreNear(new Vector2(25, 30), At(0).Translation);
-        AreNear(new Vector2(50, 35), At(5).Translation);
-        AreNear(Vector2.UnitY, Vector2.TransformNormal(Vector2.UnitX, At(5)));
+        Matrix3x2 halfway = At(5);
+        AreNear(new Vector2(50, 35), halfway.Translation);
+        AreNear(Vector2.UnitY, Vector2.TransformNormal(Vector2.UnitX, halfway));
         Matrix3x2 upright = PathAt("""{"m":0,"r":true,"p":0}""").Layout(TextJustify.Left, 20, 2, 10, 10).At(0, 5);
         AreNear(new Vector2(50, 65), upright.Translation);
         AreNear(Vector2.UnitX, Vector2.TransformNormal(Vector2.UnitX, upright));

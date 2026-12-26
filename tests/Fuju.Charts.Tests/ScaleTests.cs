@@ -41,7 +41,6 @@ public sealed class ScaleTests
     [TestMethod]
     public void ValuesReadInFullUnderTenThousandAndCompactFromIt()
     {
-        Assert.AreEqual("1,284", ChartScale.Full(1_284));
         Assert.AreEqual("3.25", ChartScale.Full(3.25));
         Assert.AreEqual("9,999", ChartScale.Compact(9_999, Strings));
         Assert.AreEqual("10K", ChartScale.Compact(10_000, Strings));

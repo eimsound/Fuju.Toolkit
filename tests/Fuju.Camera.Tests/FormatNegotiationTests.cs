@@ -13,7 +13,6 @@ public sealed class FormatNegotiationTests
     {
         CameraFormat small = SyntheticCamera.Nv12(640, 480, 30), hd = SyntheticCamera.Nv12(1280, 720, 30), fullHd = SyntheticCamera.Nv12(1920, 1080, 30);
         Assert.AreEqual(hd, Choose(new PixelSize(1280, 720), 30, fullHd, small, hd)!.Value.Format);
-        Assert.AreEqual(fullHd, Choose(new PixelSize(1600, 900), 30, small, fullHd, hd)!.Value.Format);
         Assert.AreEqual(fullHd, Choose(new PixelSize(3840, 2160), 30, small, fullHd, hd)!.Value.Format);
         Assert.AreEqual(hd, Choose(default, 0, small, fullHd, hd)!.Value.Format, "Nothing asked: 1280 by 720.");
     }

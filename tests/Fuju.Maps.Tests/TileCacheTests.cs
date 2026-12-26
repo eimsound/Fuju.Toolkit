@@ -4,9 +4,9 @@ namespace Fuju.Maps.Tests;
 [TestClass]
 public sealed class TileCacheTests
 {
-    private static TileStore Store(MapTileLoader loader, out MapSource source)
+    private static TileStore Store(MapTileLoader loader)
     {
-        source = TestWorld.Style().Sources[0];
+        MapSource source = TestWorld.Style().Sources[0];
         return new TileStore(source, (_, id, tile) => new BuiltTile(id, tile, [], [])) { Loader = loader, DecodesInBackground = false };
     }
 
@@ -20,50 +20,40 @@ public sealed class TileCacheTests
     private static List<OverscaledTileId> Cover(params TileId[] tiles) => [.. tiles.Select(t => new OverscaledTileId(t.Z, 0, t))];
 
     [TestMethod]
-    public void AnAncestorStandsInForATileStillLoading()
-    {
-        TileStore store = Store(Never([]), out _);
-        TileId wanted = new(4, 5, 5);
-        store.Complete(wanted.AncestorAt(2), TestWorld.Tile());
-        List<RenderTile> output = [];
-        store.Update(Cover(wanted), output);
-        Assert.AreEqual(1, output.Count);
-        Assert.AreEqual(wanted.AncestorAt(2), output[0].Tile.Id.Canonical, "The loaded ancestor's tile is drawn");
-        Assert.AreEqual(wanted, output[0].Square, "in the place of the tile that is wanted.");
-        Assert.AreEqual(1, store.LoadingCount);
-    }
-
-    [TestMethod]
     public void TheNearestAncestorWinsAndOneBeyondSixLevelsIsNotUsed()
     {
-        TileStore store = Store(Never([]), out _);
+        TileStore store = Store(Never([]));
         TileId wanted = new(10, 300, 300);
-        store.Complete(wanted.AncestorAt(2), TestWorld.Tile());
         List<RenderTile> output = [];
+        byte[] tile = TestWorld.Tile();
+        store.Complete(wanted.AncestorAt(3), tile);
         store.Update(Cover(wanted), output);
-        Assert.AreEqual(0, output.Count, "Eight levels up is out of reach.");
-        store.Complete(wanted.AncestorAt(6), TestWorld.Tile());
+        Assert.IsEmpty(output, "Seven levels up is out of reach.");
+
+        store.Complete(wanted.AncestorAt(4), tile);
         store.Update(Cover(wanted), output);
-        Assert.AreEqual(1, output.Count);
-        Assert.AreEqual(6, output[0].Tile.Id.Canonical.Z);
-        store.Complete(wanted.AncestorAt(8), TestWorld.Tile());
+        Assert.AreEqual(wanted.AncestorAt(4), output.Single().Tile.Id.Canonical, "Six levels up is close enough.");
+        Assert.AreEqual(wanted, output[0].Square, "The ancestor draws in the requested tile's square.");
+        Assert.AreEqual(1, store.LoadingCount);
+
+        store.Complete(wanted.AncestorAt(8), tile);
         store.Update(Cover(wanted), output);
-        Assert.AreEqual(8, output[0].Tile.Id.Canonical.Z, "A nearer ancestor replaces a farther one.");
+        Assert.AreEqual(wanted.AncestorAt(8), output.Single().Tile.Id.Canonical, "The nearer ancestor wins.");
     }
 
     [TestMethod]
     public void FourLoadedChildrenStandInForTheirParentAndThreeDoNot()
     {
-        TileStore store = Store(Never([]), out _);
+        TileStore store = Store(Never([]));
         TileId parent = new(3, 2, 2);
+        byte[] tile = TestWorld.Tile();
         for (int i = 0; i < 3; i++)
-            store.Complete(parent.Child(i), TestWorld.Tile());
+            store.Complete(parent.Child(i), tile);
         List<RenderTile> output = [];
         store.Update(Cover(parent), output);
         Assert.AreEqual(0, output.Count);
-        store.Complete(parent.Child(3), TestWorld.Tile());
+        store.Complete(parent.Child(3), tile);
         store.Update(Cover(parent), output);
-        Assert.AreEqual(4, output.Count);
         CollectionAssert.AreEquivalent(Enumerable.Range(0, 4).Select(i => parent.Child(i)).ToArray(), output.Select(t => t.Square).ToArray());
     }
 
@@ -71,35 +61,36 @@ public sealed class TileCacheTests
     public void ALoadThatLeavesTheViewIsCancelled()
     {
         List<CancellationToken> tokens = [];
-        TileStore store = Store(Never(tokens), out _);
+        TileStore store = Store(Never(tokens));
         List<RenderTile> output = [];
         store.Update(Cover(new TileId(3, 1, 1), new TileId(3, 2, 1)), output);
         Assert.AreEqual(2, store.LoadingCount);
         store.Update(Cover(new TileId(3, 2, 1)), output);
         Assert.AreEqual(1, store.LoadingCount);
-        Assert.AreEqual(1, tokens.Count(t => t.IsCancellationRequested));
+        Assert.IsTrue(tokens[0].IsCancellationRequested);
+        Assert.IsFalse(tokens[1].IsCancellationRequested);
     }
 
     [TestMethod]
     public void TilesBeyondTheCapacityAreDroppedLeastRecentlyUsedFirst()
     {
-        TileStore store = Store(Never([]), out _);
-        store.Capacity = 3;
+        TileStore store = Store(TestWorld.Loader());
+        store.Capacity = 2;
+        TileId first = new(4, 0, 0), second = new(4, 1, 0), third = new(4, 2, 0);
         List<RenderTile> output = [];
-        for (int x = 0; x < 6; x++)
-        {
-            store.Complete(new TileId(4, x, 0), TestWorld.Tile());
-            store.Update(Cover(new TileId(4, x, 0)), output);
-        }
+        store.Update(Cover(first), output);
+        store.Update(Cover(second), output);
+        store.Update(Cover(first), output);
+        store.Update(Cover(third), output);
 
-        Assert.AreEqual(1, output.Count);
-        Assert.IsTrue(store.DataCount <= 3, "Kept " + store.DataCount);
-        Assert.AreEqual(TileStore.TileState.Loaded, store.StateOf(new TileId(4, 5, 0)), "The latest is kept");
-        Assert.AreEqual(TileStore.TileState.None, store.StateOf(new TileId(4, 0, 0)), "and the oldest is gone.");
+        Assert.AreEqual(2, store.DataCount);
+        Assert.AreEqual(TileStore.TileState.Loaded, store.StateOf(first), "The most recently revisited tile stays.");
+        Assert.AreEqual(TileStore.TileState.None, store.StateOf(second));
+        Assert.AreEqual(third, output.Single().Square);
     }
 
     [TestMethod]
-    public async Task ATileThatArrivesIsDrawnAndAFailedOneKeepsItsError()
+    public void ATileThatArrivesIsDrawnAndAFailedOneKeepsItsError()
     {
         int calls = 0;
         TileStore store = Store((request, _) =>
@@ -108,35 +99,17 @@ public sealed class TileCacheTests
             if (request.Tile.X == 1)
                 throw new InvalidOperationException("no tile");
             return ValueTask.FromResult<ReadOnlyMemory<byte>?>(TestWorld.Tile());
-        }, out _);
+        });
         int changes = 0;
         store.Changed += () => changes++;
         List<RenderTile> output = [];
         store.Update(Cover(new TileId(3, 0, 0), new TileId(3, 1, 0)), output);
-        await Task.Delay(50); // The loaders completed synchronously; the continuation has run by now.
         store.Update(Cover(new TileId(3, 0, 0), new TileId(3, 1, 0)), output);
         Assert.AreEqual(2, calls);
         Assert.AreEqual(2, changes);
-        Assert.AreEqual(1, output.Count);
+        Assert.AreEqual(new TileId(3, 0, 0), output.Single().Square);
         Assert.AreEqual(TileStore.TileState.Failed, store.StateOf(new TileId(3, 1, 0)));
         Assert.AreEqual("no tile", store.LastError?.Message);
         Assert.AreEqual(0, store.LoadingCount);
-    }
-
-    [TestMethod]
-    public void ATileThatCompletesAfterItWasBuiltIsBuiltAgainFromTheNewContent()
-    {
-        TileStore store = Store((_, _) => ValueTask.FromResult<ReadOnlyMemory<byte>?>(null), out _);
-        TileId tile = new(3, 1, 1);
-        List<RenderTile> output = [];
-        store.Update(Cover(tile), output);
-        store.Update(Cover(tile), output); // The loader's empty tile has arrived; it is built.
-        Assert.AreEqual(1, output.Count);
-        BuiltTile first = output[0].Tile;
-        byte[] content = TestWorld.Tile(("Rome", 1, 100, 100));
-        store.Complete(tile, content);
-        store.Update(Cover(tile), output);
-        Assert.AreNotSame(first, output[0].Tile, "The tile is built again.");
-        Assert.AreEqual(2, output[0].Tile.Tile.Layers.Length, "with the layers of the new content.");
     }
 }

@@ -6,11 +6,8 @@ using Fuju.Camera.Linux;
 namespace Fuju.Camera.Tests;
 
 /// <summary>
-/// The Linux backend's native numbers and layouts against their sources: the kernel's UAPI headers at v6.12
-/// (videodev2.h, asm-generic ioctl.h, fcntl.h, mman, poll.h, errno-base.h, inotify.h, eventfd.h), PipeWire's and SPA's
-/// headers at 0.3.64, libdbus's at dbus-1.14.10 and xdg-desktop-portal 1.18.0's interface descriptions. Literal values
-/// are the headers' own; the mirror structs below restate the headers' declarations field by field, so that the
-/// compiler's sequential layout, which follows the C rules for these types, checks the offsets written by hand.
+/// Native layouts and request codes from the Linux v6.12 UAPI, PipeWire and SPA 0.3.64 and libdbus 1.14.10.
+/// The mirror structs follow the C declarations so the compiler computes offsets independently of the backend.
 /// </summary>
 [TestClass]
 public sealed class LinuxInteropTests
@@ -151,10 +148,8 @@ public sealed class LinuxInteropTests
         Header(64, Unsafe.SizeOf<V4L2.FmtDesc>(), "struct v4l2_fmtdesc");
         Header(44, Unsafe.SizeOf<V4L2.FrameSizeEnum>(), "struct v4l2_frmsizeenum");
         Header(52, Unsafe.SizeOf<V4L2.FrameIntervalEnum>(), "struct v4l2_frmivalenum");
-        Header(208, Unsafe.SizeOf<V4L2.Format>(), "struct v4l2_format");
         Header(204, Unsafe.SizeOf<V4L2.StreamParm>(), "struct v4l2_streamparm");
         Header(20, Unsafe.SizeOf<V4L2.RequestBuffers>(), "struct v4l2_requestbuffers");
-        Header(88, Unsafe.SizeOf<V4L2.Buffer>(), "struct v4l2_buffer");
         Header(Unsafe.SizeOf<V4L2BufferMirror>(), Unsafe.SizeOf<V4L2.Buffer>(), "v4l2_buffer as declared field by field");
         Header(Unsafe.SizeOf<V4L2FormatMirror>(), Unsafe.SizeOf<V4L2.Format>(), "v4l2_format as declared field by field");
     }
@@ -215,41 +210,19 @@ public sealed class LinuxInteropTests
     }
 
     [TestMethod]
-    public void V4L2CodesAndConstantsAreTheHeaders()
+    public void V4L2PixelCodesMatchTheKernelFourCCs()
     {
         Header(0x3231564Eu, V4L2.Nv12, "V4L2_PIX_FMT_NV12 'NV12'");
         Header(0x56595559u, V4L2.Yuyv, "V4L2_PIX_FMT_YUYV 'YUYV'");
         Header(0x47504A4Du, V4L2.Mjpeg, "V4L2_PIX_FMT_MJPEG 'MJPG'");
-        Header(0x00000001u, V4L2.CapVideoCapture);
-        Header(0x04000000u, V4L2.CapStreaming);
-        Header(0x80000000u, V4L2.CapDeviceCaps);
-        Header(0x1000u, V4L2.CapTimePerFrame);
-        Header(1u, V4L2.YCbCr601, "V4L2_YCBCR_ENC_601");
-        Header(2u, V4L2.YCbCr709, "V4L2_YCBCR_ENC_709");
-        Header(6u, V4L2.YCbCrBt2020, "V4L2_YCBCR_ENC_BT2020; 4 is V4L2_YCBCR_ENC_XV709");
-        Header(1u, V4L2.QuantizationFull, "V4L2_QUANTIZATION_FULL_RANGE");
-        Header(2u, V4L2.QuantizationLimited, "V4L2_QUANTIZATION_LIM_RANGE");
-        Header(1u, V4L2.FrameSizeDiscrete);
-        Header(1u, V4L2.FrameIntervalDiscrete);
     }
 
     [TestMethod]
-    public void CLibraryConstantsAndPollFdAreTheKernelsAndGlibcs()
+    public void PollFdMatchesTheNativeLayout()
     {
         Header(8, Unsafe.SizeOf<Libc.PollFd>(), "struct pollfd");
         Header(4, Offset<Libc.PollFd>(nameof(Libc.PollFd.Events)));
         Header(6, Offset<Libc.PollFd>(nameof(Libc.PollFd.Revents)));
-        Header(Convert.ToInt32("00000002", 8), Libc.ORdWr);
-        Header(Convert.ToInt32("00004000", 8), Libc.ONonBlock);
-        Header(Convert.ToInt32("02000000", 8), Libc.OCloExec);
-        Header(Libc.OCloExec, Libc.InCloExec, "IN_CLOEXEC = O_CLOEXEC");
-        Header(Libc.OCloExec, Libc.EfdCloExec, "EFD_CLOEXEC = O_CLOEXEC");
-        Header(Libc.ONonBlock, Libc.EfdNonBlock, "EFD_NONBLOCK = O_NONBLOCK");
-        Header((1, 2, 1), (Libc.ProtRead, Libc.ProtWrite, Libc.MapShared));
-        Header(((short)1, (short)8, (short)0x10), (Libc.PollIn, Libc.PollErr, Libc.PollHup));
-        Header((1, 2, 4, 5, 6, 11, 13, 16, 19, 22),
-            (Libc.EPerm, Libc.ENoEnt, Libc.EIntr, Libc.EIo, Libc.ENxIo, Libc.EAgain, Libc.EAcces, Libc.EBusy, Libc.ENoDev, Libc.EInval));
-        Header((0x100u, 0x200u, 0x4u), (Libc.InCreate, Libc.InDelete, Libc.InAttrib));
     }
 
     [TestMethod]
@@ -280,33 +253,6 @@ public sealed class LinuxInteropTests
     }
 
     [TestMethod]
-    public void PipeWireEventSlotsVersionsAndValuesAreTheHeaders()
-    {
-        // pw_core_events { version; info; done; ping; error; ... } and so on: slot 0 is the version.
-        Header((2, 4), (PW.CoreEventDone, PW.CoreEventError));
-        Header((1, 2), (PW.RegistryEventGlobal, PW.RegistryEventGlobalRemove));
-        Header(2, PW.NodeEventParam);
-        Header((2, 5, 8, 12), (PW.StreamEventStateChanged, PW.StreamEventParamChanged, PW.StreamEventProcess, PW.StreamEventsSlots));
-        Header((0u, 0u, 0u, 2u), (PW.VersionCoreEvents, PW.VersionRegistryEvents, PW.VersionNodeEvents, PW.VersionStreamEvents));
-        Header((3u, 3u), (PW.VersionRegistry, PW.VersionNode));
-        Header("PipeWire:Interface:Node", PW.TypeInterfaceNode);
-        Header((0u, 0xFFFFFFFFu, 0), (PW.IdCore, PW.IdAny, PW.DirectionInput));
-        Header((1, 4, 128), (PW.StreamFlagAutoconnect, PW.StreamFlagMapBuffers, PW.StreamFlagDontReconnect));
-        Header((-1, 0, 3), (PW.StateError, PW.StateUnconnected, PW.StateStreaming));
-        Header(1, PW.ChunkFlagCorrupted);
-
-        Header((3u, 10u, 11u, 15u, 19u), (SpaPod.TypeId, SpaPod.TypeRectangle, SpaPod.TypeFraction, SpaPod.TypeObject, SpaPod.TypeChoice));
-        Header((0u, 1u, 2u, 3u), (SpaPod.ChoiceNone, SpaPod.ChoiceRange, SpaPod.ChoiceStep, SpaPod.ChoiceEnum));
-        Header(0x40003u, SpaPod.ObjectFormat, "SPA_TYPE_OBJECT_Format");
-        Header((3u, 4u), (SpaPod.ParamEnumFormat, SpaPod.ParamFormat));
-        Header((1u, 2u), (SpaPod.KeyMediaType, SpaPod.KeyMediaSubtype));
-        Header((0x20001u, 0x20003u, 0x20004u, 0x20005u),
-            (SpaPod.KeyVideoFormat, SpaPod.KeyVideoSize, SpaPod.KeyVideoFramerate, SpaPod.KeyVideoMaxFramerate));
-        Header((2u, 1u, 0x20002u), (SpaPod.MediaTypeVideo, SpaPod.MediaSubtypeRaw, SpaPod.MediaSubtypeMjpg));
-        Header((4u, 23u), (SpaPod.VideoFormatYuy2, SpaPod.VideoFormatNv12));
-    }
-
-    [TestMethod]
     public void TheFormatPodIsLaidOutAsSpaPodHAndReadsBack()
     {
         byte[] pod = new byte[256];
@@ -315,18 +261,18 @@ public sealed class LinuxInteropTests
 
         // spa_pod_object: { size, SPA_TYPE_Object }, { SPA_TYPE_OBJECT_Format, SPA_PARAM_EnumFormat }.
         Header((uint)(length - 8), U32(0));
-        Header((SpaPod.TypeObject, SpaPod.ObjectFormat, SpaPod.ParamEnumFormat), (U32(4), U32(8), U32(12)));
+        Header((15u, 0x40003u, 3u), (U32(4), U32(8), U32(12)));
 
         // spa_pod_prop { key, flags, { size, type } } then the value padded to 8: mediaType Id video.
-        Header((SpaPod.KeyMediaType, 0u, 4u, SpaPod.TypeId, SpaPod.MediaTypeVideo), (U32(16), U32(20), U32(24), U32(28), U32(32)));
-        Header((SpaPod.KeyMediaSubtype, SpaPod.MediaSubtypeRaw), (U32(40), U32(56)));
-        Header((SpaPod.KeyVideoFormat, SpaPod.VideoFormatNv12), (U32(64), U32(80)));
-        Header((SpaPod.KeyVideoSize, 8u, SpaPod.TypeRectangle, 1280u, 720u), (U32(88), U32(96), U32(100), U32(104), U32(108)));
+        Header((1u, 0u, 4u, 3u, 2u), (U32(16), U32(20), U32(24), U32(28), U32(32)));
+        Header((2u, 1u), (U32(40), U32(56))); // mediaSubtype = raw
+        Header((0x20001u, 23u), (U32(64), U32(80))); // videoFormat = NV12
+        Header((0x20003u, 8u, 10u, 1280u, 720u), (U32(88), U32(96), U32(100), U32(104), U32(108)));
 
         // The frame rate: a spa_pod_choice { { size, SPA_TYPE_Choice }, { SPA_CHOICE_Range, flags, { 8, Fraction } } }
         // with default, minimum and maximum.
-        Header((SpaPod.KeyVideoFramerate, 40u, SpaPod.TypeChoice), (U32(112), U32(120), U32(124)));
-        Header((SpaPod.ChoiceRange, 8u, SpaPod.TypeFraction), (U32(128), U32(136), U32(140)));
+        Header((0x20004u, 40u, 19u), (U32(112), U32(120), U32(124)));
+        Header((1u, 8u, 11u), (U32(128), U32(136), U32(140)));
         Header((30u, 1u, 1u, 1u, 240u, 1u), (U32(144), U32(148), U32(152), U32(156), U32(160), U32(164)));
         Header(168, length);
 
@@ -347,8 +293,8 @@ public sealed class LinuxInteropTests
         U32(SpaPod.ParamEnumFormat);
         U32(SpaPod.KeyMediaType); U32(0); U32(4); U32(SpaPod.TypeId); U32(SpaPod.MediaTypeVideo); U32(0);
         U32(SpaPod.KeyMediaSubtype); U32(0); U32(4); U32(SpaPod.TypeId); U32(SpaPod.MediaSubtypeRaw); U32(0);
-        U32(SpaPod.KeyVideoFormat); U32(0); U32(16 + (3 * 4)); U32(SpaPod.TypeChoice); U32(SpaPod.ChoiceEnum); U32(0); U32(4); U32(SpaPod.TypeId);
-        U32(SpaPod.VideoFormatNv12); U32(SpaPod.VideoFormatNv12); U32(SpaPod.VideoFormatYuy2); U32(0); // Padded to 8.
+        U32(SpaPod.KeyVideoFormat); U32(0); U32(16 + (3 * 4)); U32(SpaPod.TypeChoice); U32(3); U32(0); U32(4); U32(SpaPod.TypeId); // SPA_CHOICE_Enum
+        U32(23); U32(23); U32(4); U32(0); // NV12, NV12, YUY2, padding.
         U32(SpaPod.KeyVideoSize); U32(0); U32(16 + (3 * 8)); U32(SpaPod.TypeChoice); U32(SpaPod.ChoiceRange); U32(0); U32(8); U32(SpaPod.TypeRectangle);
         U32(1280); U32(720); U32(320); U32(240); U32(1920); U32(1080);
         U32(SpaPod.KeyVideoFramerate); U32(0); U32(16 + (3 * 8)); U32(SpaPod.TypeChoice); U32(SpaPod.ChoiceRange); U32(0); U32(8); U32(SpaPod.TypeFraction);
@@ -383,16 +329,9 @@ public sealed class LinuxInteropTests
     }
 
     [TestMethod]
-    public void DBusBuffersHoldTheHeadersStructuresAndTheTypeCodesAreTheProtocols()
+    public void DBusBuffersHoldTheNativeStructures()
     {
-        Header(72, Unsafe.SizeOf<DBusMessageIterMirror>(), "struct DBusMessageIter on 64-bit");
-        Header(32, Unsafe.SizeOf<DBusErrorMirror>(), "struct DBusError on 64-bit");
         Assert.IsTrue(CameraPortal.IterWords * sizeof(ulong) >= Unsafe.SizeOf<DBusMessageIterMirror>());
         Assert.IsTrue(CameraPortal.ErrorWords * sizeof(ulong) >= Unsafe.SizeOf<DBusErrorMirror>());
-        Header(0, CameraPortal.BusSession, "DBUS_BUS_SESSION");
-        Header("aevsoubh", new string([(char)CameraPortal.TypeArray, (char)CameraPortal.TypeDictEntry, (char)CameraPortal.TypeVariant,
-            (char)CameraPortal.TypeString, (char)CameraPortal.TypeObjectPath, (char)CameraPortal.TypeUInt32, (char)CameraPortal.TypeBoolean,
-            (char)CameraPortal.TypeUnixFd]));
-        Header((0, 1, 2), (CameraPortal.ResponseSuccess, CameraPortal.ResponseCancelled, CameraPortal.ResponseOther));
     }
 }

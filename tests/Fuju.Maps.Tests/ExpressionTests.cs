@@ -60,42 +60,41 @@ public sealed class ExpressionTests
     [TestMethod]
     public void StepFollowsStops()
     {
-        // stops.ts findStopLessThanOrEqualTo; step.ts: the first output below the first stop.
-        const string step = """["step", ["zoom"], "a", 5, "b", 10, "c"]""";
-        Assert.AreEqual("a", Eval(step, 4).String);
-        Assert.AreEqual("b", Eval(step, 5).String);
-        Assert.AreEqual("b", Eval(step, 9.99).String);
-        Assert.AreEqual("c", Eval(step, 10).String);
-        Assert.AreEqual("c", Eval(step, 30).String);
+        Expression step = Parse("""["step", ["zoom"], "a", 5, "b", 10, "c"]""");
+        string At(double zoom) => step.Evaluate(new EvaluationContext { Zoom = zoom }).String;
+        Assert.AreEqual("a", At(4));
+        Assert.AreEqual("b", At(5));
+        Assert.AreEqual("b", At(9.99));
+        Assert.AreEqual("c", At(10));
+        Assert.AreEqual("c", At(30));
     }
 
     [TestMethod]
     public void InterpolateLinearExponentialAndBezier()
     {
-        const string linear = """["interpolate", ["linear"], ["zoom"], 10, 1, 20, 11]""";
-        Assert.AreEqual(1, Eval(linear, 5).Number);
-        Assert.AreEqual(6, Eval(linear, 15).Number, 1e-12);
-        Assert.AreEqual(11, Eval(linear, 25).Number);
+        static double At(Expression curve, double zoom) => curve.Evaluate(new EvaluationContext { Zoom = zoom }).Number;
 
-        // interpolate.ts exponentialInterpolation: (base^progress - 1) / (base^difference - 1).
-        const string exponential = """["interpolate", ["exponential", 2], ["zoom"], 0, 0, 10, 100]""";
-        Assert.AreEqual(100 * (Math.Pow(2, 5) - 1) / (Math.Pow(2, 10) - 1), Eval(exponential, 5).Number, 1e-9);
+        Expression linear = Parse("""["interpolate", ["linear"], ["zoom"], 10, 1, 20, 11]""");
+        Assert.AreEqual(1, At(linear, 5));
+        Assert.AreEqual(6, At(linear, 15), 1e-12);
+        Assert.AreEqual(11, At(linear, 25));
 
-        // A cubic-bezier of (0,0,1,1) is the identity; ease-in-out (0.42,0,0.58,1) is symmetric about the middle.
+        // At the midpoint the exponential factor is (2^5 − 1) / (2^10 − 1), or 1/33.
+        Assert.AreEqual(100.0 / 33, Eval("""["interpolate", ["exponential", 2], ["zoom"], 0, 0, 10, 100]""", 5).Number, 1e-9);
+
         Assert.AreEqual(3.0, Eval("""["interpolate", ["cubic-bezier", 0, 0, 1, 1], ["zoom"], 0, 0, 10, 10]""", 3).Number, 1e-6);
-        Assert.AreEqual(5.0, Eval("""["interpolate", ["cubic-bezier", 0.42, 0, 0.58, 1], ["zoom"], 0, 0, 10, 10]""", 5).Number, 1e-6);
-        Assert.IsTrue(Eval("""["interpolate", ["cubic-bezier", 0.42, 0, 0.58, 1], ["zoom"], 0, 0, 10, 10]""", 2).Number < 2);
+        Expression eased = Parse("""["interpolate", ["cubic-bezier", 0.42, 0, 0.58, 1], ["zoom"], 0, 0, 10, 10]""");
+        Assert.AreEqual(5.0, At(eased, 5), 1e-6);
+        Assert.AreEqual(1.5625, At(eased, 2.74375), 1e-4, "At parameter 1/4 the curve passes through (0.274375, 0.15625).");
     }
 
     [TestMethod]
     public void InterpolatesColoursInRgb()
     {
-        // util/interpolate.ts color: each straight channel linearly.
-        ExprValue v = Eval("""["interpolate", ["linear"], ["zoom"], 0, "#000000", 10, "#ffffff"]""", 5, color: true);
+        // MapLibre interpolates straight channels, including alpha.
+        ExprValue v = Eval("""["interpolate", ["linear"], ["zoom"], 0, "rgba(255,0,0,0.5)", 10, "#00ff00"]""", 2.5, color: true);
         Assert.AreEqual(ValueKind.Color, v.Kind);
-        Assert.AreEqual(0.5f, v.Color.R, 1e-6f);
-        Assert.AreEqual(0.5f, v.Color.G, 1e-6f);
-        Assert.AreEqual(1f, v.Color.A, 1e-6f);
+        Assert.AreEqual(new Color(0.75f, 0.25f, 0, 0.625f), v.Color);
     }
 
     [TestMethod]

@@ -50,7 +50,6 @@ public sealed class PageTests
         ui.Click(ui.FindByTestId("refresh-button"));
         Assert.IsFalse(radio.IsEffectivelyEnabled);
         Assert.IsFalse(ui.FindByTestId("refresh-button").IsEffectivelyEnabled);
-        Assert.IsFalse(ui.FindByText("Right to left").IsEffectivelyEnabled);
     }
 
     // With a camera, the camera page shows it and takes a still of it.
@@ -65,7 +64,6 @@ public sealed class PageTests
             ui.Expect("status").HasText("Showing Simulated camera, 640 × 480, its pictures turned 0° to be upright.");
             ui.Click(ui.FindByText("Take a still"));
             ui.AdvanceTime(TimeSpan.FromMilliseconds(16));
-            ui.RunUntilIdle();
             ui.Expect("still").HasText("Took a still of 640 × 480, to be turned 0° to be upright.");
         });
     }

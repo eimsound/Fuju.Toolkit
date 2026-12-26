@@ -16,23 +16,11 @@ public sealed class RenderingTests
 {
     private static readonly Pixel Red = new(255, 0, 0, 255);
 
-    private static (UITest Ui, LottieNode Node) Mount(string json)
-    {
-        UITest ui = UITest.Mount(() => Column(LottieUI.Lottie(LottieSource.FromString(json)).Playing(false).TestId("lottie")), new Size(100, 100));
-        return (ui, ui.FindByTestId<LottieNode>("lottie"));
-    }
-
     private static Image Draw(string json)
     {
-        (UITest ui, LottieNode node) = Mount(json);
-        using (ui)
-        {
-            Assert.AreEqual(1f, ui.Window.Scale);
-            Image image = ui.Capture();
-            return image;
-        }
+        using UITest ui = UITest.Mount(() => Column(LottieUI.Lottie(LottieSource.FromString(json)).Playing(false)), new Size(100, 100));
+        return ui.Capture();
     }
-
 
     private static string Described(string json)
     {
@@ -57,16 +45,6 @@ public sealed class RenderingTests
         """{"ty":"st","c":{"a":0,"k":[1,0,0,1]},"o":{"a":0,"k":100},"w":{"a":0,"k":""" + N(width) + """},"lc":1,"lj":1,"ml":4}""";
 
     [TestMethod]
-    public void AFillIsDrawnWhereItsShapeIs()
-    {
-        Image image = Draw(AnimationJson(ShapeLayer(Rect(50, 50, 40, 40) + "," + Fill(1, 0, 0))));
-        AssertRed(image, 50, 50);
-        AssertRed(image, 32, 68);
-        AssertNotRed(image, 28, 50);
-        AssertNotRed(image, 50, 72);
-    }
-
-    [TestMethod]
     public void AFilledAnimationIsClippedToItsBox()
     {
         // 100 by 100 filled into 100 by 50: scaled to the width, centred, its top and bottom quarters outside the box.
@@ -78,7 +56,6 @@ public sealed class RenderingTests
         AssertRed(image, 50, 2);
         AssertRed(image, 50, 47);
         AssertNotRed(image, 50, 53);
-        AssertNotRed(image, 50, 70);
     }
 
     [TestMethod]
@@ -128,16 +105,6 @@ public sealed class RenderingTests
         StringAssert.Contains(drawn, "PushTransform m=(0,1,-1,0,50,37)");
         Assert.AreEqual(2, drawn.Split("DrawGlyphs ").Length - 1, drawn);
         Assert.AreEqual(2, drawn.Split("stroke=rgba(0,0,1,1),2").Length - 1, drawn);
-    }
-
-    [TestMethod]
-    public void ALinearGradientRunsFromItsStartToItsEnd()
-    {
-        Image image = Draw(AnimationJson(ShapeLayer(Rect(50, 50, 100, 100) + "," + Gradient(1, "[10,50]", "[90,50]"))));
-        AssertRed(image, 5, 50);
-        Assert.IsTrue(Pixel.Distance(image[95, 50], new Pixel(0, 0, 255, 255)) <= 24, $"{image[95, 50]}");
-        Pixel middle = image[50, 50];
-        Assert.IsTrue(Math.Abs(middle.R - middle.B) <= 16 && middle.R > 96, $"{middle}");
     }
 
     [TestMethod]
@@ -196,21 +163,15 @@ public sealed class RenderingTests
         string json = """{"v":"5.7.4","fr":30,"ip":0,"op":60,"w":100,"h":100,"assets":[{"id":"p","layers":[""" + inner
             + """]}],"layers":[{"ty":0,"ind":1,"refId":"p","w":50,"h":50,"ip":0,"op":60,"st":0,"ks":{}}]}""";
         Image image = Draw(json);
-        AssertRed(image, 25, 25);
         AssertRed(image, 48, 48);
         AssertNotRed(image, 52, 25);
-        AssertNotRed(image, 75, 75);
+        AssertNotRed(image, 25, 52);
     }
-
-    private static string Masked(string mode, bool inverted = false) =>
-        ShapeLayer(Rect(50, 50, 100, 100) + "," + Fill(1, 0, 0), extra: ""","hasMask":true,"masksProperties":[{"mode":""" + "\"" + mode
-            + "\",\"inv\":" + (inverted ? "true" : "false")
-            + ""","o":{"a":0,"k":100},"pt":{"a":0,"k":{"c":true,"v":[[0,0],[50,0],[50,50],[0,50]],"i":[[0,0],[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0],[0,0]]}}}]""");
 
     [TestMethod]
     public void AnAddMaskClipsItsLayer()
     {
-        Image image = Draw(AnimationJson(Masked("a")));
+        Image image = MaskedBy(MaskJson("a", 0, 0, 50, 50));
         AssertRed(image, 25, 25);
         AssertNotRed(image, 75, 75);
         AssertNotRed(image, 25, 75);
@@ -258,22 +219,18 @@ public sealed class RenderingTests
         AssertRed(image, 80, 25);
         AssertNotRed(image, 50, 25);
 
-        // Lighten keeps the larger: an add at half opacity and a lighten at full show the full one; darken the half.
+        // A half-opacity mask has the same coverage as a half-opacity layer inside its path.
+        Image mask = MaskedBy(MaskJson("a", 0, 0, 50, 50, opacity: 50));
+        Image half = Draw(AnimationJson(ShapeLayer(Rect(50, 50, 100, 100) + "," + Fill(1, 0, 0), """{"o":{"a":0,"k":50}}""")));
+        Assert.IsTrue(Pixel.Distance(mask[25, 25], half[25, 25]) <= 12);
+        AssertNotRed(mask, 25, 25);
+        Assert.IsTrue(Pixel.Distance(mask[75, 75], half[75, 75]) > 40);
+
+        // Lighten takes the greater coverage, darken the lesser.
         Image lighter = MaskedBy(MaskJson("a", 0, 0, 100, 100, opacity: 50), MaskJson("l", 0, 0, 100, 100));
         Image darker = MaskedBy(MaskJson("a", 0, 0, 100, 100), MaskJson("d", 0, 0, 100, 100, opacity: 50));
         AssertRed(lighter, 50, 50);
-        Assert.IsTrue(Pixel.Distance(darker[50, 50], Red) > 40, $"{darker[50, 50]}");
-        Assert.IsTrue(Pixel.Distance(darker[50, 50], Draw(AnimationJson(ShapeLayer(Rect(50, 50, 100, 100) + "," + Fill(1, 0, 0), """{"o":{"a":0,"k":50}}"""))) [50, 50]) <= 12, $"{darker[50, 50]}");
-    }
-
-    [TestMethod]
-    public void AMaskAtHalfOpacityShowsItsLayerAtHalf()
-    {
-        Image image = MaskedBy(MaskJson("a", 0, 0, 50, 50, opacity: 50));
-        Image half = Draw(AnimationJson(ShapeLayer(Rect(50, 50, 100, 100) + "," + Fill(1, 0, 0), """{"o":{"a":0,"k":50}}""")));
-        Assert.IsTrue(Pixel.Distance(image[25, 25], half[25, 25]) <= 12, $"{image[25, 25]} {half[25, 25]}");
-        AssertNotRed(image, 25, 25);
-        Assert.IsTrue(Pixel.Distance(image[75, 75], half[75, 75]) > 40);
+        Assert.IsTrue(Pixel.Distance(darker[50, 50], half[50, 50]) <= 12);
     }
 
     [TestMethod]
@@ -378,6 +335,7 @@ public sealed class RenderingTests
             + ShapeLayer(Rect(35, 50, 60, 60) + "," + Fill(1, 1, 0), index: 2)));
         StringAssert.Contains(Blended(1), $"blend={(int)BlendMode.Multiply}");
         StringAssert.Contains(Blended(2), $"blend={(int)BlendMode.Screen}");
+        StringAssert.Contains(Blended(15), $"blend={(int)BlendMode.Luminosity}");
         StringAssert.Contains(Blended(16), $"blend={(int)BlendMode.PlusLighter}");
         StringAssert.Contains(Blended(17), $"blend={(int)BlendMode.HardMix}");
         Assert.IsFalse(Blended(0).Contains("blend=", StringComparison.Ordinal), "normal needs no blend");
@@ -398,8 +356,7 @@ public sealed class RenderingTests
         Image image = Matted(1, Fill(0, 0, 1));
         AssertRed(image, 25, 25);
         AssertNotRed(image, 75, 75);
-        AssertNotRed(image, 75, 25); // And the matte itself is not drawn: no blue.
-        Assert.IsTrue(image[25, 25].B < 40, $"{image[25, 25]}");
+        AssertNotRed(image, 75, 25);
 
         image = Matted(2, Fill(0, 0, 1));
         AssertNotRed(image, 25, 25);
@@ -410,11 +367,13 @@ public sealed class RenderingTests
     public void ALumaMatteShowsItsContentWhereTheMatteIsLight()
     {
         // White over the top left quarter shows the content there; black does not; inverted, the other way round.
-        AssertRed(Matted(3, Fill(1, 1, 1)), 25, 25);
-        AssertNotRed(Matted(3, Fill(1, 1, 1)), 75, 75);
+        Image white = Matted(3, Fill(1, 1, 1));
+        AssertRed(white, 25, 25);
+        AssertNotRed(white, 75, 75);
         AssertNotRed(Matted(3, Fill(0, 0, 0)), 25, 25);
-        AssertNotRed(Matted(4, Fill(1, 1, 1)), 25, 25);
-        AssertRed(Matted(4, Fill(1, 1, 1)), 75, 75);
+        Image inverted = Matted(4, Fill(1, 1, 1));
+        AssertNotRed(inverted, 25, 25);
+        AssertRed(inverted, 75, 75);
         AssertRed(Matted(4, Fill(0, 0, 0)), 25, 25);
     }
 

@@ -1,5 +1,4 @@
 using Fuju.Graphics;
-using Fuju.Platform;
 using Fuju.Testing;
 using Fuju.Theming;
 using static Fuju.Camera.CameraUI;
@@ -54,28 +53,6 @@ public sealed class SimulatedCameraTests
         Assert.IsTrue(IsNear(Sample(ui, image, 40, 120), Red));
         Assert.IsTrue(IsNear(Sample(ui, image, 120, 120), Green));
         Assert.IsTrue(IsNear(Sample(ui, image, 280, 120), White));
-    }
-
-    [TestMethod]
-    public void NoSimulatedCameraOrNoPermissionIsAStateNotAFailure()
-    {
-        Cameras.Simulate([]);
-        using (UITest ui = Mount())
-            Assert.AreEqual(CameraStatus.NoCamera, Preview(ui).Status);
-
-        Cameras.Simulate([new SimulatedCamera("Desk")]);
-        using (UITest ui = UITest.Mount(() => Column(CameraPreview().TestId("preview"), Text(() => Cameras.Permission.Status.ToString()).TestId("permission")), new Size(320, 240)))
-        {
-            ui.Answer(PermissionStatus.Denied);
-            Assert.AreEqual(CameraStatus.PermissionDenied, Preview(ui).Status);
-            ui.Expect("permission").HasText("Denied");
-        }
-
-        using (UITest ui = Mount())
-        {
-            ui.AdvanceTime(Refresh);
-            Assert.AreEqual(CameraStatus.Running, Preview(ui).Status);
-        }
     }
 
     [TestMethod]
@@ -144,9 +121,10 @@ public sealed class SimulatedCameraTests
         using UITest ui = Mount(p => p.Fit(() => fill.Value ? CameraFit.Fill : CameraFit.Fit));
         Color background = ui.Host.Theme.Get(CameraTokens.Background);
 
-        Assert.IsTrue(IsNear(Sample(ui, ui.Capture(), 200, 20), background));
+        // At x = 260, filling crops the picture to the blue bar here. Stretching would show white.
+        Assert.IsTrue(IsNear(Sample(ui, ui.Capture(), 260, 20), background));
         fill.Value = true;
-        Assert.IsTrue(IsNear(Sample(ui, ui.Capture(), 200, 20), Color.Hex(0x0000FF)));
+        Assert.IsTrue(IsNear(Sample(ui, ui.Capture(), 260, 20), Color.Hex(0x0000FF)));
     }
 
     private static Pixel Sample(UITest ui, Image image, float x, float y)

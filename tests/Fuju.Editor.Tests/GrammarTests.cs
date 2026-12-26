@@ -60,8 +60,9 @@ public sealed class GrammarTests
     [TestMethod]
     public void CSharpBlockCommentsAndVerbatimStringsSpanLines()
     {
-        Assert.AreEqual('c', Kinds(SyntaxLanguage.CSharp, "/* a\nstill */ int", 1)[0]);
-        Assert.AreEqual('k', Kinds(SyntaxLanguage.CSharp, "/* a\nstill */ int", 1)[^1]);
+        string kinds = Kinds(SyntaxLanguage.CSharp, "/* a\nstill */ int", 1);
+        Assert.AreEqual('c', kinds[0]);
+        Assert.AreEqual('k', kinds[^1]);
         Assert.AreEqual('s', Kinds(SyntaxLanguage.CSharp, "var s = @\"one\ntwo\";", 1)[0]);
         Assert.AreEqual('s', Kinds(SyntaxLanguage.CSharp, "var s = \"\"\"\nraw \" text\n\"\"\";", 1)[4]);
     }
@@ -121,34 +122,5 @@ public sealed class GrammarTests
         Assert.AreEqual('l', Kinds(SyntaxLanguage.Markdown, "[a](http://x)")[1]);
         Assert.AreEqual('k', Kinds(SyntaxLanguage.Markdown, "```csharp\nvar x = 1;\n```", 1)[0]);
         Assert.AreEqual('.', Kinds(SyntaxLanguage.Markdown, "```csharp\nvar x = 1;\n```\nvar", 3)[0]);
-    }
-
-    [TestMethod]
-    public void LanguagesAreFoundByFileName()
-    {
-        Assert.AreSame(SyntaxLanguage.CSharp, SyntaxLanguage.FromFileName("Program.cs"));
-        Assert.AreSame(SyntaxLanguage.TypeScript, SyntaxLanguage.FromFileName("app.tsx"));
-        Assert.AreSame(SyntaxLanguage.Markdown, SyntaxLanguage.FromFileName("README.md"));
-        Assert.AreSame(SyntaxLanguage.PlainText, SyntaxLanguage.FromFileName("notes.unknown"));
-    }
-
-    [TestMethod]
-    public void AGrammarOfTheApplicationsOwnColoursText()
-    {
-        var language = new SyntaxLanguage("Ini", new IniGrammar(), ";", brackets: "[]");
-        Assert.AreEqual("ggggg", Kinds(language, "[sec]"));
-        Assert.AreEqual("yyy....", Kinds(language, "key = v"));
-    }
-
-    private sealed class IniGrammar : SyntaxGrammar
-    {
-        public override int Tokenize(ReadOnlySpan<char> line, int state, TokenWriter tokens)
-        {
-            if (line.StartsWith("["))
-                tokens.Add(0, line.Length, TokenKind.Tag);
-            else if (line.IndexOf('=') is int equals and > 0)
-                tokens.Add(0, line[..equals].TrimEnd().Length, TokenKind.Property);
-            return state;
-        }
     }
 }

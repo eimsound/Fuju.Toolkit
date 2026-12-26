@@ -60,13 +60,13 @@ public sealed class SpriteTests
         Assert.IsGreaterThan(0, before);
         Assert.IsEmpty(map.QueryFeatures(new Point(200, 164)));
         Assert.IsTrue(style.ApplySprite(Index, sheet));
-        ui.AdvanceTime(TimeSpan.FromSeconds(1));
+        ui.RunAnimations();
         Assert.AreEqual(before, calls);
         StringAssert.Contains(ui.Sink.Describe(), "src=[4,0,16,8] dst=[204,146,16,8]");
         Assert.AreEqual("icons", map.QueryFeatures(new Point(200, 164)).Single().LayerId);
         Assert.IsEmpty(map.QueryFeatures(new Point(214, 150)));
         Assert.IsTrue(style.ApplySprite("{}"u8, sheet));
-        ui.AdvanceTime(TimeSpan.FromSeconds(1));
+        ui.RunAnimations();
         Assert.IsEmpty(map.QueryFeatures(new Point(200, 164)));
         Assert.AreEqual(before, calls);
     }
