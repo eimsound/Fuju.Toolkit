@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <Description>A virtualized, searchable viewer for streaming logs in Fuju.</Description>
+    <PackageTags>ui;gui;native-aot;fuju;logs</PackageTags>
+  </PropertyGroup>
+
+</Project>
