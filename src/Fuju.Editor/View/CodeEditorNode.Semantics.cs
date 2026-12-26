@@ -26,7 +26,7 @@ public sealed partial class CodeEditorNode
         semantics.RoleDescription(EditorStrings.Current.RoleDescription)
             .TextSelection(s.Anchor, s.Caret)
             .ReadOnly(IsReadOnly);
-        if (_currentDiagnostic >= 0)
+        if (_shownDiagnostic is not null)
             semantics.Description(_diagnosticMessage!.Content);
         semantics.Actions(IsReadOnly
             ? SemanticActions.SetTextSelection

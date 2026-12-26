@@ -9,6 +9,7 @@ namespace Gallery;
 /// <summary>Diagnostics supplied by the application, independent of syntax highlighting.</summary>
 internal sealed class EditorDiagnosticsDemo : Component
 {
+    private const string Source = "Draft check";
     private readonly CodeDocument _document = new("标题\t草稿 📝\n\nStart here.\nFinish later…\n");
 
     protected override Node Build()
@@ -17,12 +18,12 @@ internal sealed class EditorDiagnosticsDemo : Component
         Check();
         return Column(
             Text("Diagnostics").TextStyle(FluentTextStyles.Subtitle),
-            Text("Press F8 or Shift+F8 to read each message. Editing clears the marks. Check the draft again after a change.").Wrap(),
+            Text("Press F8 or Shift+F8 to read each message. The marks move with your edits until you check the draft again.").Wrap(),
             UI.Wrap(
                 Button("Check draft", Check),
                 Button("Previous", () => Jump(backwards: true)).Enabled(() => !_document.Diagnostics.IsEmpty),
                 Button("Next", () => Jump(backwards: false)).Enabled(() => !_document.Diagnostics.IsEmpty),
-                Button("Clear", () => _document.TrySetDiagnostics(_document.Version, [])).Enabled(() => !_document.Diagnostics.IsEmpty)
+                Button("Clear", () => _document.TrySetDiagnostics(Source, _document.Version, [])).Enabled(() => !_document.Diagnostics.IsEmpty)
             ).Gap(8, 8),
             editor
         ).Gap(8);
@@ -47,6 +48,6 @@ internal sealed class EditorDiagnosticsDemo : Component
             items.Add(new(note, note + 2, TextAnnotationKind.Information, "This symbol marks a draft."));
         if (!draft.AsSpan().TrimEnd().EndsWith("."))
             items.Add(new(draft.Length, draft.Length, TextAnnotationKind.Error, "End the draft with a full stop."));
-        _document.TrySetDiagnostics(version, items.ToArray());
+        _document.TrySetDiagnostics(Source, version, items.ToArray());
     }
 }

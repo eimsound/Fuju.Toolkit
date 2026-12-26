@@ -404,7 +404,7 @@ public sealed partial class CodeEditorNode : Layout
         if (!IsMounted)
             return;
         // The surface is measured before the scroller reports the height left by a diagnostic message.
-        if (_currentDiagnostic >= 0)
+        if (_shownDiagnostic is not null)
             _revealPending = true;
         if (_wordWrap)
         {

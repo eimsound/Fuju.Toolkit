@@ -5,7 +5,7 @@ namespace Fuju.Editor;
 
 public sealed partial class CodeEditorNode
 {
-    private int _currentDiagnostic = -1;
+    private TextAnnotation? _shownDiagnostic;
     private ScrollViewNode? _diagnosticBar;
     private TextNode? _diagnosticMessage;
 
@@ -20,8 +20,8 @@ public sealed partial class CodeEditorNode
             return false;
 
         int index;
-        if (_currentDiagnostic >= 0)
-            index = _currentDiagnostic + (backwards ? -1 : 1);
+        if (_shownDiagnostic is { } shown)
+            index = items.IndexOf(shown) + (backwards ? -1 : 1);
         else
         {
             int caret = Selection.Caret;
@@ -54,7 +54,7 @@ public sealed partial class CodeEditorNode
         TextAnnotation item = items[index];
         CloseFindBar();
         _model.SetSelection(item.End, item.Start);
-        _currentDiagnostic = index;
+        _shownDiagnostic = item;
         ControlStrings strings = ControlStrings.Current;
         string severity = item.Kind switch
         {
@@ -81,9 +81,9 @@ public sealed partial class CodeEditorNode
 
     private void DismissDiagnostic()
     {
-        if (_currentDiagnostic < 0)
+        if (_shownDiagnostic is null)
             return;
-        _currentDiagnostic = -1;
+        _shownDiagnostic = null;
         _diagnosticBar!.IsVisible = false;
         _diagnosticMessage!.Content = "";
         InvalidateSemantics();
@@ -91,7 +91,9 @@ public sealed partial class CodeEditorNode
 
     private void OnDiagnosticsChanged()
     {
-        DismissDiagnostic();
+        // A source publishing again, or another source, leaves the message open while its diagnostic is unchanged.
+        if (_shownDiagnostic is { } shown && Document.Diagnostics.IndexOf(shown) < 0)
+            DismissDiagnostic();
         _surface.InvalidateChunks();
         _gutter.InvalidatePaint();
         InvalidateSemanticText();

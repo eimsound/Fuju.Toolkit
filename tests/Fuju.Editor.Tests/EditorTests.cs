@@ -508,8 +508,8 @@ public sealed class EditorTests
     {
         var first = new CodeDocument("old\nabc");
         var second = new CodeDocument("new\ndef");
-        first.TrySetDiagnostics(first.Version, [new(4, 7, TextAnnotationKind.Error, "Old error")]);
-        second.TrySetDiagnostics(second.Version, [new(4, 7, TextAnnotationKind.Warning, "New warning")]);
+        first.TrySetDiagnostics("check", first.Version, [new(4, 7, TextAnnotationKind.Error, "Old error")]);
+        second.TrySetDiagnostics("check", second.Version, [new(4, 7, TextAnnotationKind.Warning, "New warning")]);
         CodeEditorNode editor = CodeEditor(first).AccessibleName("Code").Height(120);
         using var ui = UITest.Mount(() => editor);
         ui.Focus(editor);
@@ -601,7 +601,7 @@ public sealed class EditorTests
         var document = new CodeDocument(builder.ToString());
         Run(document, (ui, editor) =>
         {
-            document.TrySetDiagnostics(document.Version, [new(7, 11, TextAnnotationKind.Warning, "Unused")]);
+            document.TrySetDiagnostics("check", document.Version, [new(7, 11, TextAnnotationKind.Warning, "Unused")]);
             editor.Select(30, 30);
             GutterNode gutter = ui.Find<GutterNode>();
             void Frame(int i)

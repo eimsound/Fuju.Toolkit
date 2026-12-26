@@ -62,9 +62,10 @@ public sealed partial class CodeDocument : Observable
             _undo.Clear();
             _redo.Clear();
             _coalesce = false;
-            AdvanceVersion();
+            var change = new DocumentChange(0, oldLength, _rope.Length, 0, oldBreaks, _rope.Breaks, false, true);
+            AdvanceVersion(change);
             Changed(ref _version);
-            TextChanged?.Invoke(new DocumentChange(0, oldLength, _rope.Length, 0, oldBreaks, _rope.Breaks, false, true));
+            TextChanged?.Invoke(change);
         }
     }
 
@@ -313,13 +314,13 @@ public sealed partial class CodeDocument : Observable
             return;
         }
 
-        AdvanceVersion();
+        AdvanceVersion(change);
         TextChanged?.Invoke(change);
     }
 
     private void Raise(in DocumentChange change)
     {
-        AdvanceVersion();
+        AdvanceVersion(change);
         Changed(ref _version);
         TextChanged?.Invoke(change);
     }

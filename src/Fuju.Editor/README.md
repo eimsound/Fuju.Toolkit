@@ -59,21 +59,26 @@ public sealed partial class Scratch : Component
   var document = new CodeDocument("标题\t🙂\n");
   var editor = CodeEditor(document).AccessibleName("Draft");
   int version = document.Version;
-  document.TrySetDiagnostics(version,
+  document.TrySetDiagnostics("Draft check", version,
   [
       new(2, 3, Fuju.Accessibility.TextAnnotationKind.Warning, "Replace the tab with a space."),
       new(6, 6, Fuju.Accessibility.TextAnnotationKind.Error, "Add a body after the heading."),
   ]);
   ```
 
-  Use UTF-16 offsets in `document.Text` with an exclusive end. Each tab and normalized `\n` counts once, and
-  `🙂` takes two units. A range may cross lines or overlap another. Its ends must fall between Unicode scalars.
-  For an asynchronous check, capture the document, version and text together on the UI thread. Return to that
-  thread to call `TrySetDiagnostics` on the same document. A version mismatch returns `false` and leaves the
-  current batch intact. Every edit clears the batch in all views, as does `document.TrySetDiagnostics(version, [])`
-  for the current version. To drive navigation from buttons, use `editor.GoToNextDiagnostic()`,
-  `editor.GoToNextDiagnostic(backwards: true)` or `editor.GoToDiagnostic(index)` with a zero-based index into
-  `document.Diagnostics` in document order.
+  Use UTF-16 offsets in the text that was checked, with an exclusive end. Each tab and normalized `\n` counts
+  once, and `🙂` takes two units. A range may cross lines or overlap another. Its ends must fall between Unicode
+  scalars. For an asynchronous check, capture the document, version and text together on the UI thread, and return
+  to that thread to call `TrySetDiagnostics` on the same document.
+
+  Each source (a language server, a linter) names its batch, and a batch replaces only that source's diagnostics;
+  `document.Diagnostics` holds every source's in document order. Diagnostics move with edits: a range does not grow
+  when text is typed at its edges, and one whose text is all removed goes. A batch checked against an earlier
+  version is moved across the edits made since, so results stay visible while the user types. `TrySetDiagnostics`
+  returns `false` and changes nothing for a batch older than the one shown for its source, from before the text
+  was replaced with `document.Text`, or more than 256 edits old. An empty batch removes the source's diagnostics.
+  To drive navigation from buttons, use `editor.GoToNextDiagnostic()`, `editor.GoToNextDiagnostic(backwards: true)`
+  or `editor.GoToDiagnostic(index)` with a zero-based index into `document.Diagnostics`.
 - **Carets**: `Alt+click` adds a caret, `Ctrl+D` (`Cmd+D`) adds the next occurrence of the selection, `Escape` keeps
   only the last one added; typing, deleting and pasting (a line for each caret) work at all of them.
 - **Find and replace**: `Ctrl+F` (`Cmd+F`) finds, `Ctrl+H` (`Cmd+Alt+F`) replaces, matching case, whole words or a

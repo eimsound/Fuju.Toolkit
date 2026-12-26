@@ -61,7 +61,7 @@ public sealed partial class CodeEditorNode : ITextInputTarget
             return false; // A key from the find bar: its own.
         if (e.Matches(s_escape))
         {
-            if (_currentDiagnostic < 0)
+            if (_shownDiagnostic is null)
                 return _model.CollapseToPrimary();
             DismissDiagnostic();
             return true;
