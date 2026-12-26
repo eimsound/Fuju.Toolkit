@@ -3,7 +3,7 @@ using Fuju.Animation;
 
 namespace Fuju.LogView;
 
-public sealed partial class LogView
+public sealed partial class LogViewNode
 {
     private const StringComparison Comparison = StringComparison.OrdinalIgnoreCase;
     private readonly List<long> _batch = [];
@@ -12,6 +12,7 @@ public sealed partial class LogView
     private long _lastKey;
     private int _filtered;
     private int _searched;
+    private ScanAnimator? _animator;
 
     /// <summary>Literal case-insensitive filter on readable text. Changing the filter clears the selection.</summary>
     public string Filter
@@ -139,10 +140,13 @@ public sealed partial class LogView
         Scan();
     }
 
-    bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
+    private sealed class ScanAnimator(LogViewNode view) : IAnimator
     {
-        Scan();
-        return IsSearching;
+        public bool Tick(TimeSpan now, bool reduceMotion)
+        {
+            view.Scan();
+            return view.IsSearching;
+        }
     }
 
     private void Scan()
@@ -181,7 +185,7 @@ public sealed partial class LogView
         MatchCount = _matches.Count;
         IsSearching = _filtered < _count || _searched < _rows.Count;
         if (IsSearching)
-            WindowHost?.Clock.Add(this);
+            WindowHost?.Clock.Add(_animator ??= new ScanAnimator(this));
     }
 
     private static bool Yield(long start, int index) =>

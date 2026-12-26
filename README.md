@@ -31,7 +31,7 @@ components it uses. The components are:
 - **`Fuju.PullToRefresh`**: pulling a scrolled list past its start to refresh it, as WinUI's `RefreshContainer`: a
   finger, a pen or a trackpad pulls in any of four directions, an arrow turns, pulses past the threshold and spins while
   the application refreshes, ended by a deferral; a refresh action for the keyboard and assistive technology.
-- **[`Fuju.LogView`](src/Fuju.LogView/README.md)** displays a bounded stream of log lines with virtual scrolling,
+- **`Fuju.LogView`**: a bounded stream of log lines with virtual scrolling,
   tail following, unread counts, filtering, highlighted search results, optional ANSI colours and plain-text copy.
 - **`Fuju.Lottie`**: reads Lottie (Bodymovin) animations and plays them on the window's clock, with loops, segments,
   markers, speed, scrubbing and reduced motion, working out every frame (layers, masks, mattes, shapes and all their

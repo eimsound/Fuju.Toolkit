@@ -1,5 +1,4 @@
 using Fuju.Accessibility;
-using Fuju.Animation;
 using Fuju.Input;
 using Fuju.Styling;
 using Fuju.Theming;
@@ -9,7 +8,7 @@ using static Fuju.UI;
 namespace Fuju.LogView;
 
 /// <summary>A window of immutable log lines, owned and bounded by the application.</summary>
-/// <remarks>Append at the end and remove from the start on the UI thread, then call <see cref="LogView.Refresh"/>.</remarks>
+/// <remarks>Append at the end and remove from the start on the UI thread, then call <see cref="LogViewNode.Refresh"/>.</remarks>
 public interface ILogSource
 {
     /// <summary>The number of retained lines.</summary>
@@ -23,7 +22,7 @@ public interface ILogSource
 }
 
 /// <summary>A read-only virtual log with tail following, filtering, search and cross-line text selection.</summary>
-public sealed partial class LogView : Component, IAnimator
+public sealed partial class LogViewNode : Component
 {
     private static Style? s_style;
     private readonly ILogSource _source;
@@ -35,8 +34,7 @@ public sealed partial class LogView : Component, IAnimator
     private bool _notifyTrim;
     private Size _available;
 
-    /// <summary>Creates a view of the source. The application gives the view a bounded height and an accessible name.</summary>
-    public LogView(ILogSource source)
+    internal LogViewNode(ILogSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
         _source = source;
@@ -90,7 +88,7 @@ public sealed partial class LogView : Component, IAnimator
             static (view, away) =>
             {
                 if (away)
-                    ((LogView)view).Pause();
+                    ((LogViewNode)view).Pause();
             });
         _tailPending = true;
         Refresh();
@@ -100,7 +98,8 @@ public sealed partial class LogView : Component, IAnimator
     /// <inheritdoc/>
     protected override void OnUnmount()
     {
-        WindowHost?.Clock.Remove(this);
+        if (_animator is not null)
+            WindowHost?.Clock.Remove(_animator);
         Selection.Clear();
         base.OnUnmount();
         _list = null;

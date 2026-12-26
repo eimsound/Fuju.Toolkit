@@ -14,9 +14,10 @@ public static class LogViewPage
     {
         var source = new Lines();
         source.Append();
-        var log = new LogView(source) { AnsiColors = true };
-        var warning = new Signal<string>("");
-        log.SelectionMayBeIncomplete += () => warning.Value = "Older lines expired. Check the selection before copying.";
+        LogViewNode log = LogViewUI.LogView(source);
+        log.AnsiColors = true;
+        log.SelectionMayBeIncomplete += () =>
+            Toast.Show(log, "Older lines expired while text was selected.", InfoBarSeverity.Warning);
 
         return Column(
             Text("Log view").TextStyle(FluentTextStyles.Title),
@@ -44,8 +45,7 @@ public static class LogViewPage
                 AccentButton("Latest", log.GoToLatest),
                 Text(() => log.IsFollowing ? "Following" : $"Paused · {log.UnreadCount} unread")
                     .FontFeatures(Fuju.Typography.FontFeatures.TabularFigures)
-            ).Gap(8),
-            Text(() => warning.Value).Wrap()
+            ).Gap(8)
         ).Gap(12).Padding(24);
     }
 

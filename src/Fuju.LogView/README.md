@@ -39,11 +39,12 @@ public sealed class LogBuffer(int capacity) : ILogSource
 public sealed class Output : Component
 {
     private readonly LogBuffer _buffer = new(50_000);
-    private LogView _log = null!;
+    private LogViewNode _log = null!;
 
     protected override Node Build()
     {
-        _log = new LogView(_buffer) { AnsiColors = true };
+        _log = LogViewUI.LogView(_buffer);
+        _log.AnsiColors = true;
         return Column(
             TextField(() => _log.Query, value => _log.Query = value).Header("Find"),
             _log.Height(320).AccessibleName("Build output"),
@@ -95,8 +96,22 @@ it directly from a user gesture.
 
 The view removes control characters except tabs, skips escape sequences and discards control strings such as
 OSC through their terminator or the end of the line. It never opens a link, runs a command or performs I/O
-from a sequence. With `AnsiColors` enabled, SGR 30–37 and 90–97 map to theme foregrounds, and 0 or 39 resets
-the colour. Each line starts fresh. Colour is off by default. Search and copy use the same text in either mode.
+from a sequence. Tabs and Unicode direction marks remain in the readable text. Search and copy use that text
+whether colours are on or off.
+
+`AnsiColors` is off by default. When enabled, the view uses theme tokens so colours follow the app's theme
+and high-contrast settings. Bright codes share their basic colour's token. SGR 0 and 39 restore the default
+foreground. Each line starts fresh. Search highlighting takes precedence over ANSI colours.
+
+| SGR | Colour | `ThemeColors` token |
+| --- | --- | --- |
+| 30, 90, 37, 97 | Black or white | `ForegroundSecondary` |
+| 31, 91 | Red | `Critical` |
+| 32, 92 | Green | `Success` |
+| 33, 93 | Yellow | `Caution` |
+| 34, 94 | Blue | `Link` |
+| 35, 95 | Magenta | `Accent` |
+| 36, 96 | Cyan | `LinkPointerOver` |
 
 For a complete page with controls for filtering, searching, pausing and appending, see the
 [Gallery example](https://github.com/eimsound/Fuju.Toolkit/blob/main/samples/Gallery/Pages/LogViewPage.cs).

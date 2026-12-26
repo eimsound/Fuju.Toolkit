@@ -5,7 +5,7 @@ using static Fuju.UI;
 
 namespace Fuju.LogView;
 
-public sealed partial class LogView
+public sealed partial class LogViewNode
 {
     /// <summary>Use theme colours for basic ANSI SGR foregrounds. Off by default. Controls are stripped in either mode.</summary>
     public bool AnsiColors { get => Get(ref field); set => Set(ref field, value); }

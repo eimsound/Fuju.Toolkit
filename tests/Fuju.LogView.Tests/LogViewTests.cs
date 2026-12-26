@@ -25,14 +25,14 @@ public sealed class LogViewTests
     }
 
     private static UITest Mount(Source source) =>
-        UITest.Mount(() => new LogView(source).AccessibleName("Events").TestId("log"), new Size(520, 140));
+        UITest.Mount(() => LogViewUI.LogView(source).AccessibleName("Events").TestId("log"), new Size(520, 140));
 
     [TestMethod]
     public void ScrollingPausesWhileTheWindowMovesAndEndCatchesUp()
     {
         var source = new Source();
         using var ui = Mount(source);
-        var view = ui.Find<LogView>();
+        var view = ui.Find<LogViewNode>();
         var list = ui.Find<ListNode<long, long>>();
         ui.Expect(ui.FindByRole(SemanticRole.Group, "Events")).HasName("Events");
         ui.Audit();
@@ -72,7 +72,7 @@ public sealed class LogViewTests
         var source = new Source();
         source.Lines.AddRange(["A: one ONE", "B: one", "A: o\u001b[31mne", "A: zero"]);
         using var ui = Mount(source);
-        var view = ui.Find<LogView>();
+        var view = ui.Find<LogViewNode>();
         view.AnsiColors = true;
         view.Filter = "a:";
         view.Query = "one";
@@ -111,7 +111,7 @@ public sealed class LogViewTests
         source.Lines.AddRange(Enumerable.Repeat("\u009d8;;hidden\u009clink\u001b]8;;\u001b\\\u001b[2K", 120));
         source.Lines.Add("end\u001bPhidden\u001b\\\u001b]unterminated");
         using var ui = Mount(source);
-        var view = ui.Find<LogView>();
+        var view = ui.Find<LogViewNode>();
         int warnings = 0;
         view.SelectionMayBeIncomplete += () => warnings++;
         view.AnsiColors = true;
@@ -143,7 +143,7 @@ public sealed class LogViewTests
         var source = new Source();
         source.Lines.AddRange(Enumerable.Range(0, 180).Select(i => $"message {i} 中文\t🎉"));
         using var ui = Mount(source);
-        var view = ui.Find<LogView>();
+        var view = ui.Find<LogViewNode>();
         var list = ui.Find<ListNode<long, long>>();
         string? atNotification = null;
         view.SelectionMayBeIncomplete += () => atNotification = view.Selection.GetText();
@@ -184,7 +184,7 @@ public sealed class LogViewTests
         var source = new Source();
         source.Lines.Add("ab\u001b[32mcd\u001b[0me");
         using var ui = Mount(source);
-        var view = ui.Find<LogView>();
+        var view = ui.Find<LogViewNode>();
         view.AnsiColors = true;
         view.Query = "bc";
         ui.Direction = LayoutDirection.RightToLeft;
@@ -206,7 +206,7 @@ public sealed class LogViewTests
         var source = new Source();
         source.Lines.AddRange(Enumerable.Repeat("old", 10000));
         using var ui = Mount(source);
-        var view = ui.Find<LogView>();
+        var view = ui.Find<LogViewNode>();
         view.Query = "old";
         Assert.IsTrue(view.IsSearching);
         view.Filter = "new";
