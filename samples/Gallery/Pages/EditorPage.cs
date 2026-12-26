@@ -78,7 +78,8 @@ internal sealed partial class EditorDemo : Component
                 .ReadOnly(() => ReadOnly)
                 .AccessibleName("Code")
                 .TestId("editor")
-                .Height(480)
+                .Height(480),
+            new EditorDiagnosticsDemo()
         ).Gap(12).Padding(24);
 
     /// <summary>A hundred thousand lines of C#, to show that opening, scrolling and typing do not depend on the size.</summary>

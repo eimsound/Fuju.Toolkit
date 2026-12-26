@@ -46,6 +46,31 @@ public sealed partial class Scratch : Component
   `Enter` and opened after a bracket, `Tab` and `Shift+Tab` to indent and outdent, `Ctrl+/` (`Cmd+/`) to toggle
   comments, `Alt+Up` and `Alt+Down` to move lines, `Shift+Alt+Up` and `Down` to copy them, the matching bracket
   highlighted, cut, copy and paste (a whole line without a selection), undo and redo, and input-method composition.
+- **Diagnostics** supplied by the application appear as wavy underlines. The line-number gutter marks the most
+  severe diagnostic on each line with three strokes for an error, two for a warning and one for information.
+  Press `F8` or `Shift+F8` to select the next or previous range and read its message. Navigation wraps and also
+  works in a read-only editor. `Escape` dismisses the message. Screen readers receive text annotations on the
+  exposed lines and hear the message on each jump, including at an empty range.
+
+  ```csharp
+  var document = new CodeDocument("标题\t🙂\n");
+  var editor = CodeEditor(document).AccessibleName("Draft");
+  int version = document.Version;
+  document.TrySetDiagnostics(version,
+  [
+      new(2, 3, Fuju.Accessibility.TextAnnotationKind.Warning, "Replace the tab with a space."),
+      new(6, 6, Fuju.Accessibility.TextAnnotationKind.Error, "Add a body after the heading."),
+  ]);
+  ```
+
+  Use UTF-16 offsets in `document.Text` with an exclusive end. Each tab and normalized `\n` counts once, and
+  `🙂` takes two units. A range may cross lines or overlap another. Its ends must fall between Unicode scalars.
+  For an asynchronous check, capture the document, version and text together on the UI thread. Return to that
+  thread to call `TrySetDiagnostics` on the same document. A version mismatch returns `false` and leaves the
+  current batch intact. Every edit clears the batch in all views, as does `document.TrySetDiagnostics(version, [])`
+  for the current version. To drive navigation from buttons, use `editor.GoToNextDiagnostic()`,
+  `editor.GoToNextDiagnostic(backwards: true)` or `editor.GoToDiagnostic(index)` with a zero-based index into
+  `document.Diagnostics` in document order.
 - **Carets**: `Alt+click` adds a caret, `Ctrl+D` (`Cmd+D`) adds the next occurrence of the selection, `Escape` keeps
   only the last one added; typing, deleting and pasting (a line for each caret) work at all of them.
 - **Find and replace**: `Ctrl+F` (`Cmd+F`) finds, `Ctrl+H` (`Cmd+Alt+F`) replaces, matching case, whole words or a
