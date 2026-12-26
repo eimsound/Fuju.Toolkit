@@ -5,7 +5,7 @@ namespace Fuju.Editor;
 /// with an instance that sets the strings to translate; the others keep their English wording. Editors take the new
 /// strings the next time they describe themselves or open their find bar.
 /// </summary>
-public sealed class EditorStrings
+public sealed partial class EditorStrings
 {
     /// <summary>The strings in use.</summary>
     public static EditorStrings Current { get; set; } = new();

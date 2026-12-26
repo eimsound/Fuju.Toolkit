@@ -13,6 +13,7 @@ public static class Pages
         new("Fuju.Camera", CameraPage.Content),
         new("Fuju.Charts", ChartsPage.Content),
         new("Fuju.Editor", EditorPage.Content),
+        new("Fuju.Editor Diff", DiffEditorPage.Content),
         new("Fuju.FlipView", FlipViewPage.Content),
         new("Fuju.Glass", GlassPage.Content),
         new("Fuju.LogView", LogViewPage.Content),

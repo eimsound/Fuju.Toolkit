@@ -2,8 +2,8 @@
 
   <PropertyGroup>
     <VersionPrefix>0.1.0</VersionPrefix>
-    <Description>A code editor for Fuju in Fluent's style: a rope document indexed by line, so that large files open and edit without lag; incremental syntax highlighting for C#, JSON, JavaScript, TypeScript, XML, HTML, CSS, YAML and Markdown; multiple carets, find and replace, bracket matching, input methods and the clipboard.</Description>
-    <PackageTags>ui;gui;native-aot;fuju;editor;code-editor;syntax-highlighting</PackageTags>
+    <Description>A code editor for Fuju in Fluent's style: a rope document indexed by line, so that large files open and edit without lag; incremental syntax highlighting for C#, JSON, JavaScript, TypeScript, XML, HTML, CSS, YAML and Markdown; multiple carets, find and replace, bracket matching, input methods, the clipboard, versioned diagnostics and a read-only diff view.</Description>
+    <PackageTags>ui;gui;native-aot;fuju;editor;code-editor;syntax-highlighting;diagnostics;diff</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

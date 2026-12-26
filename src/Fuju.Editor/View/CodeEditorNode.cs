@@ -340,7 +340,6 @@ public sealed partial class CodeEditorNode : Layout
         base.OnMount();
         _model.Reattach();
         Document.DiagnosticsChanged += OnDiagnosticsChanged;
-        _text.TextSystem = WindowHost?.TextSystem; // The window's own, as the core's text boxes shape with.
         _style = null;
         UpdateMetrics();
         OnDocumentReplaced();
@@ -362,45 +361,14 @@ public sealed partial class CodeEditorNode : Layout
     {
         if (WindowHost is not { } host)
             return false;
-        TextStyle style = host.Theme.Get(EditorTokens.Text);
+        TextStyle style = EffectiveTheme.Get(EditorTokens.Text);
         if (_style is { } current && current == style)
             return false;
         _style = style;
-        ITextSystem? system = _text.TextSystem;
-        float size = style.Size > 0 ? style.Size : 14;
-        _text.Size = size;
-        if (system is null)
-        {
-            _text.SpaceAdvance = size * 0.6f;
-            _ascent = size * 0.8f;
-            _descent = size * 0.2f;
-        }
-        else
-        {
-            // The first family of the style's list the text system has (an application's own font included), else the
-            // interface font.
-            FontId font = system.ResolveFont(new FontDescriptor(null, style.Weight, style.Italic));
-            foreach (string name in style.Family?.Names ?? [])
-            {
-                if (system.TryResolveFont(new FontDescriptor(name, style.Weight, style.Italic), out FontId found))
-                {
-                    font = found;
-                    break;
-                }
-            }
-
-            _text.Font = font;
-            FontMetrics metrics = system.GetFontMetrics(font, size);
-            _ascent = metrics.Ascent;
-            _descent = metrics.Descent;
-            var buffer = new GlyphBuffer(4);
-            system.ShapeRun(" ", new ShapingRun(0, 1, font, size, 0, null), buffer);
-            _text.SpaceAdvance = buffer.RunCount > 0 && buffer.RunWidths[0] > 0 ? buffer.RunWidths[0] : size * 0.6f;
-            _gutter.ShapeDigits(system, font, size);
-        }
-
-        _lineHeight = style.LineHeight > 0 ? MathF.Max(style.LineHeight, _ascent + _descent) : MathF.Ceiling((_ascent + _descent) * 1.35f);
-        _text.LineHeight = _lineHeight;
+        (_ascent, _descent) = EditorMetrics.Apply(host.TextSystem, style, _text);
+        _lineHeight = _text.LineHeight;
+        if (_text.TextSystem is { } system)
+            _gutter.ShapeDigits(system, _text.Font, _text.Size);
         InvalidateText();
         return true;
     }
