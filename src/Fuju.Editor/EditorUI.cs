@@ -4,7 +4,7 @@ namespace Fuju.Editor;
 /// The code editor's factory and its modifiers. A modifier that takes a function follows it: the editor changes when
 /// state the function reads changes.
 /// </summary>
-public static class EditorUI
+public static partial class EditorUI
 {
     /// <summary>
     /// A code editor of a document: the editor shows it, edits it (with its undo history) and follows changes made to it
