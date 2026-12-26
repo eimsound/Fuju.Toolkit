@@ -1,3 +1,4 @@
+using Fuju.Accessibility;
 using Fuju.Fluent;
 
 namespace Fuju.Editor;
@@ -37,6 +38,22 @@ public static class EditorTokens
 
     /// <summary>The number of the caret's line: <c>TextFillColorPrimary</c>, WindowText in high contrast.</summary>
     public static readonly ColorToken CurrentLineNumber = ColorToken.DefineAlias(FluentColors.TextFillColorPrimary, HighContrastRole.WindowText);
+
+    /// <summary>An error in the text and gutter.</summary>
+    public static readonly ColorToken Error = ColorToken.DefineAlias(ThemeColors.Critical, HighContrastRole.WindowText);
+
+    /// <summary>A warning in the text and gutter.</summary>
+    public static readonly ColorToken Warning = ColorToken.DefineAlias(ThemeColors.Caution, HighContrastRole.WindowText);
+
+    /// <summary>An informational diagnostic in the text and gutter.</summary>
+    public static readonly ColorToken Information = ColorToken.DefineAlias(ThemeColors.Accent, HighContrastRole.Hotlight);
+
+    internal static ColorToken Diagnostic(TextAnnotationKind kind) => kind switch
+    {
+        TextAnnotationKind.Error => Error,
+        TextAnnotationKind.Warning => Warning,
+        _ => Information,
+    };
 
     /// <summary>Behind the caret's line: <c>SubtleFillColorSecondary</c>, nothing in high contrast.</summary>
     public static readonly ColorToken CurrentLine = ColorToken.DefineAlias(FluentColors.SubtleFillColorSecondary, HighContrastRole.Transparent);

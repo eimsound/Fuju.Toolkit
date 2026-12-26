@@ -21,7 +21,7 @@ namespace Fuju.Editor;
 /// the history.
 /// </para>
 /// </remarks>
-public sealed class CodeDocument : Observable
+public sealed partial class CodeDocument : Observable
 {
     private const int HistoryLimit = 1000;
 
@@ -62,7 +62,7 @@ public sealed class CodeDocument : Observable
             _undo.Clear();
             _redo.Clear();
             _coalesce = false;
-            _version++;
+            AdvanceVersion();
             Changed(ref _version);
             TextChanged?.Invoke(new DocumentChange(0, oldLength, _rope.Length, 0, oldBreaks, _rope.Breaks, false, true));
         }
@@ -313,13 +313,13 @@ public sealed class CodeDocument : Observable
             return;
         }
 
-        _version++;
+        AdvanceVersion();
         TextChanged?.Invoke(change);
     }
 
     private void Raise(in DocumentChange change)
     {
-        _version++;
+        AdvanceVersion();
         Changed(ref _version);
         TextChanged?.Invoke(change);
     }

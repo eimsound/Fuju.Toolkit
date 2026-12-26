@@ -15,6 +15,8 @@ public sealed partial class CodeEditorNode : ITextInputTarget
     private static readonly KeyChord s_findPrevious = new(Key.FromNamed(NamedKey.F3), KeyModifiers.Shift);
     private static readonly KeyChord s_findNextMac = new(Key.FromCodePoint('g'), KeyModifiers.Meta);
     private static readonly KeyChord s_findPreviousMac = new(Key.FromCodePoint('g'), KeyModifiers.Meta | KeyModifiers.Shift);
+    private static readonly KeyChord s_nextDiagnostic = new(Key.FromNamed(NamedKey.F8), KeyModifiers.None);
+    private static readonly KeyChord s_previousDiagnostic = new(Key.FromNamed(NamedKey.F8), KeyModifiers.Shift);
     private static readonly KeyChord s_comment = new(Key.FromCodePoint('/'), KeyModifiers.Primary);
     private static readonly KeyChord s_nextOccurrence = new(Key.FromCodePoint('d'), KeyModifiers.Primary);
     private static readonly KeyChord s_indent = new(Key.FromCodePoint(']'), KeyModifiers.Primary);
@@ -58,10 +60,18 @@ public sealed partial class CodeEditorNode : ITextInputTarget
         if (!ReferenceEquals(e.Target, this))
             return false; // A key from the find bar: its own.
         if (e.Matches(s_escape))
-            return _model.CollapseToPrimary();
+        {
+            if (_currentDiagnostic < 0)
+                return _model.CollapseToPrimary();
+            DismissDiagnostic();
+            return true;
+        }
 
         if (_model.IsComposing)
             return false; // The input method's keys.
+
+        if (e.Matches(s_nextDiagnostic) || e.Matches(s_previousDiagnostic))
+            return GoToNextDiagnostic(backwards: e.Matches(s_previousDiagnostic));
 
         bool edited;
         if (e.Matches(s_comment))

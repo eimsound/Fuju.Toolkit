@@ -15,7 +15,7 @@ public sealed partial class CodeEditorNode : Layout
     /// <summary>Space between the frame and the text, and between the gutter's numbers and its edges.</summary>
     internal const float TextPadding = 8;
     internal const float TopPadding = 4;
-    private const float GutterPadding = 12;
+    internal const float GutterPadding = 12;
 
     private static Style? s_style;
 
@@ -87,7 +87,11 @@ public sealed partial class CodeEditorNode : Layout
             ArgumentNullException.ThrowIfNull(value);
             if (ReferenceEquals(value, _model.Document))
                 return;
+            if (IsMounted)
+                Document.DiagnosticsChanged -= OnDiagnosticsChanged;
             _model.SetDocument(value);
+            if (IsMounted)
+                Document.DiagnosticsChanged += OnDiagnosticsChanged;
             _text.SetDocument(value);
             OnDocumentReplaced();
         }
@@ -231,6 +235,7 @@ public sealed partial class CodeEditorNode : Layout
     /// <summary>Opens the bar in a mode, its field focused as a shortcut (the keyboard) or the program gives focus.</summary>
     private void ShowFindBar(FindBarMode mode, FocusOrigin origin)
     {
+        DismissDiagnostic();
         if (_findBar is null)
         {
             _findBar = new FindBar(this);
@@ -334,6 +339,7 @@ public sealed partial class CodeEditorNode : Layout
     {
         base.OnMount();
         _model.Reattach();
+        Document.DiagnosticsChanged += OnDiagnosticsChanged;
         _text.TextSystem = WindowHost?.TextSystem; // The window's own, as the core's text boxes shape with.
         _style = null;
         UpdateMetrics();
@@ -344,6 +350,8 @@ public sealed partial class CodeEditorNode : Layout
     protected override void OnUnmount()
     {
         _model.CancelComposition();
+        Document.DiagnosticsChanged -= OnDiagnosticsChanged;
+        DismissDiagnostic();
         _model.Detach();
         _blinker.Stop();
         base.OnUnmount();
@@ -427,6 +435,9 @@ public sealed partial class CodeEditorNode : Layout
     {
         if (!IsMounted)
             return;
+        // The surface is measured before the scroller reports the height left by a diagnostic message.
+        if (_currentDiagnostic >= 0)
+            _revealPending = true;
         if (_wordWrap)
         {
             UpdateWrapWidth();
@@ -502,6 +513,7 @@ public sealed partial class CodeEditorNode : Layout
 
     private void OnSelectionsChanged()
     {
+        DismissDiagnostic();
         UpdateBrackets();
         _surface.OnSelectionsChanged();
         _gutter.InvalidatePaint();
@@ -549,7 +561,9 @@ public sealed partial class CodeEditorNode : Layout
     /// <summary>The surface's size: every row's height, and the widest line's width (or the viewport's, wrapping).</summary>
     internal Size ContentSize()
     {
-        CodeDocument document = _model.Document;
+        // A jump can shape a distant line for the first time. Include its wrapped rows and width in the scroll range.
+        if (_revealPending && _text.IsReady)
+            RowAndX(_model.Primary.Caret, out _);
         float height = (_text.TotalRows * _lineHeight) + (2 * TopPadding);
         float width = _wordWrap ? 0 : _text.Widest + (2 * TextPadding) + _text.SpaceAdvance;
         return new Size(width, height);
@@ -609,21 +623,29 @@ public sealed partial class CodeEditorNode : Layout
         Size size = constraints.Constrain(new Size(
             float.IsPositiveInfinity(constraints.MaxWidth) ? 480 : constraints.MaxWidth,
             float.IsPositiveInfinity(constraints.MaxHeight) ? 320 : constraints.MaxHeight));
+        float height = size.Height;
         float gutterWidth = _lineNumbers ? _gutter.PreferredWidth(GutterPadding) : 0;
         for (int i = 0; i < children.Count; i++)
         {
             LayoutChild child = children[i];
-            if (ReferenceEquals(child.Node, _gutter))
+            if (ReferenceEquals(child.Node, _diagnosticBar))
+            {
+                // Ours: a long message scrolls within a third of the editor so the code stays in sight.
+                Size bar = child.Measure(new Constraints(size.Width, size.Width, 0, size.Height / 3));
+                height = MathF.Max(0, size.Height - bar.Height);
+                child.Place(0, height);
+            }
+            else if (ReferenceEquals(child.Node, _gutter))
             {
                 if (!_lineNumbers)
                     continue;
-                child.Measure(Constraints.Tight(new Size(gutterWidth, size.Height)));
+                child.Measure(Constraints.Tight(new Size(gutterWidth, height)));
                 child.Place(0, 0);
             }
             else if (ReferenceEquals(child.Node, _scroll))
             {
                 float width = MathF.Max(0, size.Width - gutterWidth);
-                child.Measure(Constraints.Tight(new Size(width, size.Height)));
+                child.Measure(Constraints.Tight(new Size(width, height)));
                 child.Place(gutterWidth, 0);
             }
             else

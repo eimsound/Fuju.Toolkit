@@ -579,6 +579,7 @@ public sealed class EditorTests
         var document = new CodeDocument(builder.ToString());
         Run(document, (ui, editor) =>
         {
+            document.TrySetDiagnostics(document.Version, [new(7, 11, TextAnnotationKind.Warning, "Unused")]);
             editor.Select(30, 30);
             GutterNode gutter = ui.Find<GutterNode>();
             void Frame(int i)

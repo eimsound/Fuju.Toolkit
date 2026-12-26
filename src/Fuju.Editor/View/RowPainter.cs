@@ -1,3 +1,4 @@
+using Fuju.Accessibility;
 using Fuju.Typography;
 
 namespace Fuju.Editor;
@@ -105,6 +106,9 @@ internal static class RowPainter
             }
         }
 
+        if (!editor.Document.Diagnostics.IsEmpty)
+            PaintDiagnostics(editor, context, laid, rowInLine, lineStart, textStart, textEnd, afterBreak, top + height);
+
         // An input method's composition, underlined.
         EditorModel model = editor.Model;
         if (model.IsComposing && model.CompositionLength > 0)
@@ -113,6 +117,42 @@ internal static class RowPainter
             int b = Math.Min(model.CompositionStart + model.CompositionLength, end);
             if (b > a)
                 layout.PaintComposition(context, origin, a, b - a, default, theme.Get(EditorTokens.Foreground), originY);
+        }
+    }
+
+    private static void PaintDiagnostics(CodeEditorNode editor, PaintContext context, ParagraphLayout laid, int row,
+        int lineStart, int start, int end, int afterBreak, float bottom)
+    {
+        // Ours: keep the wave and its stroke within the row, giving a point or a line break one space of ink.
+        const float thickness = 1;
+        float y = bottom - (2 * thickness);
+        float space = editor.Text.SpaceAdvance;
+        bool includesBreak = afterBreak == end + 1 && row == laid.LineCount - 1;
+        Span<float> extents = stackalloc float[32]; // As many visual stretches as TextLayout uses for a selection.
+        foreach (TextAnnotation item in editor.Document.DiagnosticsIn(start, includesBreak ? afterBreak : end))
+        {
+            Color color = context.Theme.Get(EditorTokens.Diagnostic(item.Kind));
+            if (item.Start == item.End)
+            {
+                float x = laid.CaretX(row, item.Start - lineStart);
+                context.DrawUnderline(CodeEditorNode.TextPadding + x, y, space, thickness, color, wavy: true);
+                continue;
+            }
+
+            int a = Math.Max(start, item.Start), b = Math.Min(end, item.End);
+            if (a < b)
+            {
+                int count = laid.GetRangeExtents(row, a - lineStart, b - lineStart, extents);
+                for (int i = 0; i < count; i++)
+                {
+                    float x = extents[2 * i];
+                    float width = extents[(2 * i) + 1] - x;
+                    context.DrawUnderline(CodeEditorNode.TextPadding + x, y, width > 0 ? width : space, thickness, color, wavy: true);
+                }
+            }
+
+            if (includesBreak && item.End > end)
+                context.DrawUnderline(CodeEditorNode.TextPadding + laid.LineAt(row).FullWidth, y, space, thickness, color, wavy: true);
         }
     }
 

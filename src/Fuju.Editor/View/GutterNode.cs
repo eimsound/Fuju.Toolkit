@@ -1,3 +1,4 @@
+using Fuju.Accessibility;
 using Fuju.Editing;
 using Fuju.Input;
 using Fuju.Platform;
@@ -64,13 +65,11 @@ internal sealed class GutterNode : Node
     /// <inheritdoc/>
     protected override void PaintContent(PaintContext context)
     {
-        if (!_hasDigits)
-            return;
         Theme theme = context.Theme;
         Color normal = theme.Get(EditorTokens.LineNumber), current = theme.Get(EditorTokens.CurrentLineNumber);
         CodeDocument document = _editor.Model.Document;
         float scrollY = _editor.ScrollView.ScrollOffset.Y;
-        float right = Bounds.Width - 12;
+        float right = Bounds.Width - CodeEditorNode.GutterPadding;
         IReadOnlyList<EditorSelection> selections = _editor.Model.Selections;
         _editor.Surface.VisibleRows(out int first, out int last);
         Span<ShapedGlyph> glyphs = stackalloc ShapedGlyph[10];
@@ -82,6 +81,10 @@ internal sealed class GutterNode : Node
                 if (rowInLine != 0)
                     continue;
                 float top = _editor.RowTop(row) - scrollY;
+                if (!document.Diagnostics.IsEmpty)
+                    PaintDiagnostics(context, document, line, top);
+                if (!_hasDigits)
+                    continue;
                 int number = line + 1;
                 int count = 0;
                 for (int n = number; n > 0 || count == 0; n /= 10)
@@ -109,6 +112,34 @@ internal sealed class GutterNode : Node
 
             context.PopClip();
         }
+    }
+
+    private void PaintDiagnostics(PaintContext context, CodeDocument document, int line, float top)
+    {
+        int start = document.GetLineStart(line);
+        TextAnnotationKind? strongest = null;
+        foreach (TextAnnotation item in document.DiagnosticsIn(start, document.LineEnd(line, start) + 1))
+        {
+            if (item.Kind == TextAnnotationKind.Error)
+            {
+                strongest = item.Kind;
+                break;
+            }
+            if (strongest is null || item.Kind == TextAnnotationKind.Warning)
+                strongest = item.Kind;
+        }
+
+        if (strongest is not { } kind)
+            return;
+
+        // Ours: one, two or three strokes in the outer padding distinguish severities even in one colour.
+        int count = kind == TextAnnotationKind.Error ? 3 : kind == TextAnnotationKind.Warning ? 2 : 1;
+        float unit = MathF.Min(CodeEditorNode.GutterPadding / 6, _editor.LineHeight / 6);
+        float centre = IsRightToLeft ? Bounds.Width - (CodeEditorNode.GutterPadding / 2) : CodeEditorNode.GutterPadding / 2;
+        float y = top + ((_editor.LineHeight - unit) / 2) - ((count - 1) * unit);
+        Color color = context.Theme.Get(EditorTokens.Diagnostic(kind));
+        for (int i = 0; i < count; i++)
+            context.FillRect(new Rect(centre - (2 * unit), y + (2 * unit * i), 4 * unit, unit), color);
     }
 
     private int LineAt(float y)

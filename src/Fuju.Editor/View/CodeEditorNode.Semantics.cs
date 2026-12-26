@@ -26,6 +26,8 @@ public sealed partial class CodeEditorNode
         semantics.RoleDescription(EditorStrings.Current.RoleDescription)
             .TextSelection(s.Anchor, s.Caret)
             .ReadOnly(IsReadOnly);
+        if (_currentDiagnostic >= 0)
+            semantics.Description(_diagnosticMessage!.Content);
         semantics.Actions(IsReadOnly
             ? SemanticActions.SetTextSelection
             : SemanticActions.SetTextSelection | SemanticActions.SetValue | SemanticActions.ReplaceSelectedText);
@@ -77,6 +79,21 @@ public sealed partial class CodeEditorNode
                 int bottom = Text.LineAt(Math.Min(Text.TotalRows - 1, last + margin), out _);
                 return (top, Math.Min(lines, bottom + 1));
             }
+        }
+
+        protected override int GetAnnotations(int paragraph, Span<TextAnnotation> annotations)
+        {
+            CodeDocument document = editor.Document;
+            int start = document.GetLineStart(paragraph);
+            int count = 0;
+            foreach (TextAnnotation item in document.DiagnosticsIn(start, document.LineEnd(paragraph, start) + 1))
+            {
+                if (count < annotations.Length)
+                    annotations[count] = item;
+                count++;
+            }
+
+            return count;
         }
 
         protected override int LineCount(int paragraph) => Text.RowsOf(paragraph);
