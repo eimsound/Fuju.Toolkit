@@ -92,3 +92,47 @@ public sealed partial class Scratch : Component
   right-to-left layout; the code stays left to right. The caret blinks at the system's rate, and stays solid where the
   user turned blinking off or the system reduces motion. A drag that selects scrolls on past the view's edge; a finger
   scrolls the text.
+
+## Read-only comparisons
+
+`DiffEditor` compares two text snapshots by line. Both columns share a scroll position. Long lines wrap to the
+column width, and the next pair starts below the taller line. In a narrow view, set `Inline` to show each removal
+before its additions in one column. Minus and plus signs distinguish changes even in high contrast.
+
+```csharp
+using Fuju;
+using Fuju.Editor;
+using static Fuju.Editor.EditorUI;
+
+var comparison = DiffEditor("one\ntwo\nthree", "one\nsecond\nthird\nthree")
+    .AccessibleName("Revisions")
+    .Height(360);
+
+comparison.Inline = true;
+comparison.GoToChange(0);
+```
+
+- Press **F7** or **Shift+F7** to move between changes, wrapping at either end. In code use `NextChange()`,
+  `PreviousChange()` or `GoToChange(index)` with a zero-based index into `Hunks`.
+- **F6** switches sides. Click a column or a changed line to choose that side. In inline mode an unchanged line
+  belongs to the active side. Drag or use the usual movement and selection keys. **Ctrl+C** (**Cmd+C** on macOS)
+  copies the selection or the current line from that revision alone. The signs, alignment gaps and lines from the
+  other revision stay out of the clipboard. **Ctrl+A** (**Cmd+A**) selects the active revision.
+- `IsOriginal` identifies the active side. `Selection` and `Select(original, anchor, caret)` use UTF-16 offsets in
+  that side's text with line endings normalised to `\n`. Assistive technology reads the active revision and its
+  change annotations. Set the wording through `EditorStrings.Current`.
+
+To use a comparison computed elsewhere, supply the complete list of changes in order. Each `DiffHunk` gives the
+original start and count, then the modified start and count. The example below groups the replacement and addition
+in one change.
+
+```csharp
+var comparison = DiffEditor("one\ntwo\nthree", "one\nsecond\nthird\nthree",
+    [new DiffHunk(1, 1, 1, 2)], inline: true).AccessibleName("Revisions");
+```
+
+Lines start at zero. An empty file has zero lines. A trailing line break adds an empty final line. A count of zero
+on one side marks the position between lines there. Ranges must be in bounds, disjoint and nonempty on at least
+one side. Lines outside the ranges must match, or the factory throws `ArgumentException`. Without supplied changes,
+the comparison matches equal lines in sequence. It pairs very frequent repeated lines in occurrence order to bound
+the work, so the resulting edits may differ from a shortest edit script.
