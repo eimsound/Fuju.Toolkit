@@ -431,6 +431,9 @@ public sealed partial class CodeEditorNode : Layout
 
     // ---- The model's events ----
 
+    // Input methods follow this editor across documents, each with its own version sequence.
+    private int _textInputVersion;
+
     private void OnDocumentReplaced()
     {
         _text.Clear();
@@ -439,7 +442,9 @@ public sealed partial class CodeEditorNode : Layout
         _surface.InvalidateAll();
         _gutter.InvalidateLayoutFromEditor();
         UpdateBrackets();
+        _textInputVersion++;
         InvalidateSemantics();
+        InvalidateSemanticText();
     }
 
     private void OnDocumentChanged(DocumentChange change)
@@ -455,17 +460,17 @@ public sealed partial class CodeEditorNode : Layout
             if (change.InsertedLines != change.RemovedLines)
                 _gutter.InvalidateLayoutFromEditor();
             _gutter.InvalidatePaint();
-        }
-
-        if (!change.IsComposition)
-        {
+            _textInputVersion++;
+            if (change.IsComposition)
+                return;
             InvalidateSemantics();
             InvalidateSemanticText();
-            if (_model.IsApplying)
-                _pushPending = true;
-            else
-                PushBoundText();
         }
+
+        if (_model.IsApplying)
+            _pushPending = true;
+        else
+            PushBoundText();
     }
 
     private bool _pushPending;

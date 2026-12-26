@@ -504,6 +504,28 @@ public sealed class EditorTests
         element.Children.Where(c => c.Role == SemanticRole.TextRun).ToArray();
 
     [TestMethod]
+    public void SwitchingDocumentsAtTheSameVersionUpdatesAccessibleLinesAndPlatformText()
+    {
+        var first = new CodeDocument("old\nabc");
+        var second = new CodeDocument("new\ndef");
+        first.TrySetDiagnostics(first.Version, [new(4, 7, TextAnnotationKind.Error, "Old error")]);
+        second.TrySetDiagnostics(second.Version, [new(4, 7, TextAnnotationKind.Warning, "New warning")]);
+        CodeEditorNode editor = CodeEditor(first).AccessibleName("Code").Height(120);
+        using var ui = UITest.Mount(() => editor);
+        ui.Focus(editor);
+        int version = ui.Window.TextInput.Content.Version;
+        ui.Expect(editor).HasAnnotation(TextAnnotationKind.Error, "abc", "Old error");
+
+        editor.Document = second;
+        ui.Expect(editor).HasNoAnnotation(TextAnnotationKind.Error)
+            .HasAnnotation(TextAnnotationKind.Warning, "def", "New warning");
+        Assert.AreEqual(second.Text, string.Concat(TextRuns(ui.AccessibleElementOf(editor)!).Select(r => r.Value)));
+        Assert.AreNotEqual(version, ui.Window.TextInput.Content.Version);
+        Assert.AreEqual(second.Text, ui.Window.Events.ReadText(0, second.Length));
+        ui.Audit();
+    }
+
+    [TestMethod]
     public void ALongDocumentGivesAssistiveTechnologyTheLinesNearTheViewAndTheCaretsLine()
     {
         CodeDocument document = Lines(100_000);

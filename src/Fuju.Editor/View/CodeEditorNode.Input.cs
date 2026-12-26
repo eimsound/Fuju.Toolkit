@@ -380,7 +380,7 @@ public sealed partial class CodeEditorNode : ITextInputTarget
         {
             EditorSelection s = _model.Primary;
             return new TextInputContent(_model.Document.Rope.Length, s.Anchor, s.Caret,
-                _model.IsComposing ? _model.CompositionStart : -1, _model.CompositionLength, _model.Document.Version);
+                _model.IsComposing ? _model.CompositionStart : -1, _model.CompositionLength, _textInputVersion);
         }
     }
 
