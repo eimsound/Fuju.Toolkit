@@ -139,5 +139,6 @@ var comparison = DiffEditor("one\ntwo\nthree", "one\nsecond\nthird\nthree",
 Lines start at zero. An empty file has zero lines. A trailing line break adds an empty final line. A count of zero
 on one side marks the position between lines there. Ranges must be in bounds, disjoint and nonempty on at least
 one side. Lines outside the ranges must match, or the factory throws `ArgumentException`. Without supplied changes,
-the comparison matches equal lines in sequence. It pairs very frequent repeated lines in occurrence order to bound
-the work, so the resulting edits may differ from a shortest edit script.
+the comparison is a patience diff: lines that occur once in both texts anchor it, and repeated lines such as blank
+lines and braces are matched only between neighbouring anchors. The resulting edits may differ from a shortest edit
+script.

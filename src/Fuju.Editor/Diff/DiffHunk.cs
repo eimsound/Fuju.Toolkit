@@ -69,61 +69,126 @@ internal static class LineDiff
 
     public static DiffHunk[] Compare(CodeDocument original, CodeDocument modified)
     {
-        int first = 0, a = Count(original), b = Count(modified);
-        while (first < a && first < b && Equal(original, first, modified, first))
-            first++;
-        while (a > first && b > first && Equal(original, a - 1, modified, b - 1))
+        // Patience diff: equal ends are trimmed, lines that occur once on each side anchor the region, and the gaps
+        // between anchors are compared on their own. Repeated lines (blank lines, braces) are then matched only within
+        // a gap, never across the whole file, so one shifted repeat cannot misalign every later one.
+        var ids = new Dictionary<string, int>(StringComparer.Ordinal);
+        int[] a = LineIds(original, ids), b = LineIds(modified, ids);
+        var changes = new List<DiffHunk>();
+        var regions = new Stack<(int A0, int A1, int B0, int B1)>();
+        var anchors = new List<(int A, int B)>();
+        var positions = new Dictionary<int, Occurrences>();
+        regions.Push((0, a.Length, 0, b.Length));
+        while (regions.TryPop(out var region))
         {
-            a--;
-            b--;
+            (int a0, int a1, int b0, int b1) = region;
+            while (a0 < a1 && b0 < b1 && a[a0] == b[b0])
+            {
+                a0++;
+                b0++;
+            }
+            while (a1 > a0 && b1 > b0 && a[a1 - 1] == b[b1 - 1])
+            {
+                a1--;
+                b1--;
+            }
+            if (a0 == a1 && b0 == b1)
+                continue;
+
+            anchors.Clear();
+            if (a0 < a1 && b0 < b1)
+                FindAnchors(a, a0, a1, b, b0, b1, positions, anchors);
+            if (anchors.Count == 0)
+            {
+                changes.Add(new DiffHunk(a0, a1 - a0, b0, b1 - b0));
+                continue;
+            }
+
+            foreach ((int i, int j) in anchors)
+            {
+                regions.Push((a0, i, b0, j));
+                a0 = i + 1;
+                b0 = j + 1;
+            }
+            regions.Push((a0, a1, b0, b1));
         }
 
-        if (first == a && first == b)
-            return [];
-        if (first == a || first == b)
-            return [new DiffHunk(first, a - first, first, b - first)];
+        changes.Sort(static (x, y) => x.OriginalStart.CompareTo(y.OriginalStart));
+        return changes.ToArray();
+    }
 
-        // Hunt–Szymanski: find an increasing chain of matching lines. For very frequent lines (blank lines,
-        // braces), pair occurrences in order to bound the work and storage even on two files full of repeats.
-        var positions = new Dictionary<string, Occurrences>(StringComparer.Ordinal);
-        for (int j = first; j < b; j++)
+    /// <summary>Numbers each line of a document so that equal lines in either document get the same number.</summary>
+    private static int[] LineIds(CodeDocument document, Dictionary<string, int> ids)
+    {
+        var lines = new int[Count(document)];
+        for (int i = 0; i < lines.Length; i++)
         {
-            string line = modified.GetLine(j);
-            if (!positions.TryGetValue(line, out Occurrences? matches))
-                positions[line] = matches = new Occurrences();
+            string line = document.GetLine(i);
+            if (!ids.TryGetValue(line, out int id))
+                ids[line] = id = ids.Count;
+            lines[i] = id;
+        }
+        return lines;
+    }
+
+    // Ours: a region without unique lines is matched exactly while that stays this small. Beyond it, the occurrences
+    // of a line repeated more often than RareRepeats pair in order, which bounds the work on a region full of repeats;
+    // the gaps between the pairs found are then compared on their own.
+    private const int ExactPairs = 1 << 18;
+    private const int RareRepeats = 16;
+
+    /// <summary>Adds an increasing chain of equal lines in a region whose ends differ, in order; none if none is found.</summary>
+    private static void FindAnchors(int[] a, int a0, int a1, int[] b, int b0, int b1,
+        Dictionary<int, Occurrences> positions, List<(int A, int B)> anchors)
+    {
+        positions.Clear();
+        for (int j = b0; j < b1; j++)
+        {
+            if (!positions.TryGetValue(b[j], out Occurrences? matches))
+                positions[b[j]] = matches = new Occurrences();
             matches.Lines.Add(j);
+        }
+
+        long pairs = 0;
+        for (int i = a0; i < a1; i++)
+        {
+            if (positions.TryGetValue(a[i], out Occurrences? matches))
+            {
+                matches.InOriginal++;
+                pairs += matches.Lines.Count;
+            }
         }
 
         var chain = new List<(int A, int B, int Previous)>();
         var tails = new List<int>();
-        for (int i = first; i < a; i++)
+        for (int i = a0; i < a1; i++)
         {
-            if (!positions.TryGetValue(original.GetLine(i), out Occurrences? matches))
-                continue;
-            if (matches.Lines.Count > 16)
+            if (positions.TryGetValue(a[i], out Occurrences? matches) && matches is { InOriginal: 1, Lines: [int j] })
+                Match(i, j);
+        }
+
+        if (tails.Count == 0)
+        {
+            bool exact = pairs <= ExactPairs;
+            for (int i = a0; i < a1; i++)
             {
-                if (matches.Next < matches.Lines.Count)
+                if (!positions.TryGetValue(a[i], out Occurrences? matches))
+                    continue;
+                if (exact || matches.Lines.Count <= RareRepeats)
+                {
+                    for (int k = matches.Lines.Count - 1; k >= 0; k--)
+                        Match(i, matches.Lines[k]);
+                }
+                else if (matches.Next < matches.Lines.Count)
                     Match(i, matches.Lines[matches.Next++]);
             }
-            else
-            {
-                for (int k = matches.Lines.Count - 1; k >= 0; k--)
-                    Match(i, matches.Lines[k]);
-            }
         }
 
-        var changes = new List<DiffHunk>();
         for (int index = tails.Count > 0 ? tails[^1] : -1; index >= 0; index = chain[index].Previous)
-        {
-            var match = chain[index];
-            Gap(match.A + 1, match.B + 1);
-            a = match.A;
-            b = match.B;
-        }
-        Gap(first, first);
-        changes.Reverse();
-        return changes.ToArray();
+            anchors.Add((chain[index].A, chain[index].B));
+        anchors.Reverse();
 
+        // Hunt–Szymanski: keep, for each chain length, the chain ending at the smallest modified line.
         void Match(int i, int j)
         {
             int low = 0, high = tails.Count;
@@ -143,17 +208,12 @@ internal static class LineDiff
             else
                 tails[low] = chain.Count - 1;
         }
-
-        void Gap(int i, int j)
-        {
-            if (i < a || j < b)
-                changes.Add(new DiffHunk(i, a - i, j, b - j));
-        }
     }
 
     private sealed class Occurrences
     {
         public readonly List<int> Lines = [];
+        public int InOriginal;
         public int Next;
     }
 }

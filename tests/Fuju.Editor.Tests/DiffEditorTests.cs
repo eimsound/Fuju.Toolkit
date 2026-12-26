@@ -39,6 +39,15 @@ public sealed class DiffEditorTests
     }
 
     [TestMethod]
+    public void ShiftedRepeatedLinesStayUnchanged()
+    {
+        string body = string.Concat(Enumerable.Range(0, 20).Select(i => $"u{i}\n\n"));
+        CollectionAssert.AreEqual(
+            new[] { new DiffHunk(0, 0, 0, 1), new DiffHunk(40, 1, 41, 1) },
+            DiffEditor(body + "end", "\n" + body + "END").Hunks.ToArray());
+    }
+
+    [TestMethod]
     public void MatchingRevisionsKeepTheChangeKeysAndSelection()
     {
         var view = DiffEditor("same", "same").AccessibleName("Changes");
