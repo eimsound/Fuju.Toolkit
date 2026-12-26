@@ -276,6 +276,28 @@ public sealed class DiffEditorTests
     }
 
     [TestMethod]
+    public void MacEndShowsTheLastRowAfterUnseenWrapsWithoutMovingTheSelection()
+    {
+        string prefix = string.Concat(Enumerable.Repeat("same\n", 100));
+        string wrapped = string.Concat(Enumerable.Repeat(new string('w', 80) + "\n", 4));
+        var mac = new TestOptions { PrimaryModifier = KeyModifiers.Meta, InterpretsKeys = true };
+        TestApp.Run(() => DiffEditor(prefix + "end", prefix + wrapped + "end").AccessibleName("Changes"), ui =>
+        {
+            var view = ui.Find<DiffEditorNode>();
+            ui.Focus(view);
+            view.Select(true, 3, 1);
+            ui.RunUntilIdle();
+            ui.Press(Key.End);
+            Assert.IsTrue(view.IsOriginal);
+            Assert.AreEqual(new EditorSelection(3, 1), view.Selection);
+            var scroll = ui.Find<ScrollViewNode>();
+            Assert.AreEqual(scroll.MaxScrollOffset.Y, scroll.ScrollOffset.Y);
+            Assert.AreEqual(scroll.BoundsInWindow.Bottom, Line(ui, view, "end").Bottom);
+            ui.Audit();
+        }, new Size(220, 140), mac);
+    }
+
+    [TestMethod]
     public void AJumpAccountsForAnUnseenWrapAndSwitchesWithinAnInlineReplacement()
     {
         string prefix = string.Concat(Enumerable.Repeat("same\n", 200)) + new string('w', 800) + "\n";

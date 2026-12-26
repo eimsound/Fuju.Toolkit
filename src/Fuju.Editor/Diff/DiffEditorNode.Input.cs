@@ -147,7 +147,9 @@ public sealed partial class DiffEditorNode : ITextInputTarget
             case TextCommand.ScrollLineUp: y -= _height; break;
             case TextCommand.ScrollLineDown: y += _height; break;
             case TextCommand.ScrollToStart: y = 0; break;
-            case TextCommand.ScrollToEnd: y = _scroll.MaxScrollOffset.Y; break;
+            case TextCommand.ScrollToEnd:
+                Reveal(RevealTarget.End);
+                return true;
             case TextCommand.CenterCaret: y = CaretTop - page / 2; break;
             default:
                 if (!_active.Model.Execute(command, extendSelection))
@@ -155,6 +157,7 @@ public sealed partial class DiffEditorNode : ITextInputTarget
                 Reveal();
                 return true;
         }
+        _reveal = RevealTarget.None;
         _scroll.ScrollTo(0, Math.Clamp(y, 0, _scroll.MaxScrollOffset.Y));
         return true;
     }

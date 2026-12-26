@@ -25,6 +25,8 @@ public static partial class EditorUI
 /// </summary>
 public sealed partial class DiffEditorNode : Layout
 {
+    private enum RevealTarget { None, Caret, End }
+
     private static Style? s_style;
     private readonly DiffHunk[] _hunks;
     private readonly Side _original, _modified;
@@ -33,7 +35,7 @@ public sealed partial class DiffEditorNode : Layout
     private Side _active;
     private DiffRows _rows;
     private bool _inline;
-    private bool _reveal;
+    private RevealTarget _reveal;
     private float _height = 20;
     private float _width;
     private TextStyle? _style;
@@ -141,9 +143,9 @@ public sealed partial class DiffEditorNode : Layout
         InvalidateSemantics();
     }
 
-    private void Reveal()
+    private void Reveal(RevealTarget target = RevealTarget.Caret)
     {
-        _reveal = true;
+        _reveal = target;
         InvalidateLayout();
         Refresh();
     }
@@ -163,13 +165,19 @@ public sealed partial class DiffEditorNode : Layout
             float.IsFinite(constraints.MaxHeight) ? constraints.MaxHeight : 320));
         children[0].Measure(Constraints.Tight(size));
         children[0].Place(0, 0);
-        if (_reveal && _active.Text.IsReady && size.Height > 0)
+        if (_reveal != RevealTarget.None && _active.Text.IsReady && size.Height > 0)
         {
-            _reveal = false;
-            float top = CaretTop;
-            float y = _scroll.ScrollOffset.Y;
-            if (top < y || top + _height > y + size.Height)
-                _scroll.ScrollTo(0, Math.Max(0, top - (size.Height - _height) / 2));
+            RevealTarget target = _reveal;
+            _reveal = RevealTarget.None;
+            if (target == RevealTarget.End)
+                _scroll.ScrollTo(0, _scroll.MaxScrollOffset.Y);
+            else
+            {
+                float top = CaretTop;
+                float y = _scroll.ScrollOffset.Y;
+                if (top < y || top + _height > y + size.Height)
+                    _scroll.ScrollTo(0, Math.Max(0, top - (size.Height - _height) / 2));
+            }
         }
         return size;
     }
@@ -220,13 +228,13 @@ public sealed partial class DiffEditorNode : Layout
         float bottom = top + _scroll.ViewportSize.Height + _height;
         for (int i = SlotAt(top); i < _rows.Count && _rows.Top(i) * _height < bottom; i++)
             _rows.Measure(i, _original.Text, _modified.Text);
-        if (_reveal)
+        if (_reveal != RevealTarget.None)
         {
-            // A jump can land among lines never seen before. Resolve the rows above the target before
-            // centring it, or a newly wrapped line there could push the caret out of view again.
-            int target = CaretSlot;
+            // Resolve a screen backwards from the target before scrolling. Otherwise a newly
+            // wrapped line can push the caret or the end of the comparison out of view.
+            int target = _reveal == RevealTarget.End ? _rows.Count : CaretSlot;
             int margin = (int)MathF.Ceiling(_scroll.ViewportSize.Height / _height);
-            for (int i = target; i >= 0 && _rows.Top(target) - _rows.Top(i) <= margin; i--)
+            for (int i = Math.Min(target, _rows.Count - 1); i >= 0 && _rows.Top(target) - _rows.Top(i) <= margin; i--)
                 _rows.Measure(i, _original.Text, _modified.Text);
         }
     }
