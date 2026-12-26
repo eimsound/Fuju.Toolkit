@@ -155,37 +155,61 @@ public sealed partial class LogViewNode
         long start = Stopwatch.GetTimestamp();
         string filter = Filter;
         string query = Query;
-        _batch.Clear();
-        while (_filtered < _count)
+        // Publish unfiltered keys immediately, even if the query needs several frames.
+        if (filter.Length == 0 && _filtered < _count)
         {
-            long key = _source.KeyAt(_filtered++);
-            if (filter.Length == 0 || PlainText(key).Contains(filter, Comparison))
-                _batch.Add(key);
-            if (filter.Length != 0 && Yield(start, _filtered))
-                break;
-        }
-        if (_batch.Count > 0)
-        {
-            _rows.AddRange(_batch);
-            _tailPending = true;
-            InvalidateLayout();
+            while (_filtered < _count)
+                _batch.Add(_source.KeyAt(_filtered++));
+            AppendBatch();
         }
 
+        // A changed query must catch up with displayed rows before we add more filtered hits.
         if (query.Length == 0)
             _searched = _rows.Count;
         while (_searched < _rows.Count)
         {
             long key = _rows[_searched++];
-            string line = PlainText(key);
-            for (int index = 0; (index = line.IndexOf(query, index, Comparison)) >= 0; index += query.Length)
-                _matches.Add((key, index));
+            FindMatches(key, PlainText(key), query);
             if (Yield(start, _searched))
                 break;
+        }
+        if (_searched == _rows.Count && _filtered < _count)
+        {
+            while (_filtered < _count)
+            {
+                long key = _source.KeyAt(_filtered++);
+                string line = PlainText(key);
+                if (line.Contains(filter, Comparison))
+                {
+                    _batch.Add(key);
+                    if (query.Length != 0)
+                        FindMatches(key, line, query);
+                }
+                if (Yield(start, _filtered))
+                    break;
+            }
+            if (_batch.Count > 0)
+                AppendBatch();
+            _searched = _rows.Count;
         }
         MatchCount = _matches.Count;
         IsSearching = _filtered < _count || _searched < _rows.Count;
         if (IsSearching)
             WindowHost?.Clock.Add(_animator ??= new ScanAnimator(this));
+    }
+
+    private void AppendBatch()
+    {
+        _rows.AddRange(_batch);
+        _batch.Clear();
+        _tailPending = true;
+        InvalidateLayout();
+    }
+
+    private void FindMatches(long key, string line, string query)
+    {
+        for (int index = 0; (index = line.IndexOf(query, index, Comparison)) >= 0; index += query.Length)
+            _matches.Add((key, index));
     }
 
     private static bool Yield(long start, int index) =>

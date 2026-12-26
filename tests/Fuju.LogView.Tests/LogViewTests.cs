@@ -204,26 +204,30 @@ public sealed class LogViewTests
     public void ChangingQueriesDuringABatchedScanDiscardsOldResults()
     {
         var source = new Source();
-        source.Lines.AddRange(Enumerable.Repeat("old", 10000));
+        source.Lines.AddRange(Enumerable.Repeat("old new", 10000));
         using var ui = Mount(source);
         var view = ui.Find<LogViewNode>();
         view.Query = "old";
         Assert.IsTrue(view.IsSearching);
-        view.Filter = "new";
+        view.Filter = "old";
         view.Query = "new";
-        source.Trim(5000);
-        source.Lines.Add("\u001b[32mNEW\u001b[0m");
+        source.Trim(10);
+        source.Lines.Add("new");
+        source.Lines.Add("old \u001b[32mNEW\u001b[0m");
         view.Refresh();
         ui.RunAnimations();
         Assert.IsFalse(view.IsSearching);
-        Assert.AreEqual(1, view.MatchCount);
+        Assert.AreEqual(9991, view.MatchCount);
         Assert.IsTrue(view.FindNext());
-        ui.ExpectText("NEW").IsVisible();
+        Assert.AreEqual((source.KeyAt(0), 4), view.ActiveMatch);
+        Assert.IsTrue(view.FindPrevious());
+        Assert.AreEqual((source.KeyAt(source.Count - 1), 4), view.ActiveMatch);
+        ui.ExpectText("old NEW").IsVisible();
         view.AnsiColors = true;
         view.Query = "";
         ui.SetThemeMode(ThemeMode.Dark);
         ui.Capture();
         view.AnsiColors = false;
-        ui.ExpectText("NEW").IsVisible();
+        ui.ExpectText("old NEW").IsVisible();
     }
 }
