@@ -76,6 +76,8 @@ public sealed partial class LogViewNode
     /// <summary>Applies one batch of appends and prefix removals. Call on the UI thread immediately after changing the source.</summary>
     public void Refresh()
     {
+        // A scan already spread over frames keeps its one slice per frame, however often the source refreshes.
+        bool behind = _filtered < _count || _searched < _rows.Count;
         int count = _source.Count;
         int kept = 0;
         if (_count > 0)
@@ -101,7 +103,13 @@ public sealed partial class LogViewNode
             UnreadCount = Math.Min(kept, UnreadCount) + (count - kept);
         if (removed > 0)
             Trim(removed);
-        Scan();
+        if (!behind)
+        {
+            Scan();
+            return;
+        }
+        PublishUnfiltered();
+        WindowHost?.Clock.Add(_animator ??= new ScanAnimator(this));
     }
 
     private void Trim(int removed)
@@ -155,13 +163,7 @@ public sealed partial class LogViewNode
         long start = Stopwatch.GetTimestamp();
         string filter = Filter;
         string query = Query;
-        // Publish unfiltered keys immediately, even if the query needs several frames.
-        if (filter.Length == 0 && _filtered < _count)
-        {
-            while (_filtered < _count)
-                _batch.Add(_source.KeyAt(_filtered++));
-            AppendBatch();
-        }
+        PublishUnfiltered();
 
         // A changed query must catch up with displayed rows before we add more filtered hits.
         if (query.Length == 0)
@@ -196,6 +198,16 @@ public sealed partial class LogViewNode
         IsSearching = _filtered < _count || _searched < _rows.Count;
         if (IsSearching)
             WindowHost?.Clock.Add(_animator ??= new ScanAnimator(this));
+    }
+
+    /// <summary>Without a filter, shows new lines at once, even if the query needs several frames.</summary>
+    private void PublishUnfiltered()
+    {
+        if (Filter.Length != 0 || _filtered >= _count)
+            return;
+        while (_filtered < _count)
+            _batch.Add(_source.KeyAt(_filtered++));
+        AppendBatch();
     }
 
     private void AppendBatch()

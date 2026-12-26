@@ -289,4 +289,25 @@ public sealed class LogViewTests
         view.AnsiColors = false;
         ui.ExpectText("old NEW").IsVisible();
     }
+
+    [TestMethod]
+    public void FrequentRefreshesLeaveABatchedScanToTheClock()
+    {
+        var source = new Source();
+        source.Lines.AddRange(Enumerable.Repeat("hit", 10000));
+        using var ui = Mount(source);
+        var view = ui.Find<LogViewNode>();
+        view.Query = "hit";
+        Assert.IsTrue(view.IsSearching);
+        int found = view.MatchCount;
+        for (int i = 0; i < 3; i++)
+        {
+            source.Lines.Add("hit");
+            view.Refresh();
+        }
+        Assert.AreEqual(found, view.MatchCount);
+        ui.RunAnimations();
+        Assert.IsFalse(view.IsSearching);
+        Assert.AreEqual(10003, view.MatchCount);
+    }
 }
