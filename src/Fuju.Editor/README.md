@@ -98,6 +98,8 @@ public sealed partial class Scratch : Component
 `DiffEditor` compares two text snapshots by line. Both columns share a scroll position. Long lines wrap to the
 column width, and the next pair starts below the taller line. In a narrow view, set `Inline` to show each removal
 before its additions in one column. Minus and plus signs distinguish changes even in high contrast.
+To style them, set `EditorTokens.RemovedLineMarker` and `EditorTokens.AddedLineMarker`. The corresponding fills
+are `EditorTokens.RemovedLineBackground` and `EditorTokens.AddedLineBackground`.
 
 ```csharp
 using Fuju;

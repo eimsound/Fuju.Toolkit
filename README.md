@@ -7,6 +7,7 @@ components it uses. The components are:
 - **`Fuju.Editor`**: a code editor: a rope document that opens and edits a hundred thousand lines without lag,
   incremental syntax highlighting (C#, JSON, JavaScript, TypeScript, XML, HTML, CSS, Markdown, and grammars of an
   application's own), multiple carets, find and replace, brackets in pairs and input methods.
+  It shows versioned diagnostics and compares revisions in a read-only diff view, side by side or inline.
 - **`Fuju.RichText`**: a rich text editor as WinUI's `RichEditBox`: paragraphs with alignment, lists and spacing; bold,
   italic, underline, strikethrough and links; inline images; undo and redo; plain text, Markdown and HTML in and out; a
   Fluent formatting toolbar.
