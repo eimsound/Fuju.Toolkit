@@ -24,25 +24,15 @@ public sealed class DocumentTests
     {
         var document = new RichTextDocument("hello world");
         document.ApplyCharacterFormat(0, 5, CharacterProperties.Bold, FormatEffect.On);
-        document.Insert(8, "xx");
-        Assert.IsTrue(document.GetFormatAt(1).Bold);
-        Assert.IsFalse(document.GetFormatAt(8).Bold);
-        Assert.AreEqual("hello woxxrld", document.Text);
-        document.Replace(0, 2, "");
+        document.Insert(2, "X");
+        Assert.IsTrue(document.GetFormatAt(2).Bold);
+        document.Insert(9, "xx");
+        Assert.IsFalse(document.GetFormatAt(9).Bold);
+        document.Replace(0, 3, "");
         Assert.IsTrue(document.GetFormatAt(0).Bold);
         Assert.IsTrue(document.GetFormatAt(2).Bold);
         Assert.IsFalse(document.GetFormatAt(3).Bold);
         Assert.AreEqual("llo woxxrld", document.Text);
-    }
-
-    [TestMethod]
-    public void TypingInsideABoldRunIsBoldAndAfterItIsNot()
-    {
-        var document = new RichTextDocument("abcdef");
-        document.ApplyCharacterFormat(1, 4, CharacterProperties.Bold, FormatEffect.On);
-        Assert.IsTrue(document.TypingFormatAt(2).Bold);
-        document.Insert(2, "X");
-        Assert.IsTrue(document.GetFormatAt(2).Bold);
     }
 
     [TestMethod]
@@ -73,33 +63,22 @@ public sealed class DocumentTests
     }
 
     [TestMethod]
-    public void UndoAndRedoRestoreTextAndFormatsAndGroupTyping()
-    {
-        var document = new RichTextDocument("abc");
-        document.ApplyCharacterFormat(0, 3, CharacterProperties.Italic, FormatEffect.On);
-        Assert.IsTrue(document.CanUndo);
-        Assert.IsTrue(document.Undo());
-        Assert.IsFalse(document.GetFormatAt(1).Italic);
-        Assert.IsTrue(document.Redo());
-        Assert.IsTrue(document.GetFormatAt(1).Italic);
-
-        document.Replace(3, 3, "d");
-        Assert.AreEqual("abcd", document.Text);
-        document.Undo();
-        Assert.AreEqual("abc", document.Text);
-    }
-
-    [TestMethod]
     public void LoadingAFragmentKeepsItsFormatsAndClearsTheHistory()
     {
         var document = new RichTextDocument();
+        document.Insert(0, "a");
+        document.Insert(1, "b");
+        Assert.IsTrue(document.Undo());
+        Assert.IsTrue(document.CanUndo && document.CanRedo);
+
         var builder = new RichTextBuilder();
         builder.AppendText("bold", CharacterFormat.Default with { Bold = true });
         builder.AppendText(" plain", CharacterFormat.Default);
         document.Load(builder.ToFragment());
         Assert.IsTrue(document.GetFormatAt(1).Bold);
         Assert.IsFalse(document.GetFormatAt(7).Bold);
-        Assert.IsFalse(document.CanUndo, "loading clears the history");
+        Assert.IsFalse(document.CanUndo);
+        Assert.IsFalse(document.CanRedo);
     }
 
     private static CharacterFormat Bold(CharacterFormat format) => format with { Bold = true };

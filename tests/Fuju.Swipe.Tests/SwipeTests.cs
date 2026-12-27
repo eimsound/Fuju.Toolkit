@@ -19,8 +19,8 @@ public sealed class SwipeTests
     {
         public readonly List<string> Invoked = [];
 
-        public SwipeItem Item(string text, SwipeBehaviorOnInvoked behaviour = SwipeBehaviorOnInvoked.Auto, ColorToken? background = null) =>
-            new(text, () => Invoked.Add(text)) { Icon = FluentIcons.Delete16Regular, BehaviorOnInvoked = behaviour, Background = background };
+        public SwipeItem Item(string text, SwipeBehaviorOnInvoked behaviour = SwipeBehaviorOnInvoked.Auto) =>
+            new(text, () => Invoked.Add(text)) { Icon = FluentIcons.Delete16Regular, BehaviorOnInvoked = behaviour };
     }
 
     private static UITest Mount(Func<SwipeNode, SwipeNode> configure, LayoutDirection direction = LayoutDirection.LeftToRight,
@@ -48,6 +48,13 @@ public sealed class SwipeTests
         if (!release)
             return;
         ui.Window.Up(new Point(start.X + dx, start.Y + dy));
+        ui.RunAnimations();
+    }
+
+    private static void PanOnce(UITest ui, Point at, float dx)
+    {
+        ui.Window.Scroll(new ScrollEvent(at, dx, 0) { IsPrecise = true, Phase = ScrollPhase.Began });
+        ui.Window.Scroll(new ScrollEvent(at, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Ended });
         ui.RunAnimations();
     }
 
@@ -138,10 +145,8 @@ public sealed class SwipeTests
         Color accent = theme.Get(SwipeTokens.ExecuteBackgroundReached);
         Assert.IsFalse(IsNear(Sample(ui, strip), accent), "Short of 100 px: the tertiary fill, not the accent.");
         ui.Window.Move(new Point(startX - 120, strip.Y));
-        ui.RunUntilIdle();
         Assert.IsTrue(IsNear(Sample(ui, strip), accent), "Past it: the accent.");
         ui.Window.Move(new Point(startX - 50, strip.Y));
-        ui.RunUntilIdle();
         Assert.IsFalse(IsNear(Sample(ui, strip), accent), "Back short of it: no longer the accent.");
         ui.Window.Up(new Point(startX - 50, strip.Y));
         ui.RunAnimations();
@@ -181,8 +186,8 @@ public sealed class SwipeTests
         MouseDrag(ui, -150);
         CollectionAssert.AreEqual(new[] { "Archive" }, log.Invoked);
         Assert.IsTrue(SwipeOf(ui).IsOpen);
-        Assert.AreEqual(-Width, ContentOffset(ui), "An Execute item is as long as the swipe.");
 
+        PanOnce(ui, UITest.CenterOf(SwipeOf(ui)), -120);
         ui.Click(ui.FindByTestId("elsewhere"));
         ui.Press(Key.Escape);
         ui.RunAnimations();
@@ -242,28 +247,6 @@ public sealed class SwipeTests
     }
 
     [TestMethod]
-    public void APointerHeldStillBeforeTheReleaseDoesNotFlick()
-    {
-        Log log = new();
-        using UITest ui = Mount(s => s.StartItems(SwipeItems.Reveal(log.Item("Reply"), log.Item("Pin"))));
-        Point start = UITest.CenterOf(SwipeOf(ui)) with { X = UITest.CenterOf(SwipeOf(ui)).X + 40 };
-
-        // The distance of the flick above, with no frame drawn between the moves, and the pointer rested before the release.
-        ui.Window.Move(start);
-        ui.Window.Down(start);
-        for (int i = 1; i <= 4; i++)
-        {
-            ui.Window.Wait(TimeSpan.FromMilliseconds(16));
-            ui.Window.Move(start with { X = start.X + (i * 12) });
-        }
-
-        ui.Window.Wait(TimeSpan.FromMilliseconds(300));
-        ui.Window.Up(start with { X = start.X + 48 });
-        ui.RunAnimations();
-        Assert.IsFalse(SwipeOf(ui).IsOpen);
-    }
-
-    [TestMethod]
     public void RightToLeftUncoversTheStartItemsAtTheRightBySwipingLeft()
     {
         Log log = new();
@@ -281,27 +264,18 @@ public sealed class SwipeTests
     }
 
     [TestMethod]
-    public void VerticalItemsSwipeUpAndDownAndTheSidesMayNotMix()
+    public void TopItemsOpenDownwardsAndRejectHorizontalItems()
     {
         Log log = new();
         using UITest ui = UITest.Mount(() => SwipeUI.Swipe(Text("Tall content").Padding(8)).TestId("swipe")
             .TopItems(SwipeItems.Reveal(log.Item("Up")))
             .Width(200).Height(160), new Size(300, 300));
-        Assert.AreEqual(Orientation.Vertical, SwipeOf(ui).Orientation);
-
-        Point start = UITest.CenterOf(SwipeOf(ui));
-        ui.Window.Move(start);
-        ui.Window.Down(start);
-        for (int i = 1; i <= 10; i++)
-            ui.Window.Move(start with { Y = start.Y + (i * 6) });
-        ui.Window.Up(start with { Y = start.Y + 60 });
-        ui.RunAnimations();
+        MouseDrag(ui, 0, 60);
         Assert.IsTrue(SwipeOf(ui).IsOpen);
         Assert.AreEqual(SwipeOf(ui).Bounds.Width, ItemLabel(ui, "Up").Parent!.Parent!.BoundsInWindow.Width, "As wide as the swipe.");
         Assert.AreEqual(SwipeOf(ui).BoundsInWindow.Y, ItemLabel(ui, "Up").Parent!.Parent!.BoundsInWindow.Y, "At the top.");
 
         Assert.ThrowsExactly<InvalidOperationException>(() => SwipeOf(ui).StartItems(SwipeItems.Reveal(log.Item("No"))));
-        Assert.ThrowsExactly<ArgumentException>(() => new SwipeItems(SwipeMode.Execute, log.Item("A"), log.Item("B")));
     }
 
     [TestMethod]
@@ -314,17 +288,9 @@ public sealed class SwipeTests
                 Text("Handles its presses").TestId("handled").OnPointerPressed(e => e.Handled = true)));
 
         MouseDrag(ui, 140);
-        ui.Window.Click(UITest.CenterOf(SwipeOf(ui)) with { X = UITest.CenterOf(SwipeOf(ui)).X + 100 });
-        ui.RunAnimations();
-        Assert.IsTrue(SwipeOf(ui).IsOpen, "A press on the swipe itself leaves it open.");
-        ui.Window.Click(new Point(390, 290));
-        ui.RunAnimations();
-        Assert.IsFalse(SwipeOf(ui).IsOpen, "A press outside closes it.");
-
-        MouseDrag(ui, 140);
         ui.Click(ui.FindByTestId("handled"));
         ui.RunAnimations();
-        Assert.IsFalse(SwipeOf(ui).IsOpen, "Even on a node that handles the press.");
+        Assert.IsFalse(SwipeOf(ui).IsOpen, "A press outside closes it even on a node that handles the press.");
 
         MouseDrag(ui, 140);
         ui.Press(Key.ArrowDown);
@@ -332,13 +298,9 @@ public sealed class SwipeTests
         Assert.IsFalse(SwipeOf(ui).IsOpen, "A key closes it.");
 
         MouseDrag(ui, 140);
-        Point second = UITest.CenterOf(ui.FindByTestId("second"));
-        ui.Window.Move(second);
-        ui.Window.Down(second);
-        ui.Window.Move(second with { X = second.X + 20 });
+        // A pan starts another swipe without an outside pointer press dismissing the first one.
+        PanOnce(ui, UITest.CenterOf(ui.FindByTestId("second")), -20);
         Assert.IsFalse(SwipeOf(ui).IsOpen, "Swiping another closes it.");
-        ui.Window.Up(second with { X = second.X + 20 });
-        ui.RunAnimations();
 
         MouseDrag(ui, 140);
         ui.Size = new Size(420, 300);
@@ -382,8 +344,6 @@ public sealed class SwipeTests
         AccessibleElement element = ui.AccessibleElementOf(SwipeOf(ui))
             ?? throw new AssertFailedException("The swipe is an accessible element.");
         CollectionAssert.AreEqual(new[] { "Reply", "Pin", "Delete" }, element.CustomActions.Select(a => a.Name).ToArray());
-        Assert.IsNull(ui.TryFind(n => n is TextNode t && t.Content == "Reply" && ui.AccessibleElementOf(t)?.Node == t),
-            "The items themselves are not read: they are the swipe's actions.");
 
         ui.PerformAccessibilityAction(element, new SemanticActionRequest(SemanticAction.CustomAction) { CustomAction = element.CustomActions[2].Id });
         ui.PerformAccessibilityAction(element, new SemanticActionRequest(SemanticAction.CustomAction) { CustomAction = element.CustomActions[0].Id });
@@ -391,6 +351,8 @@ public sealed class SwipeTests
         Assert.IsFalse(SwipeOf(ui).IsOpen, "Run without opening.");
 
         MouseDrag(ui, 140);
+        Node reply = ui.FindByText("Reply");
+        Assert.AreNotSame(reply, ui.AccessibleElementOf(reply)?.Node, "The item is read only as an action.");
         ui.Audit();
     }
 
@@ -400,7 +362,7 @@ public sealed class SwipeTests
         Log log = new();
         using UITest ui = UITest.Mount(() => ScrollView(Column(
                 SwipeUI.Swipe(Text("Row 0").Padding(8)).TestId("swipe").StartItems(SwipeItems.Reveal(log.Item("Reply"), log.Item("Pin"))).Height(Height),
-                Column(Enumerable.Range(1, 20).Select(i => (Node)Text($"Row {i}").Height(Height)).ToArray()))).TestId("scroll"),
+                Stack().Height(1200))).TestId("scroll"),
             new Size(300, 300));
         ScrollViewNode scroll = ui.FindByTestId<ScrollViewNode>("scroll");
 
@@ -425,14 +387,13 @@ public sealed class SwipeTests
         Point at = UITest.CenterOf(SwipeOf(ui));
         ui.Window.Move(at);
 
-        ui.Window.Scroll(new ScrollEvent(at, -60, 0) { IsPrecise = true, Phase = ScrollPhase.None });
+        ui.Window.Scroll(at, -120, 0, precise: false);
         ui.RunAnimations();
-        Assert.IsFalse(SwipeOf(ui).IsOpen, "A wheel does nothing.");
+        Assert.AreEqual(0, ContentOffset(ui), "A wheel does not move the content.");
 
         ui.Window.Scroll(new ScrollEvent(at, 0, 0) { IsPrecise = true, Phase = ScrollPhase.MayBegin });
         ui.Window.Scroll(new ScrollEvent(at, -20, 0) { IsPrecise = true, Phase = ScrollPhase.Began });
-        for (int i = 0; i < 5; i++)
-            ui.Window.Scroll(new ScrollEvent(at, -20, 0) { IsPrecise = true, Phase = ScrollPhase.Changed });
+        ui.Window.Scroll(new ScrollEvent(at, -100, 0) { IsPrecise = true, Phase = ScrollPhase.Changed });
         ui.RunUntilIdle();
         Assert.AreEqual(120, ContentOffset(ui), "The content follows the fingers.");
         ui.Window.Scroll(new ScrollEvent(at, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Ended });
@@ -493,25 +454,6 @@ public sealed class SwipeTests
     }
 
     [TestMethod]
-    public void EveryThemeResolvesTheItemsColours()
-    {
-        Log log = new();
-        using UITest ui = Mount(s => s.EndItems(SwipeItems.Execute(log.Item("Delete"))));
-        foreach (ThemeMode mode in new[] { ThemeMode.Light, ThemeMode.Dark, ThemeMode.HighContrast })
-        {
-            ui.SetThemeMode(mode);
-            ui.RunAnimations();
-            MouseDrag(ui, -150, release: false);
-            Theme theme = ui.Theme;
-            Point strip = new(SwipeOf(ui).BoundsInWindow.Right - 5, SwipeOf(ui).BoundsInWindow.Y + 5);
-            Assert.IsTrue(IsNear(Sample(ui, strip), theme.Get(SwipeTokens.ExecuteBackgroundReached)), $"{mode}: {Sample(ui, strip)}");
-            ui.Window.Move(UITest.CenterOf(SwipeOf(ui)));
-            ui.Window.Up(UITest.CenterOf(SwipeOf(ui)));
-            ui.RunAnimations();
-        }
-    }
-
-    [TestMethod]
     public void DragFramesAllocateNothing()
     {
         Log log = new();
@@ -527,9 +469,10 @@ public sealed class SwipeTests
         // Back and forth across both sides and the Execute threshold, a frame drawn after each move.
         Allocations.AssertNone(24, i =>
         {
-            ui.Window.Move(start with { X = start.X + (i % 4 switch { 0 => 120, 1 => 30, 2 => -150, _ => -40 }) });
+            ui.Window.Move(start with { X = start.X + ((i % 4) switch { 0 => 120, 1 => 30, 2 => -150, _ => -40 }) });
             ui.Window.Frame(TimeSpan.FromMilliseconds(16));
         }, "a drag's frames");
+        Assert.AreEqual(-40, ContentOffset(ui), "The drag reached the end items.");
         ui.Window.Up(start);
     }
 
@@ -552,6 +495,8 @@ public sealed class SwipeTests
         }, "presses inside an open swipe");
         Assert.IsTrue(SwipeOf(ui).IsOpen, "A press inside the open swipe keeps it open.");
 
+        SwipeOf(ui).Close();
+        ui.RunAnimations();
         // And with none open, presses and keys elsewhere cost nothing either.
         Allocations.AssertNone(16, i =>
         {

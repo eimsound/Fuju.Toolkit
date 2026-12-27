@@ -1,21 +1,18 @@
-using Fuju.Graphics;
 using System.Runtime.InteropServices;
 using System.Text;
 using Fuju.Camera.Apple;
+using Fuju.Graphics;
 
 namespace Fuju.Camera.Tests;
 
 /// <summary>
-/// The Apple backend's declarations against the macOS SDK 27.2 headers, the Objective-C runtime's type encodings on
-/// macOS 27.2 and clang's Block ABI (https://clang.llvm.org/docs/Block-ABI-Apple.html): each expected value is theirs.
+/// The Apple backend's layouts against the macOS SDK 27.2 headers and clang's Block ABI
+/// (https://clang.llvm.org/docs/Block-ABI-Apple.html), and its interpretation of native capture metadata.
 /// </summary>
 [TestClass]
-public sealed class AppleInteropTests
+public sealed partial class AppleInteropTests
 {
-    // Compared at run time: the analyzers would otherwise fold two constants.
     private static void Header(long header, long declared) => Assert.AreEqual(header, declared);
-
-    private static void Header(string header, ReadOnlySpan<byte> declared) => Assert.AreEqual(header, Encoding.ASCII.GetString(declared).TrimEnd('\0'));
 
     [TestMethod]
     public void StructLayoutsAreTheHeaders()
@@ -48,52 +45,40 @@ public sealed class AppleInteropTests
         Header(16, Marshal.OffsetOf<Blocks.Descriptor>(nameof(Blocks.Descriptor.Copy)));
         Header(24, Marshal.OffsetOf<Blocks.Descriptor>(nameof(Blocks.Descriptor.Dispose)));
         Header(32, Marshal.OffsetOf<Blocks.Descriptor>(nameof(Blocks.Descriptor.Signature)));
-
-        // BLOCK_HAS_COPY_DISPOSE (1 << 25), BLOCK_HAS_SIGNATURE (1 << 30).
-        Header(0x02000000, Blocks.HasCopyDispose);
-        Header(0x40000000, Blocks.HasSignature);
-
-        // What clang emits for ^(BOOL granted){...} and ^(NSNotification *n){...} capturing an object, on arm64.
-        Header("v12@?0B8", Blocks.BooleanSignature);
-        Header("v16@?0@8", Blocks.ObjectSignature);
     }
 
     [TestMethod]
     public void DelegateMethodIsTheProtocols()
     {
-        // protocol_getMethodDescription(AVCaptureVideoDataOutputSampleBufferDelegate,
-        // captureOutput:didOutputSampleBuffer:fromConnection:) gives v40@0:8@16^{opaqueCMSampleBuffer=}24@32.
-        Header("v@:@^{opaqueCMSampleBuffer=}@", AppleCaptureStream.DelegateMethodTypes);
+        // The Objective-C runtime on macOS 27.2, including the byte offsets omitted by class_addMethod.
+        string encoding = "v40@0:8@16^{opaqueCMSampleBuffer=}24@32";
+        if (OperatingSystem.IsMacOS())
+        {
+            Assert.IsTrue(ObjC.Load(AppleLibraries.AVFoundation));
+            nint protocol = objc_getProtocol("AVCaptureVideoDataOutputSampleBufferDelegate");
+            Assert.AreNotEqual(0, protocol);
+            nint selector = ObjC.Sel("captureOutput:didOutputSampleBuffer:fromConnection:"u8);
+            MethodDescription method = protocol_getMethodDescription(protocol, selector, 0, 1);
+            Assert.AreNotEqual(0, method.Types);
+            encoding = Marshal.PtrToStringUTF8(method.Types)!;
+        }
+
+        string types = string.Concat(encoding.Where(static c => !char.IsAsciiDigit(c)));
+        Assert.AreEqual(types + '\0', Encoding.ASCII.GetString(AppleCaptureStream.DelegateMethodTypes));
     }
 
-    [TestMethod]
-    public void ConstantsAreTheHeaders()
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MethodDescription
     {
-        Header(0x34323076, CoreMedia.PixelFormat420Video); // kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange = '420v'
-        Header(0x34323066, CoreMedia.PixelFormat420Full); // kCVPixelFormatType_420YpCbCr8BiPlanarFullRange = '420f'
-        Header(1, (long)CoreMedia.LockReadOnly); // kCVPixelBufferLock_ReadOnly
-        Header(2, ObjC.RtldNow); // RTLD_NOW in dlfcn.h
-
-        // AVFoundation/AVError.h.
-        Header(-11804, AVError.DeviceAlreadyUsedByAnotherSession);
-        Header(-11814, AVError.DeviceNotConnected);
-        Header(-11815, AVError.DeviceInUseByAnotherApplication);
-        Header(-11818, AVError.SessionWasInterrupted);
-        Header(-11852, AVError.ApplicationIsNotAuthorizedToUseDevice);
-
-        // AVFoundation/AVCaptureSession.h: AVCaptureSessionInterruptionReason.
-        Header(3, AVError.InterruptionVideoDeviceInUseByAnotherClient);
-        Header(4, AVError.InterruptionVideoDeviceNotAvailableWithMultipleForegroundApps);
-
-        // AVFoundation/AVCaptureDevice.h: AVAuthorizationStatus and AVCaptureDevicePosition.
-        Header(0, AVError.AuthorizationNotDetermined);
-        Header(1, AVError.AuthorizationRestricted);
-        Header(2, AVError.AuthorizationDenied);
-        Header(3, AVError.AuthorizationAuthorized);
-        Header(0, AVError.PositionUnspecified);
-        Header(1, AVError.PositionBack);
-        Header(2, AVError.PositionFront);
+        public nint Name;
+        public nint Types;
     }
+
+    [LibraryImport(AppleLibraries.ObjC, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial nint objc_getProtocol(string name);
+
+    [LibraryImport(AppleLibraries.ObjC)]
+    private static partial MethodDescription protocol_getMethodDescription(nint protocol, nint selector, byte required, byte instance);
 
     [TestMethod]
     public void ErrorsMeanWhatTheHeadersSay()
@@ -105,26 +90,28 @@ public sealed class AppleInteropTests
         Assert.AreEqual(CameraFailure.InUse, AppleCaptureStream.ClassifyCode(-11818));
         Assert.AreEqual(CameraFailure.Other, AppleCaptureStream.ClassifyCode(-11800));
         Assert.IsTrue(AppleCaptureStream.IsInUse(3));
+        Assert.IsTrue(AppleCaptureStream.IsInUse(4)); // VideoDeviceNotAvailableWithMultipleForegroundApps
         Assert.IsFalse(AppleCaptureStream.IsInUse(2)); // AudioDeviceInUseByAnotherClient
     }
 
     [TestMethod]
     public void CaptureFormatFollowsTheDeviceAndColorimetryTheBuffer()
     {
-        Assert.AreEqual(CoreMedia.PixelFormat420Video, AppleCaptureStream.CapturePixelFormat(CoreMedia.PixelFormat420Video));
-        Assert.AreEqual(CoreMedia.PixelFormat420Full, AppleCaptureStream.CapturePixelFormat(CoreMedia.PixelFormat420Full));
-        Assert.AreEqual(CoreMedia.PixelFormat420Full, AppleCaptureStream.CapturePixelFormat(0x79757679)); // '2vuy', converted
+        const uint video = 0x34323076, full = 0x34323066; // CVPixelBuffer.h '420v' and '420f'.
+        Assert.AreEqual(video, AppleCaptureStream.CapturePixelFormat(video));
+        Assert.AreEqual(full, AppleCaptureStream.CapturePixelFormat(full));
+        Assert.AreEqual(full, AppleCaptureStream.CapturePixelFormat(0x79757679)); // '2vuy', converted
 
         var none = AppleCaptureStream.MatrixAttachment.None;
         Assert.AreEqual(new VideoColorimetry(VideoColorMatrix.Bt601, VideoColorRange.Limited),
-            AppleCaptureStream.Colorimetry(CoreMedia.PixelFormat420Video, none, 480));
+            AppleCaptureStream.Colorimetry(video, none, 480));
         Assert.AreEqual(new VideoColorimetry(VideoColorMatrix.Bt709, VideoColorRange.Full),
-            AppleCaptureStream.Colorimetry(CoreMedia.PixelFormat420Full, none, 1080));
+            AppleCaptureStream.Colorimetry(full, none, 1080));
         Assert.AreEqual(new VideoColorimetry(VideoColorMatrix.Bt601, VideoColorRange.Full),
-            AppleCaptureStream.Colorimetry(CoreMedia.PixelFormat420Full, AppleCaptureStream.MatrixAttachment.Bt601, 1080));
+            AppleCaptureStream.Colorimetry(full, AppleCaptureStream.MatrixAttachment.Bt601, 1080));
         Assert.AreEqual(new VideoColorimetry(VideoColorMatrix.Bt709, VideoColorRange.Limited),
-            AppleCaptureStream.Colorimetry(CoreMedia.PixelFormat420Video, AppleCaptureStream.MatrixAttachment.Bt709, 480));
+            AppleCaptureStream.Colorimetry(video, AppleCaptureStream.MatrixAttachment.Bt709, 480));
         Assert.AreEqual(VideoColorMatrix.Bt2020,
-            AppleCaptureStream.Colorimetry(CoreMedia.PixelFormat420Video, AppleCaptureStream.MatrixAttachment.Bt2020, 480).Matrix);
+            AppleCaptureStream.Colorimetry(video, AppleCaptureStream.MatrixAttachment.Bt2020, 480).Matrix);
     }
 }

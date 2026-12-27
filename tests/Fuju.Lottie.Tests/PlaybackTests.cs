@@ -2,7 +2,7 @@ using Fuju.Lottie.Playback;
 
 namespace Fuju.Lottie.Tests;
 
-/// <summary>The arithmetic of a play, without a clock: frames [0, 60), whose last shown frame is 59 (lottie-web's).</summary>
+/// <summary>The arithmetic of playback without a clock. The out point is exclusive.</summary>
 [TestClass]
 public sealed class PlaybackTests
 {
@@ -17,31 +17,29 @@ public sealed class PlaybackTests
     [TestMethod]
     public void APlayOnceStopsAtTheLastFrame()
     {
-        LottiePlayback playback = Play(1);
-        Assert.AreEqual(0.0, playback.Frame);
-        Assert.IsFalse(playback.Advance(30));
-        Assert.AreEqual(30.0, playback.Frame);
-        Assert.IsFalse(playback.Advance(28.5));
-        Assert.AreEqual(58.5, playback.Frame);
+        LottiePlayback playback = Play(1, from: 10, to: 20);
+        Assert.AreEqual(10.0, playback.Frame);
+        Assert.IsFalse(playback.Advance(8.5));
+        Assert.AreEqual(18.5, playback.Frame);
         Assert.IsTrue(playback.Advance(0.75), "It completes with this step.");
-        Assert.AreEqual(59.0, playback.Frame);
+        Assert.AreEqual(19.0, playback.Frame);
         Assert.IsTrue(playback.IsFinished);
         Assert.AreEqual(1.0, playback.Progress);
         Assert.IsFalse(playback.Advance(10), "Once.");
-        Assert.AreEqual(59.0, playback.Frame);
+        Assert.AreEqual(19.0, playback.Frame);
     }
 
     [TestMethod]
     public void ALoopWrapsRoundByTheSegmentsLength()
     {
-        LottiePlayback playback = Play(0);
-        playback.Advance(59.5);
-        Assert.AreEqual(59.5, playback.Frame, "The frames between the last and the end show in a loop.");
+        LottiePlayback playback = Play(0, from: 10, to: 20);
+        playback.Advance(9.5);
+        Assert.AreEqual(19.5, playback.Frame, "The frames between the last and the end show in a loop.");
         playback.Advance(1);
-        Assert.AreEqual(0.5, playback.Frame, 1e-9);
+        Assert.AreEqual(10.5, playback.Frame, 1e-9);
         Assert.AreEqual(1L, playback.LoopsDone);
-        playback.Advance(125);
-        Assert.AreEqual(5.5, playback.Frame, 1e-9);
+        playback.Advance(25);
+        Assert.AreEqual(15.5, playback.Frame, 1e-9);
         Assert.AreEqual(3L, playback.LoopsDone);
         Assert.IsFalse(playback.IsFinished);
     }
@@ -76,20 +74,6 @@ public sealed class PlaybackTests
         playback.Advance(-59.5);
         Assert.AreEqual(59.5, playback.Frame, 1e-9, "Round to the end.");
         Assert.AreEqual(1L, playback.LoopsDone);
-    }
-
-    [TestMethod]
-    public void ASegmentPlaysItsFramesOnly()
-    {
-        LottiePlayback playback = Play(1, from: 10, to: 20);
-        Assert.AreEqual(10.0, playback.Frame);
-        Assert.AreEqual(19.0, playback.End);
-        Assert.IsTrue(playback.Advance(9.5));
-        Assert.AreEqual(19.0, playback.Frame);
-
-        playback = Play(0, from: 10, to: 20);
-        playback.Advance(12);
-        Assert.AreEqual(12.0, playback.Frame, 1e-9);
     }
 
     [TestMethod]

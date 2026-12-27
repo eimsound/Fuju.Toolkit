@@ -68,37 +68,33 @@ public sealed class AllocationTests
     }
 
     [TestMethod]
-    public void TheFixtureUsesEverything()
-    {
-        DisplayList list = Evaluate(Everything(), 20);
-        foreach (DisplayOp op in Enum.GetValues<DisplayOp>())
-            Assert.IsTrue(Commands(list, op).Count > 0, $"No {op}.");
-        Assert.IsTrue(list.Masks.Length > 0);
-        Assert.IsTrue(list.Dashes.Length > 0);
-        Assert.IsTrue(list.Stops.Length > 0);
-        Assert.AreEqual(0, Parse(Everything()).Unsupported.Length);
-    }
-
-    [TestMethod]
     public void EvaluatingFramesAllocatesNothingOnceWarm()
     {
         var evaluator = new LottieEvaluator(Parse(Everything()));
         var list = new DisplayList();
         Matrix3x2 view = Matrix3x2.CreateScale(2) * Matrix3x2.CreateTranslation(5, 5);
         Allocations.AssertNone(120, i => evaluator.Evaluate(i * 0.5, list, view, 0.125f), "Evaluating 120 frames");
+        Assert.IsTrue(list.Masks.Length > 0 && list.Dashes.Length > 0 && list.Stops.Length > 0, "The measured frames include masks, dashes and gradients.");
     }
 
     [TestMethod]
     public void PlayingAndDrawingFramesAllocatesNothingOnceWarm()
     {
+        // One two-second loop per pass, so the warm-up and measurement paint the same frames.
+        TimeSpan interval = TimeSpan.FromMilliseconds(25);
         using UITest ui = UITest.Mount(
-            () => Fuju.UI.Column(LottieUI.Lottie(LottieSource.FromString(Everything())).Loop().TestId("lottie")), new Size(200, 200));
+            () => Fuju.UI.Column(LottieUI.Lottie(LottieSource.FromString(Everything())).Loop().TestId("lottie")),
+            new Size(200, 200), new TestOptions { FrameInterval = interval });
         LottieNode node = ui.FindByTestId<LottieNode>("lottie");
-        ui.AdvanceTime(TimeSpan.FromSeconds(2.5)); // Every frame of the animation once, so that its text is shaped.
+        double midpoint = 0;
+        Allocations.AssertNone(80, i =>
+        {
+            ui.AdvanceTime(interval);
+            if (i == 39)
+                midpoint = node.DisplayList.Frame;
+        }, "Frames of a playing animation");
+        Assert.AreEqual(30, midpoint, 1.0, "The measured loop reached its halfway frame.");
         Assert.IsTrue(node.IsRunning);
-        double before = node.DisplayList.Frame;
-        Allocations.AssertNone(32, _ => ui.AdvanceTime(TimeSpan.FromMilliseconds(16)), "Frames of a playing animation");
-        Assert.AreNotEqual(before, node.DisplayList.Frame, "The measured steps painted frames.");
-        Assert.IsTrue(node.DisplayList.Commands.Length > 0);
+        Assert.IsTrue(node.DisplayList.Texts.Length > 0);
     }
 }

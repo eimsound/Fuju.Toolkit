@@ -84,7 +84,7 @@ public sealed class BlockParserTests
         Assert.AreEqual("3", second.Cells[1].Source!.Text);
         Assert.AreEqual(text.IndexOf('3'), second.Cells[1].Source!.LineSourceStart(0));
 
-        Assert.IsInstanceOfType<Paragraph>(Parse(text, extensions: MarkdownExtensions.None)[0]);
+        Assert.IsFalse(Parse(text, extensions: MarkdownExtensions.None).Any(block => block is Table));
     }
 
     [TestMethod]

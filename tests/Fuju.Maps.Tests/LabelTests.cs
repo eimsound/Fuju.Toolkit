@@ -54,16 +54,9 @@ public sealed class LabelTests
     {
         string[] expected = ShownWhenLoaded([0, 1, 2, 3]);
         Assert.IsTrue(expected.Length >= 3, "Shown: " + string.Join(", ", expected));
-        Assert.IsTrue(expected.Length < 7, "Some of the colliding labels are left out: " + string.Join(", ", expected));
+        CollectionAssert.Contains(expected, "Alpha");
+        CollectionAssert.DoesNotContain(expected, "Bravo", "Bravo is 14 px from Alpha in the next tile and has the higher sort key.");
         foreach (int[] order in new[] { new[] { 3, 2, 1, 0 }, [1, 3, 0, 2], [2, 0, 3, 1], [0, 3, 1, 2] })
             CollectionAssert.AreEqual(expected, ShownWhenLoaded(order), "Loaded in order " + string.Join(",", order));
-    }
-
-    [TestMethod]
-    public void OfTwoCollidingLabelsTheOneWithTheLowerSortKeyWinsAcrossTheTileEdge()
-    {
-        string[] shown = ShownWhenLoaded([3, 1, 0, 2]);
-        CollectionAssert.Contains(shown, "Alpha");
-        CollectionAssert.DoesNotContain(shown, "Bravo", "Bravo is 14 px from Alpha, in the next tile, with the higher sort key.");
     }
 }

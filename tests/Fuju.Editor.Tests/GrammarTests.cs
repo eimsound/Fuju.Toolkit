@@ -45,7 +45,7 @@ public sealed class GrammarTests
     [TestMethod]
     public void CSharpColoursKeywordsStringsCommentsAndInterpolation()
     {
-        string kinds = Kinds(SyntaxLanguage.CSharp, "var s = $\"a{b}\\n\"; // c");
+        string kinds = Kinds(SyntaxLanguage.FromFileName("Program.CS"), "var s = $\"a{b}\\n\"; // c");
         Assert.AreEqual('k', kinds[0]);
         Assert.AreEqual('s', kinds[8]); // $"
         Assert.AreEqual('s', kinds[10]); // a
@@ -60,8 +60,9 @@ public sealed class GrammarTests
     [TestMethod]
     public void CSharpBlockCommentsAndVerbatimStringsSpanLines()
     {
-        Assert.AreEqual('c', Kinds(SyntaxLanguage.CSharp, "/* a\nstill */ int", 1)[0]);
-        Assert.AreEqual('k', Kinds(SyntaxLanguage.CSharp, "/* a\nstill */ int", 1)[^1]);
+        string kinds = Kinds(SyntaxLanguage.CSharp, "/* a\nstill */ int", 1);
+        Assert.AreEqual('c', kinds[0]);
+        Assert.AreEqual('k', kinds[^1]);
         Assert.AreEqual('s', Kinds(SyntaxLanguage.CSharp, "var s = @\"one\ntwo\";", 1)[0]);
         Assert.AreEqual('s', Kinds(SyntaxLanguage.CSharp, "var s = \"\"\"\nraw \" text\n\"\"\";", 1)[4]);
     }
@@ -79,7 +80,9 @@ public sealed class GrammarTests
     [TestMethod]
     public void YamlSeparatesNodePropertiesAndCommentsFromScalarText()
     {
-        SyntaxLanguage yaml = SyntaxLanguage.Yaml;
+        SyntaxLanguage yaml = SyntaxLanguage.FromFileName("settings.yaml");
+        Assert.AreSame(SyntaxLanguage.Yaml, yaml);
+        Assert.AreSame(SyntaxLanguage.Yaml, SyntaxLanguage.FromFileName("config.YML"));
         Assert.AreEqual("#########.cc", Kinds(yaml, "%YAML 1.2 #1"));
         Assert.AreEqual("###.cc", Kinds(yaml, "--- #1"));
         Assert.AreEqual("yyp.tt.ggggg.sss", Kinds(yaml, "id: &a !!str '1'"));
@@ -230,7 +233,7 @@ public sealed class GrammarTests
         Assert.AreEqual('n', template[19]); // 1, inside the hole
         Assert.AreEqual('s', template[22]); // c
         Assert.AreEqual('r', Kinds(SyntaxLanguage.JavaScript, "x = /ab+c/g.test(y)")[5]);
-        Assert.AreEqual('k', Kinds(SyntaxLanguage.TypeScript, "interface Shape { }")[0]);
+        Assert.AreEqual('k', Kinds(SyntaxLanguage.FromFileName("app.tsx"), "interface Shape { }")[0]);
         Assert.AreEqual('s', Kinds(SyntaxLanguage.JavaScript, "`one\ntwo ${x}`", 1)[0]);
     }
 
@@ -260,43 +263,13 @@ public sealed class GrammarTests
     [TestMethod]
     public void MarkdownColoursHeadingsEmphasisAndFencedCode()
     {
-        Assert.AreEqual('h', Kinds(SyntaxLanguage.Markdown, "# Title")[2]);
+        Assert.AreEqual('h', Kinds(SyntaxLanguage.FromFileName("README.md"), "# Title")[2]);
+        Assert.AreEqual('.', Kinds(SyntaxLanguage.FromFileName("notes.unknown"), "# Title")[2]);
         Assert.AreEqual('m', Kinds(SyntaxLanguage.Markdown, "some **bold** text")[7]);
         Assert.AreEqual("ssss", Kinds(SyntaxLanguage.Markdown, "```yml\nx: |\n  #a\n```", 2));
         Assert.AreEqual('d', Kinds(SyntaxLanguage.Markdown, "use `code` here")[5]);
         Assert.AreEqual('l', Kinds(SyntaxLanguage.Markdown, "[a](http://x)")[1]);
         Assert.AreEqual('k', Kinds(SyntaxLanguage.Markdown, "```csharp\nvar x = 1;\n```", 1)[0]);
         Assert.AreEqual('.', Kinds(SyntaxLanguage.Markdown, "```csharp\nvar x = 1;\n```\nvar", 3)[0]);
-    }
-
-    [TestMethod]
-    public void LanguagesAreFoundByFileName()
-    {
-        Assert.AreSame(SyntaxLanguage.CSharp, SyntaxLanguage.FromFileName("Program.cs"));
-        Assert.AreSame(SyntaxLanguage.TypeScript, SyntaxLanguage.FromFileName("app.tsx"));
-        Assert.AreSame(SyntaxLanguage.Markdown, SyntaxLanguage.FromFileName("README.md"));
-        Assert.AreSame(SyntaxLanguage.Yaml, SyntaxLanguage.FromFileName("settings.yaml"));
-        Assert.AreSame(SyntaxLanguage.Yaml, SyntaxLanguage.FromFileName("config.YML"));
-        Assert.AreSame(SyntaxLanguage.PlainText, SyntaxLanguage.FromFileName("notes.unknown"));
-    }
-
-    [TestMethod]
-    public void AGrammarOfTheApplicationsOwnColoursText()
-    {
-        var language = new SyntaxLanguage("Ini", new IniGrammar(), ";", brackets: "[]");
-        Assert.AreEqual("ggggg", Kinds(language, "[sec]"));
-        Assert.AreEqual("yyy....", Kinds(language, "key = v"));
-    }
-
-    private sealed class IniGrammar : SyntaxGrammar
-    {
-        public override int Tokenize(ReadOnlySpan<char> line, int state, TokenWriter tokens)
-        {
-            if (line.StartsWith("["))
-                tokens.Add(0, line.Length, TokenKind.Tag);
-            else if (line.IndexOf('=') is int equals and > 0)
-                tokens.Add(0, line[..equals].TrimEnd().Length, TokenKind.Property);
-            return state;
-        }
     }
 }

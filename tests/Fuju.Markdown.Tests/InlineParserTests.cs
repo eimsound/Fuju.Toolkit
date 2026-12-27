@@ -196,7 +196,7 @@ public sealed class InlineParserTests
     }
 
     [TestMethod]
-    public void PathologicalInputsParseInLinearTime()
+    public void LongDelimiterRunsKeepInlinePositionsWithinTheSource()
     {
         const int n = 30_000;
         string[] inputs =
@@ -224,8 +224,19 @@ public sealed class InlineParserTests
         ];
         foreach (string input in inputs)
         {
-            Parse(input, openEnded: false);
-            Parse(input, openEnded: true);
+            int end = input.AsSpan().TrimEnd().Length;
+            List<MarkdownInline> complete = Parse(input, openEnded: false);
+            Assert.AreEqual(0, complete[0].SourceStart);
+            Assert.AreEqual(end, complete[^1].SourceEnd);
+
+            // Streaming may hold back a partial construct, including the whole input.
+            int next = 0;
+            foreach (MarkdownInline inline in Parse(input, openEnded: true))
+            {
+                if (inline.SourceStart < next || inline.SourceStart > inline.SourceEnd || inline.SourceEnd > end)
+                    Assert.Fail($"Span {inline.SourceStart}..{inline.SourceEnd} outside {next}..{end} in {input[..12]}…");
+                next = inline.SourceEnd;
+            }
         }
     }
 

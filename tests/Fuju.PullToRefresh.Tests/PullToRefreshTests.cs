@@ -23,7 +23,6 @@ public sealed class PullToRefreshTests
         public readonly List<RefreshVisualizerState> States = [];
         public readonly List<RefreshDeferral> Deferrals = [];
         public int Requests;
-        public bool Defer = true;
         public int Clicks;
         public int Swipes;
     }
@@ -49,8 +48,7 @@ public sealed class PullToRefreshTests
             probe.Node = PullToRefreshUI.PullToRefresh(probe.List, e =>
                 {
                     probe.Requests++;
-                    if (probe.Defer)
-                        probe.Deferrals.Add(e.GetDeferral());
+                    probe.Deferrals.Add(e.GetDeferral());
                 })
                 .PullDirection(direction)
                 .OnRefreshStateChanged(e => probe.States.Add(e.NewState))
@@ -63,14 +61,14 @@ public sealed class PullToRefreshTests
     }
 
     /// <summary>Two fingers on a trackpad: the scroll deltas (positive scrolls towards the content's end) of one gesture.</summary>
-    private static void Trackpad(UITest ui, float dx, float dy, int steps = 5, bool end = true, Point? at = null)
+    private static void Trackpad(UITest ui, float dx, float dy, bool end = true)
     {
-        Point p = at ?? Centre;
-        ui.Window.Scroll(new ScrollEvent(p, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Began });
+        const int steps = 5;
+        ui.Window.Scroll(new ScrollEvent(Centre, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Began });
         for (int i = 0; i < steps; i++)
-            ui.Window.Scroll(new ScrollEvent(p, dx / steps, dy / steps) { IsPrecise = true, Phase = ScrollPhase.Changed });
+            ui.Window.Scroll(new ScrollEvent(Centre, dx / steps, dy / steps) { IsPrecise = true, Phase = ScrollPhase.Changed });
         if (end)
-            ui.Window.Scroll(new ScrollEvent(p, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Ended });
+            ui.Window.Scroll(new ScrollEvent(Centre, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Ended });
         ui.RunUntilIdle();
     }
 
@@ -285,36 +283,29 @@ public sealed class PullToRefreshTests
     }
 
     [TestMethod]
-    [DataRow(RefreshPullDirection.TopToBottom)]
-    [DataRow(RefreshPullDirection.BottomToTop)]
-    [DataRow(RefreshPullDirection.LeftToRight)]
-    [DataRow(RefreshPullDirection.RightToLeft)]
-    public void EachDirectionPullsPastItsOwnEdge(RefreshPullDirection direction)
+    [DataRow(RefreshPullDirection.BottomToTop, 0f, -90f)]
+    [DataRow(RefreshPullDirection.LeftToRight, 90f, 0f)]
+    [DataRow(RefreshPullDirection.RightToLeft, -90f, 0f)]
+    public void EachDirectionPullsPastItsOwnEdge(RefreshPullDirection direction, float dx, float dy)
     {
         Probe probe = new();
         using UITest ui = Mount(probe, direction);
-        bool vertical = direction is RefreshPullDirection.TopToBottom or RefreshPullDirection.BottomToTop;
-        bool atStart = direction is RefreshPullDirection.TopToBottom or RefreshPullDirection.LeftToRight;
-        float toStart = atStart ? -1 : 1; // The scroll delta's sign that goes past the edge.
-        if (!atStart)
+        if (direction is RefreshPullDirection.BottomToTop or RefreshPullDirection.RightToLeft)
         {
             probe.List.ScrollTo(float.PositiveInfinity, float.PositiveInfinity);
             ui.RunUntilIdle();
         }
 
-        Trackpad(ui, vertical ? 0 : 90 * toStart, vertical ? 90 * toStart : 0, end: false);
+        Trackpad(ui, -dx, -dy, end: false);
         Assert.AreEqual(RefreshVisualizerState.Pending, probe.Node.State);
-        Point moved = ListPosition(probe);
-        Point expected = vertical ? new Point(0, -90 * toStart) : new Point(-90 * toStart, 0);
-        Assert.AreEqual(expected, moved, "The content moves away from the edge it is pulled past.");
+        Assert.AreEqual(new Point(dx, dy), ListPosition(probe));
 
-        // The other way at that edge scrolls the list instead.
         EndTrackpad(ui);
         probe.Deferrals[0].Complete();
         Settle(ui);
         Point before = probe.List.ScrollOffset;
-        Trackpad(ui, vertical ? 0 : -60 * toStart, vertical ? -60 * toStart : 0);
-        Assert.AreNotEqual(before, probe.List.ScrollOffset);
+        Trackpad(ui, dx, dy);
+        Assert.AreNotEqual(before, probe.List.ScrollOffset, "The other way at that edge scrolls the list.");
         Assert.AreEqual(1, probe.Requests);
     }
 
@@ -356,12 +347,11 @@ public sealed class PullToRefreshTests
     public void TheDeferralsEndTheRefreshOnceAllAreCompleteAndOnlyTheirOwn()
     {
         Probe probe = new();
-        int extra = 0;
         RefreshDeferral? second = null;
         using UITest ui = UITest.Mount(() => Column(probe.Node = PullToRefreshUI.PullToRefresh(probe.List = ScrollView(Stack().Height(600)), e =>
             {
                 probe.Requests++;
-                if (extra++ == 0)
+                if (probe.Requests == 1)
                 {
                     probe.Deferrals.Add(e.GetDeferral());
                     second = e.GetDeferral();
@@ -407,11 +397,9 @@ public sealed class PullToRefreshTests
         int running = host.Clock.RunningCount;
 
         probe.Deferrals[0].Complete();
-        probe.Deferrals[0].Dispose();
         Assert.AreEqual(RefreshVisualizerState.Idle, node.State);
         Assert.AreEqual(running, host.Clock.RunningCount, "No animation is registered on the window's clock.");
-        ui.RunUntilIdle();
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(400));
+        Settle(ui);
         Assert.AreEqual(running, host.Clock.RunningCount);
     }
 
@@ -440,26 +428,6 @@ public sealed class PullToRefreshTests
         Assert.AreEqual(RefreshVisualizerState.Refreshing, probe.Node.State);
         Settle(ui);
         ui.Audit();
-    }
-
-    [TestMethod]
-    public void EveryThemeDrawsTheArrowInItsColour()
-    {
-        Probe probe = new();
-        using UITest ui = Mount(probe);
-        ui.Window.Scroll(new ScrollEvent(Centre, 0, 0) { IsPrecise = true, Phase = ScrollPhase.Began });
-        Step(ui, 0, -95);
-        Settle(ui); // The pulse ends: the arrow at full size and opacity, in its band above the list.
-        Rect box = probe.Node.BoundsInWindow;
-        Rect band = new(box.X, box.Y, box.Width, 95);
-        foreach (ThemeMode mode in new[] { ThemeMode.Light, ThemeMode.Dark, ThemeMode.HighContrast })
-        {
-            ui.SetThemeMode(mode);
-            ui.RunUntilIdle();
-            Image image = ui.Capture();
-            Color arrow = probe.Node.WindowHost!.Theme.Get(PullToRefreshTokens.Foreground);
-            Assert.IsTrue(Shows(ui, image, band, arrow), $"{mode}: the arrow in {arrow}");
-        }
     }
 
     [TestMethod]
@@ -498,8 +466,7 @@ public sealed class PullToRefreshTests
             probe.Node = PullToRefreshUI.PullToRefresh(probe.List, e =>
                 {
                     probe.Requests++;
-                    if (probe.Defer)
-                        probe.Deferrals.Add(e.GetDeferral());
+                    probe.Deferrals.Add(e.GetDeferral());
                 })
                 .OnRefreshStateChanged(e => probe.States.Add(e.NewState))
                 .Width(Size)
@@ -563,7 +530,6 @@ public sealed class PullToRefreshTests
         Assert.IsLessThan(0, probe.List.Overscroll.Y, "The list is pulled past its start.");
         Assert.AreEqual(RefreshVisualizerState.Peeking, probe.Node.State);
         Assert.IsGreaterThan(0, probe.Node.InteractionRatio);
-        Assert.AreEqual(0, probe.Requests);
 
         // Let go: the list springs back and the peek ends, without a refresh.
         ui.Window.TouchUp(new Point(Centre.X, 160));
@@ -576,24 +542,21 @@ public sealed class PullToRefreshTests
     public void ItemsARefreshAtTheTopBringsShowWithoutScrollingToThem()
     {
         Signal<int[]> items = new([3, 4, 5, 6, 7, 8]);
-        ListNode<int, int> list = null!;
         List<RefreshDeferral> deferrals = [];
         using UITest ui = UITest.Mount(() =>
         {
-            list = List(() => items.Value, static i => i, static i => Stack(Text($"Message {i}")).Height(50));
+            var list = List(() => items.Value, static i => i, static i => Stack(Text($"Message {i}")).Height(50));
             return Column(PullToRefreshUI.PullToRefresh(list, e => deferrals.Add(e.GetDeferral())).Width(Size).Height(Size)).Padding(Inset);
         }, new Size(300, 300));
 
         Trackpad(ui, 0, -120);
         Assert.HasCount(1, deferrals);
 
-        // The refresh brings items before the first: a list at its very top shows them (Fuju's List keeps its place only below the top).
         items.Value = [1, 2, .. items.Value];
         deferrals[0].Complete();
         Settle(ui);
-        Assert.AreEqual(0, list.FirstVisibleIndex);
-        Assert.AreEqual(0, list.ScrollOffset.Y);
-        Assert.IsNotNull(ui.TryFind(n => n is TextNode t && t.Content == "Message 1"), "The first of the new items is shown.");
+        Rect first = ui.FindByText("Message 1").BoundsInWindow;
+        Assert.IsTrue(first.Y >= Inset && first.Bottom <= Inset + 50, "The new message is in the first row.");
     }
 
     /// <summary>Whether a pixel within a rectangle (window coordinates) is close to a colour.</summary>

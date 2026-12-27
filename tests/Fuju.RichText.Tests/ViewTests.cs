@@ -231,7 +231,6 @@ public sealed class ViewTests
         RichTextDocument document = Around("a", image, "\u0301b");
         Run(document, (ui, editor) =>
         {
-            ui.RunUntilIdle();
             editor.Select(3, 3);
             ui.Press(Key.Backspace);
             Assert.AreEqual("a\uFFFCb", document.Text);
@@ -252,7 +251,6 @@ public sealed class ViewTests
         Run(document, (ui, editor) =>
         {
             editor.Select(2, 3);
-            ui.RunUntilIdle();
             AccessibleElement element = ui.AccessibleElementOf(editor)!;
             string read = string.Concat(element.Children.Where(e => e.Role == SemanticRole.TextRun).Select(e => e.Value));
             Assert.AreEqual("x\uFFFCa picture\u0301y", read, "the literal character stays as it is");
@@ -340,8 +338,8 @@ public sealed class ViewTests
             Assert.AreEqual("ab\uFFFCc", document.Text);
             Assert.AreSame(image, document.GetFormatAt(2).Object);
             Assert.IsTrue(document.GetFormatAt(0).Bold);
-            while (document.CanUndo)
-                document.Undo();
+            Assert.IsTrue(document.Undo());
+            Assert.IsFalse(document.CanUndo);
             Assert.AreEqual("ab\uFFFCc", document.Text);
             Assert.AreSame(image, document.GetFormatAt(2).Object);
             Assert.IsFalse(document.GetFormatAt(0).Bold);
@@ -360,8 +358,8 @@ public sealed class ViewTests
             Assert.AreEqual("ab\uFFFCc", document.Text);
             Assert.AreSame(image, document.GetFormatAt(2).Object);
             Assert.IsFalse(document.CanUndo);
-            while (document.CanRedo)
-                document.Redo();
+            Assert.IsTrue(document.Redo() && document.Redo() && document.Redo());
+            Assert.IsFalse(document.CanRedo);
             Assert.AreEqual("xabnicy", document.Text);
             document.Verify();
         });
@@ -391,7 +389,6 @@ public sealed class ViewTests
         var document = new RichTextDocument("שלוםאבג");
         Run(document, (ui, editor) =>
         {
-            ui.RunUntilIdle();
             Assert.IsTrue(editor.CaretBox(new TextPosition(0)).X > editor.CaretBox(new TextPosition(document.Length)).X, "a right-to-left paragraph starts at the right");
             editor.Select(0, 0);
             ui.Press(Key.ArrowLeft);
@@ -440,26 +437,31 @@ public sealed class ViewTests
             ui.Click(ui.FindByRole(SemanticRole.Button, "Undo"));
             Assert.AreEqual(ParagraphAlignment.Start, document.GetParagraphFormat(0).Alignment);
             ui.Audit();
+
+            VectorPath? IconOf(string name) => (ui.FindByRole(SemanticRole.Button, name).Children[0] as IconNode)?.IconPath;
+            Assert.AreSame(FluentIcons.TextAlignLeft16Regular, IconOf("Align to start"));
+            ui.Direction = LayoutDirection.RightToLeft;
+            ui.RunUntilIdle();
+            Assert.AreSame(FluentIcons.TextAlignRight16Regular, IconOf("Align to start"));
+            Assert.AreSame(FluentIcons.TextAlignLeft16Regular, IconOf("Align to end"));
         });
     }
 
     [TestMethod]
     public void PastingTakesTheClipboardsHtmlAndFallsBackToItsText()
     {
-        var document = new RichTextDocument("");
-        Run(document, (ui, editor) =>
+        var document = new RichTextDocument();
+        Run(document, (ui, _) =>
         {
             var content = new ClipboardContent("plain fallback");
             content.Set("text/html", "<html><head><meta charset=\"utf-8\"><style>b{color:red}</style></head><body><!--StartFragment--><b>bold</b> text<!--EndFragment--></body></html>");
-            ui.Platform.TestClipboard.SetContentAsync(content).AsTask().Wait();
-            ui.PressShortcut(Key.FromCodePoint('v'));
-            ui.RunUntilIdle();
+            ui.Await(ui.Platform.TestClipboard.SetContentAsync(content).AsTask());
+            ui.PressShortcut('v');
             Assert.AreEqual("bold text", document.Text);
             Assert.IsTrue(document.GetFormatAt(0).Bold);
 
             ui.Platform.TestClipboard.Text = "just text";
-            ui.PressShortcut(Key.FromCodePoint('v'));
-            ui.RunUntilIdle();
+            ui.PressShortcut('v');
             StringAssert.EndsWith(document.Text, "just text");
         });
     }
@@ -472,37 +474,12 @@ public sealed class ViewTests
         Run(document, (ui, editor) =>
         {
             editor.Select(0, 2);
-            ui.PressShortcut(Key.FromCodePoint('c'));
-            ui.RunUntilIdle();
+            ui.PressShortcut('c');
             editor.Select(2, 2);
-            ui.PressShortcut(Key.FromCodePoint('v'));
-            ui.RunUntilIdle();
+            ui.PressShortcut('v');
             Assert.AreEqual("abab", document.Text);
             Assert.IsTrue(document.GetFormatAt(2).Italic);
             Assert.IsFalse(document.GetFormatAt(3).Italic);
-        });
-    }
-
-    [TestMethod]
-    public void TheStartAndEndAlignmentIconsTradePlacesInRightToLeftLayout()
-    {
-        var document = new RichTextDocument("...");
-        RichTextNode? editor = null;
-        TestApp.Run(() =>
-        {
-            ColumnLayout column = RichTextEditor(document, out editor);
-            editor.AccessibleName("Text");
-            return column;
-        }, ui =>
-        {
-            VectorPath? IconOf(string name) => (ui.FindByRole(SemanticRole.Button, name).Children[0] as IconNode)?.IconPath;
-            ui.RunUntilIdle();
-            Assert.AreSame(FluentIcons.TextAlignLeft16Regular, IconOf("Align to start"));
-            ui.Direction = LayoutDirection.RightToLeft;
-            ui.RunUntilIdle();
-            ui.RunUntilIdle();
-            Assert.AreSame(FluentIcons.TextAlignRight16Regular, IconOf("Align to start"));
-            Assert.AreSame(FluentIcons.TextAlignLeft16Regular, IconOf("Align to end"));
         });
     }
 
@@ -519,11 +496,7 @@ public sealed class ViewTests
                 ui.RunAnimations();
                 Image image = ui.Capture();
                 Theme theme = editor.WindowHost!.Theme;
-                Pixel background = image[600, 300];
-                if (mode == ThemeMode.Dark)
-                    Assert.IsTrue(background.R < 64 && background.G < 64 && background.B < 64, $"{mode} background {background}");
-                else
-                    Assert.IsTrue(Pixel.Distance(background, Pixel.Of(theme.Get(RichTextTokens.Background))) < 8, $"{mode} background {background}");
+                ui.Expect(editor).HasBackground(RichTextTokens.Background);
                 Point selected = At(editor, 1);
                 Assert.IsTrue(Pixel.Distance(image[(int)selected.X + 2, (int)selected.Y + 8], Pixel.Of(theme.Get(RichTextTokens.Selection))) < 24, $"{mode} selection");
             }
@@ -550,8 +523,6 @@ public sealed class ViewTests
                 ui.RunUntilIdle();
             }
 
-            for (int i = 0; i < 8; i++)
-                Frame(i);
             Allocations.AssertNone(8, Frame);
         });
     }
