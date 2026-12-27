@@ -31,6 +31,7 @@ public sealed partial class LogViewNode : Component
     private bool _tailPending = true;
     private bool _revealMatch;
     private bool _resetTop;
+    private int _trimmedSinceLayout;
     private bool _notifyTrim;
     private Size _available;
 
@@ -120,6 +121,7 @@ public sealed partial class LogViewNode : Component
                 list.ScrollToIndex(0);
         }
         _available = available;
+        _trimmedSinceLayout = 0;
         _tailPending = _resetTop = _revealMatch = false;
         return base.MeasureContent(pass, constraints, padding);
     }

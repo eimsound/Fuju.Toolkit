@@ -124,6 +124,76 @@ public sealed class LogViewTests
         ui.Audit();
     }
 
+    private static Source NumberedLines()
+    {
+        var source = new Source();
+        for (int i = 0; i < 300; i++)
+            source.Lines.Add($"Line {i}");
+        return source;
+    }
+
+    [TestMethod]
+    public void TrimmingAboveTheViewportKeepsTheExactPositionOfPartlyVisibleRows()
+    {
+        var source = NumberedLines();
+        using var ui = Mount(source);
+        var view = ui.Find<LogViewNode>();
+        var list = ui.Find<ListNode<long, long>>();
+        view.Pause();
+        list.ScrollToIndex(100);
+        ui.RunUntilIdle();
+        list.ScrollBy(0, 5);
+        ui.RunUntilIdle();
+
+        string first = source.Lines[list.FirstVisibleIndex];
+        string last = source.Lines[list.LastVisibleIndex];
+        float firstY = UITest.BoundsOf(ui.FindByText(first)).Y;
+        float lastY = UITest.BoundsOf(ui.FindByText(last)).Y;
+        Assert.IsLessThan(UITest.BoundsOf(list).Y, firstY);
+
+        // The second trim leaves the partially visible first line at index zero.
+        foreach (int removed in new[] { 60, 40 })
+        {
+            source.Trim(removed);
+            view.Refresh();
+            ui.RunUntilIdle();
+            Assert.AreEqual(firstY, UITest.BoundsOf(ui.FindByText(first)).Y);
+            Assert.AreEqual(lastY, UITest.BoundsOf(ui.FindByText(last)).Y);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(102, 0, false)]
+    [DataRow(200, 0, false)]
+    [DataRow(60, 42, true)]
+    [DataRow(60, 60, false)]
+    [DataRow(60, 60, true)]
+    public void LosingTheFirstVisibleLinePlacesTheOldestSurvivorAtTheTop(int firstTrim, int secondTrim, bool flush)
+    {
+        var source = NumberedLines();
+        using var ui = Mount(source);
+        var view = ui.Find<LogViewNode>();
+        var list = ui.Find<ListNode<long, long>>();
+        view.Pause();
+        list.ScrollToIndex(100);
+        ui.RunUntilIdle();
+        Assert.AreEqual(100, list.FirstVisibleIndex);
+
+        source.Trim(firstTrim);
+        view.Refresh();
+        if (flush)
+            Reactive.Flush();
+        if (secondTrim > 0)
+        {
+            source.Trim(secondTrim);
+            view.Refresh();
+        }
+        ui.RunUntilIdle();
+        Assert.AreEqual(0, list.FirstVisibleIndex);
+        Assert.AreEqual(UITest.BoundsOf(list).Y, UITest.BoundsOf(ui.FindByText(source.Lines[0])).Y);
+        Assert.IsFalse(view.IsFollowing);
+    }
+
     [TestMethod]
     public void FilterAndNavigationFollowSurvivingOccurrencesAcrossSgrAndPrefixRemoval()
     {
@@ -288,6 +358,53 @@ public sealed class LogViewTests
         ui.Capture();
         view.AnsiColors = false;
         ui.ExpectText("old NEW").IsVisible();
+    }
+
+    [TestMethod]
+    public void ClearingTheSourceEndsABatchedSearchImmediately()
+    {
+        var source = new Source();
+        for (int i = 0; i < 10000; i++)
+            source.Lines.Add("hit");
+        using var ui = Mount(source);
+        var view = ui.Find<LogViewNode>();
+        int running = view.WindowHost!.Clock.RunningCount;
+        view.Query = "hit";
+        Assert.IsTrue(view.IsSearching);
+        Assert.AreEqual(running + 1, view.WindowHost.Clock.RunningCount);
+        Assert.IsTrue(view.FindNext());
+
+        source.Trim(source.Count);
+        view.Refresh();
+        Assert.IsFalse(view.IsSearching);
+        Assert.AreEqual(0, view.MatchCount);
+        Assert.IsNull(view.ActiveMatch);
+        Assert.AreEqual(running, view.WindowHost!.Clock.RunningCount);
+    }
+
+    [TestMethod]
+    public void TrimmingAllDisplayedLinesEndsABatchedSearchEvenWhenHiddenLinesRemain()
+    {
+        var source = new Source();
+        for (int i = 0; i < 10000; i++)
+            source.Lines.Add("visible hit");
+        source.Lines.Add("hidden hit");
+        using var ui = Mount(source);
+        var view = ui.Find<LogViewNode>();
+        view.Filter = "visible";
+        ui.RunAnimations();
+        int running = view.WindowHost!.Clock.RunningCount;
+        view.Query = "hit";
+        Assert.IsTrue(view.IsSearching);
+        Assert.AreEqual(running + 1, view.WindowHost.Clock.RunningCount);
+        Assert.IsTrue(view.FindNext());
+
+        source.Trim(source.Count - 1);
+        view.Refresh();
+        Assert.IsFalse(view.IsSearching);
+        Assert.AreEqual(0, view.MatchCount);
+        Assert.IsNull(view.ActiveMatch);
+        Assert.AreEqual(running, view.WindowHost.Clock.RunningCount);
     }
 
     [TestMethod]

@@ -77,8 +77,6 @@ public sealed partial class LogViewNode
     /// <summary>Applies one batch of appends and prefix removals. Call on the UI thread immediately after changing the source.</summary>
     public void Refresh()
     {
-        // A scan already spread over frames keeps its one slice per frame, however often the source refreshes.
-        bool behind = _filtered < _count || _searched < _rows.Count;
         int count = _source.Count;
         int kept = 0;
         if (_count > 0)
@@ -104,13 +102,14 @@ public sealed partial class LogViewNode
             UnreadCount = Math.Min(kept, UnreadCount) + (count - kept);
         if (removed > 0)
             Trim(removed);
-        if (!behind)
+        // A scan already spread over frames keeps its one slice per frame, however often the source refreshes.
+        if (!IsSearching)
         {
             Scan();
             return;
         }
         PublishUnfiltered();
-        WindowHost?.Clock.Add(_animator ??= new ScanAnimator(this));
+        UpdateSearchState();
     }
 
     private void Trim(int removed)
@@ -125,8 +124,17 @@ public sealed partial class LogViewNode
 
         if (Selection.HasSelection)
             Set(ref _notifyTrim, true);
-        if (_list is { } list && rows > list.FirstVisibleIndex)
-            _resetTop = true;
+
+        // A reactive flush updates the list's keys, but the visible indices still refer to the last layout.
+        if (_list is { FirstVisibleIndex: >= 0, LastVisibleIndex: >= 0 } list)
+        {
+            _trimmedSinceLayout += rows;
+            if (_trimmedSinceLayout > list.FirstVisibleIndex)
+                _resetTop = true;
+            // The list can lay itself out independently. Measure the view too to reset the count.
+            InvalidateLayout();
+        }
+
         _rows.RemoveRange(0, rows);
         _searched = Math.Max(0, _searched - rows);
         int hits = 0;
@@ -135,9 +143,6 @@ public sealed partial class LogViewNode
         _matches.RemoveRange(0, hits);
         if (CurrentMatch is int current)
             CurrentMatch = current >= hits ? current - hits : null;
-        MatchCount = _matches.Count;
-        if (_resetTop)
-            InvalidateLayout();
     }
 
     private void RestartSearch()
@@ -196,10 +201,23 @@ public sealed partial class LogViewNode
                 AppendBatch();
             _searched = _rows.Count;
         }
+        UpdateSearchState();
+    }
+
+    private void UpdateSearchState()
+    {
         MatchCount = _matches.Count;
-        IsSearching = _filtered < _count || _searched < _rows.Count;
-        if (IsSearching)
+        if (_filtered < _count || _searched < _rows.Count)
+        {
+            IsSearching = true;
             WindowHost?.Clock.Add(_animator ??= new ScanAnimator(this));
+        }
+        else if (IsSearching)
+        {
+            IsSearching = false;
+            if (_animator is not null)
+                WindowHost?.Clock.Remove(_animator);
+        }
     }
 
     /// <summary>Without a filter, shows new lines at once, even if the query needs several frames.</summary>
