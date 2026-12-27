@@ -5,7 +5,7 @@ namespace Fuju.Editor;
 
 public sealed partial class CodeEditorNode
 {
-    private TextAnnotation? _shownDiagnostic;
+    private (TextAnnotation Item, int Index, int Occurrence)? _shownDiagnostic;
     private ScrollViewNode? _diagnosticBar;
     private TextNode? _diagnosticMessage;
 
@@ -15,13 +15,15 @@ public sealed partial class CodeEditorNode
     /// </summary>
     public bool GoToNextDiagnostic(bool backwards = false)
     {
+        if (!IsMounted)
+            SyncShownDiagnostic();
         ReadOnlySpan<TextAnnotation> items = Document.Diagnostics;
         if (items.IsEmpty || _model.IsComposing)
             return false;
 
         int index;
         if (_shownDiagnostic is { } shown)
-            index = items.IndexOf(shown) + (backwards ? -1 : 1);
+            index = shown.Index + (backwards ? -1 : 1);
         else
         {
             int caret = Selection.Caret;
@@ -52,9 +54,12 @@ public sealed partial class CodeEditorNode
             return false;
 
         TextAnnotation item = items[index];
+        int first = index;
+        while (first > 0 && items[first - 1] == item)
+            first--;
         CloseFindBar();
         _model.SetSelection(item.End, item.Start);
-        _shownDiagnostic = item;
+        _shownDiagnostic = (item, index, index - first);
         ControlStrings strings = ControlStrings.Current;
         string severity = item.Kind switch
         {
@@ -91,11 +96,29 @@ public sealed partial class CodeEditorNode
 
     private void OnDiagnosticsChanged()
     {
-        // A source publishing again, or another source, leaves the message open while its diagnostic is unchanged.
-        if (_shownDiagnostic is { } shown && Document.Diagnostics.IndexOf(shown) < 0)
-            DismissDiagnostic();
+        SyncShownDiagnostic();
         _surface.InvalidateChunks();
         _gutter.InvalidatePaint();
         InvalidateSemanticText();
+    }
+
+    private void SyncShownDiagnostic()
+    {
+        if (_shownDiagnostic is not { } shown)
+            return;
+
+        ReadOnlySpan<TextAnnotation> items = Document.Diagnostics;
+        int first = items.IndexOf(shown.Item);
+        if (first < 0)
+        {
+            DismissDiagnostic();
+            return;
+        }
+
+        // Keep the same occurrence among equal diagnostics when earlier entries change.
+        int index = first;
+        while (index - first < shown.Occurrence && index + 1 < items.Length && items[index + 1] == shown.Item)
+            index++;
+        _shownDiagnostic = (shown.Item, index, index - first);
     }
 }

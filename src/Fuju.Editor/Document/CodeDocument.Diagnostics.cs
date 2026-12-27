@@ -8,7 +8,13 @@ public sealed partial class CodeDocument
     // (each caret's edit is a version), while a check runs. The log is three integers per edit.
     private const int MappedEdits = 256;
 
-    private readonly Dictionary<string, (int Version, TextAnnotation[] Items)> _sources = new(StringComparer.Ordinal);
+    private sealed class SourceBatch(int version, TextAnnotation[] items)
+    {
+        public int Version = version;
+        public TextAnnotation[] Items = items;
+    }
+
+    private readonly Dictionary<string, SourceBatch> _sources = new(StringComparer.Ordinal);
     private readonly (int Start, int Removed, int Inserted)[] _edits = new (int, int, int)[MappedEdits];
     private int _mappedFrom;
     private TextAnnotation[] _diagnostics = [];
@@ -26,8 +32,8 @@ public sealed partial class CodeDocument
     /// Replaces one source's diagnostics in every editor of this document with a batch checked against the text at
     /// <paramref name="version"/>. Edits made since then move the ranges as they move the text; ranges whose text was
     /// all removed are left out. Other sources keep theirs. Returns false and leaves the source's diagnostics alone if
-    /// the batch is older than the one shown for the source, if the text has been replaced since, or if too many edits
-    /// have been made since to follow them. An empty batch removes the source's diagnostics.
+    /// the batch is older than the last one accepted for the source, if the text has been replaced since, or if too
+    /// many edits have been made since to follow them. An empty batch removes the source's diagnostics.
     /// </summary>
     /// <param name="source">Names the checker, as a language server or a linter; compared ordinally.</param>
     /// <param name="version">The document's <see cref="Version"/> when the text was read.</param>
@@ -42,7 +48,7 @@ public sealed partial class CodeDocument
         ArgumentNullException.ThrowIfNull(source);
         VerifyAccess();
         if (version > _version || version < _mappedFrom || _version - version > MappedEdits
-            || (_sources.TryGetValue(source, out var shown) && version < shown.Version))
+            || (_sources.TryGetValue(source, out SourceBatch? batch) && version < batch.Version))
             return false;
 
         int length = _rope.Length;
@@ -52,7 +58,8 @@ public sealed partial class CodeDocument
             length += removed - inserted;
         }
 
-        var items = new List<TextAnnotation>(diagnostics.Length);
+        TextAnnotation[] items = diagnostics.IsEmpty ? [] : new TextAnnotation[diagnostics.Length];
+        int count = 0;
         foreach (TextAnnotation item in diagnostics)
         {
             if (item.Kind is not (TextAnnotationKind.Error or TextAnnotationKind.Warning or TextAnnotationKind.Information)
@@ -67,19 +74,30 @@ public sealed partial class CodeDocument
                 continue;
             if (SplitsPair(mapped.Start) || SplitsPair(mapped.End))
                 throw new ArgumentException("Expected a diagnostic with a message and a valid UTF-16 range.", nameof(diagnostics));
-            items.Add(mapped);
+            items[count++] = mapped;
         }
 
-        if (items.Count == 0)
+        // Even an empty batch supersedes older results from this source.
+        items = TrimBatch(items, count);
+        bool changed = !items.AsSpan().SequenceEqual(batch?.Items);
+        if (batch is null)
+            _sources.Add(source, new SourceBatch(version, items));
+        else
         {
-            if (_sources.Remove(source))
-                Merge();
-            return true;
+            batch.Version = version;
+            batch.Items = items;
         }
-
-        _sources[source] = (version, items.ToArray());
-        Merge();
+        if (changed)
+            Merge();
         return true;
+    }
+
+    private static TextAnnotation[] TrimBatch(TextAnnotation[] items, int count)
+    {
+        if (count == 0)
+            return [];
+        Array.Resize(ref items, count);
+        return items;
     }
 
     private bool SplitsPair(int offset) => offset > 0 && offset < _rope.Length
@@ -92,35 +110,40 @@ public sealed partial class CodeDocument
         {
             // Nothing checked before can be placed in a new text.
             _mappedFrom = _version;
-            if (_sources.Count > 0)
-            {
-                _sources.Clear();
+            _sources.Clear();
+            if (_diagnostics.Length > 0)
                 Merge();
-            }
             return;
         }
 
         var edit = (change.Start, change.RemovedLength, change.InsertedLength);
         _edits[_version % MappedEdits] = edit;
-        if (_sources.Count == 0)
+        if (_diagnostics.Length == 0)
             return;
 
-        foreach (string source in _sources.Keys.ToArray())
+        bool changed = false;
+        foreach (SourceBatch batch in _sources.Values)
         {
-            (int version, TextAnnotation[] items) = _sources[source];
-            var moved = new List<TextAnnotation>(items.Length);
+            // Only the merged array is exposed, so each source can be compacted in place.
+            TextAnnotation[] items = batch.Items;
+            int count = 0;
             foreach (TextAnnotation item in items)
             {
                 TextAnnotation mapped = item;
                 if (Map(ref mapped, edit))
-                    moved.Add(mapped);
+                {
+                    changed |= mapped != item;
+                    items[count++] = mapped;
+                }
             }
-            if (moved.Count == 0)
-                _sources.Remove(source);
-            else
-                _sources[source] = (version, moved.ToArray());
+            if (count != items.Length)
+            {
+                batch.Items = TrimBatch(items, count);
+                changed = true;
+            }
         }
-        Merge();
+        if (changed)
+            Merge();
     }
 
     /// <summary>
@@ -145,11 +168,11 @@ public sealed partial class CodeDocument
     private void Merge()
     {
         int count = 0;
-        foreach (var batch in _sources.Values)
+        foreach (SourceBatch batch in _sources.Values)
             count += batch.Items.Length;
-        var items = new TextAnnotation[count];
+        TextAnnotation[] items = count == 0 ? [] : new TextAnnotation[count];
         count = 0;
-        foreach (var batch in _sources.Values)
+        foreach (SourceBatch batch in _sources.Values)
         {
             batch.Items.CopyTo(items, count);
             count += batch.Items.Length;
@@ -166,7 +189,7 @@ public sealed partial class CodeDocument
         });
 
         // Ranges can nest. The furthest offset reached so far lets a row skip all earlier ranges that miss it.
-        int[] lastOffsets = new int[items.Length];
+        int[] lastOffsets = items.Length == 0 ? [] : new int[items.Length];
         int last = 0;
         for (int i = 0; i < items.Length; i++)
             lastOffsets[i] = last = Math.Max(last, LastOffset(items[i]));
