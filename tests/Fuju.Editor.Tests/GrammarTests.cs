@@ -140,6 +140,31 @@ public sealed class GrammarTests
     }
 
     [TestMethod]
+    public void YamlRootBlockScalarsCanStartAtColumnZeroUntilADocumentMarker()
+    {
+        SyntaxLanguage yaml = SyntaxLanguage.Yaml;
+        const string stream = "--- |\n\n#x\nk: 1\n---\nk: 2";
+        Assert.AreEqual("ss", Kinds(yaml, stream, 2));
+        Assert.AreEqual("ssss", Kinds(yaml, stream, 3));
+        Assert.AreEqual("###", Kinds(yaml, stream, 4));
+        Assert.AreEqual("yp.n", Kinds(yaml, stream, 5));
+        Assert.AreEqual("ssss", Kinds(yaml, "|\ntrue\n...", 1));
+        Assert.AreEqual("###", Kinds(yaml, "|\ntrue\n...", 2));
+        Assert.AreEqual("ss", Kinds(SyntaxLanguage.Markdown, "```yaml\n|\ntrue\n#x\n```", 3));
+    }
+
+    [TestMethod]
+    public void YamlBlockIndentationIndicatorsAreRelativeToTheParent()
+    {
+        SyntaxLanguage yaml = SyntaxLanguage.Yaml;
+        Assert.AreEqual("sss", Kinds(yaml, "|2\n #x", 1));
+        Assert.AreEqual("yp.n", Kinds(yaml, "|2\n #x\nk: 1", 2));
+        Assert.AreEqual("ss", Kinds(yaml, "--- >1-\n#x", 1));
+        Assert.AreEqual(".cc", Kinds(yaml, "k: |2\n #x", 1));
+        Assert.AreEqual(".cc", Kinds(yaml, "- |2\n #x", 1));
+    }
+
+    [TestMethod]
     public void YamlEditsMatchAFullScanAcrossLinesAndDocuments()
     {
         var document = new CodeDocument("a: |\n    first\n  b: 2\n  # text\nc: 'one\n  two'\nd: 3\n---\ne: 4");
@@ -169,6 +194,12 @@ public sealed class GrammarTests
         document.Replace(document.GetLineStart(1), document.GetLineStart(2), "  'til\n");
         Check();
         document.Insert(0, "  "); // The same continuation now starts a separate quoted node.
+        Check();
+        document.Undo();
+        Check();
+        document.Insert(0, "--- |\n#x\nk: 1\n...\n");
+        Check();
+        document.Insert(5, "2");
         Check();
         document.Undo();
         Check();

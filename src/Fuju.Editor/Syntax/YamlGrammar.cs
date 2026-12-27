@@ -141,7 +141,8 @@ internal sealed class YamlGrammar : SyntaxGrammar
                     mode = Normal;
                     break;
                 case '|' or '>' when depth == 0:
-                    return BlockHeader(line, start, Math.Max(0, minimum - 1), tokens);
+                    // The document root has a parent indentation of -1, so its content can start at column zero.
+                    return BlockHeader(line, start, minimum - 1, tokens);
                 default:
                     // A plain scalar can include spaces, apostrophes, URL fragments and colons.
                     i = PlainEnd(line, start, depth > 0);
