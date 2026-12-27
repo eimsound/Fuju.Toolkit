@@ -16,8 +16,15 @@ public static class LogViewPage
         source.Append();
         LogViewNode log = LogViewUI.LogView(source);
         log.AnsiColors = true;
-        log.SelectionMayBeIncomplete += () =>
-            Toast.Show(log, "Older lines expired while text was selected.", InfoBarSeverity.Warning);
+        log.Selection.SelectionChanged += change =>
+        {
+            if (change.Reason == SelectionChangeReason.Evicted)
+            {
+                Toast.Show(log, log.Selection.Selection is null
+                    ? "All selected lines expired."
+                    : "Some selected lines expired.", InfoBarSeverity.Warning);
+            }
+        };
 
         return Column(
             Text("Log view").TextStyle(FluentTextStyles.Title),

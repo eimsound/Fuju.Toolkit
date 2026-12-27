@@ -85,13 +85,15 @@ and preserves a surviving active occurrence.
 
 With focus in the view, use the arrows, Page Up, Page Down and Home to scroll, End to resume following, and F3
 or Shift+F3 to visit matches. Drag or Shift-click across rows, or use the system's selection and copy keys.
-`Selection` exposes Fuju's `SelectionArea` including `SelectAll()`, `Clear()`, `GetText()` and `Copy()`.
-Whole offscreen lines copy directly from the source. Copy joins readable lines with a newline and preserves tabs.
+`Selection` exposes Fuju's `SelectionArea` including `Selection`, `SelectionChanged`, `SelectAll()`, `Clear()`,
+`GetText()`, `Copy()` and `CopyAsync()`. Whole offscreen lines copy directly from the source. Copy joins readable
+lines with a newline and preserves tabs.
 
-Subscribe to `SelectionMayBeIncomplete` to warn when displayed lines expire during a selection. This can also
-fire when all removed lines were before the selection. Read the surviving selection in the handler. `Copy()`
-returns whether a clipboard write was requested. The platform can still decline the write. On the web, call
-it directly from a user gesture.
+Subscribe to `Selection.SelectionChanged` and check `change.Reason == SelectionChangeReason.Evicted` to warn when
+selected lines expire; trimming lines before the selection leaves it intact and raises no event. Inspect
+`Selection.Selection` for `Anchor`, `Focus`, `IsReversed` and `IsIncomplete` (or `null` when all selected lines
+expired). Use `await Selection.CopyAsync()` from a user gesture to learn the platform's write result
+(`SelectionCopyResult`).
 
 ## Text and colours
 

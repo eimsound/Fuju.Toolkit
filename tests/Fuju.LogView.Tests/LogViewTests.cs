@@ -232,7 +232,7 @@ public sealed class LogViewTests
     }
 
     [TestMethod]
-    public void SelectionCopiesOnlyReadableTextThroughOffscreenRowsAndSurvivesAppend()
+    public async Task SelectionCopiesOnlyReadableTextThroughOffscreenRowsAndSurvivesAppend()
     {
         var source = new Source();
         source.Lines.Add("\u001b[31m中文\t\u001b🎉\u001b[0m\u001b]52;c;hidden\a\u200fשלום");
@@ -240,8 +240,12 @@ public sealed class LogViewTests
         source.Lines.Add("end\u001bPhidden\u001b\\\u001b]unterminated");
         using var ui = Mount(source);
         var view = ui.Find<LogViewNode>();
-        int warnings = 0;
-        view.SelectionMayBeIncomplete += () => warnings++;
+        int evictions = 0;
+        view.Selection.SelectionChanged += change =>
+        {
+            if (change.Reason == SelectionChangeReason.Evicted)
+                evictions++;
+        };
         view.AnsiColors = true;
         view.Query = "hidden";
         Assert.AreEqual(0, view.MatchCount);
@@ -249,20 +253,23 @@ public sealed class LogViewTests
         ui.PressShortcut('a');
         source.Lines.Add("later");
         view.Refresh();
-        ui.PressShortcut('c');
+        Assert.AreEqual(SelectionCopyResult.Copied, await view.Selection.CopyAsync());
         const string first = "中文\t🎉\u200fשלום\n";
         string expected = first + string.Concat(Enumerable.Repeat("link\n", 120)) + "end";
         Assert.AreEqual(expected, ui.Platform.TestClipboard.Text);
-        Assert.AreEqual(0, warnings);
+        Assert.AreEqual(0, evictions);
         source.Trim(1);
         view.Refresh();
         ui.RunUntilIdle();
-        Assert.AreEqual(1, warnings);
+        Assert.AreEqual(1, evictions);
+        Assert.IsTrue(view.Selection.Selection?.IsIncomplete);
         Assert.AreEqual(expected[first.Length..], view.Selection.GetText());
         source.Trim(121);
         view.Refresh();
         ui.RunUntilIdle();
+        Assert.AreEqual(2, evictions);
         Assert.IsFalse(view.Selection.HasSelection);
+        Assert.IsNull(view.Selection.Selection);
         ui.ExpectText("later").IsVisible();
     }
 
@@ -274,8 +281,16 @@ public sealed class LogViewTests
         using var ui = Mount(source);
         var view = ui.Find<LogViewNode>();
         var list = ui.Find<ListNode<long, long>>();
-        string? atNotification = null;
-        view.SelectionMayBeIncomplete += () => atNotification = view.Selection.GetText();
+        int evictions = 0;
+        string? atEviction = null;
+        view.Selection.SelectionChanged += change =>
+        {
+            if (change.Reason == SelectionChangeReason.Evicted)
+            {
+                evictions++;
+                atEviction = view.Selection.GetText();
+            }
+        };
 
         void PressInside(int line, KeyModifiers modifiers)
         {
@@ -290,6 +305,8 @@ public sealed class LogViewTests
         list.ScrollToIndex(30);
         ui.RunUntilIdle();
         PressInside(31, KeyModifiers.Shift);
+        Assert.IsTrue(view.Selection.Selection?.IsReversed);
+        Assert.IsFalse(view.Selection.Selection?.IsIncomplete);
         ui.PressShortcut('c');
         string selected = ui.Platform.TestClipboard.Text!;
         Assert.IsTrue(selected.Contains("message 100 中文\t🎉", StringComparison.Ordinal));
@@ -298,13 +315,16 @@ public sealed class LogViewTests
         source.Trim(20);
         view.Refresh();
         ui.RunUntilIdle();
-        Assert.AreEqual(selected, atNotification);
+        Assert.AreEqual(0, evictions);
+        Assert.IsFalse(view.Selection.Selection?.IsIncomplete);
         Assert.AreEqual(selected, view.Selection.GetText());
         Assert.AreEqual(source.KeyAt(10), list[list.FirstVisibleIndex]);
         source.Trim(30);
         view.Refresh();
         ui.RunUntilIdle();
-        Assert.AreEqual(selected[selected.IndexOf("message 50 ", StringComparison.Ordinal)..], atNotification);
+        Assert.AreEqual(1, evictions);
+        Assert.IsTrue(view.Selection.Selection?.IsIncomplete);
+        Assert.AreEqual(selected[selected.IndexOf("message 50 ", StringComparison.Ordinal)..], atEviction);
     }
 
     [TestMethod]

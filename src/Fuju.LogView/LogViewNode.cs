@@ -31,8 +31,6 @@ public sealed partial class LogViewNode : Component
     private bool _tailPending = true;
     private bool _revealMatch;
     private bool _resetTop;
-    private int _trimmedSinceLayout;
-    private bool _notifyTrim;
     private Size _available;
 
     internal LogViewNode(ILogSource source)
@@ -45,11 +43,8 @@ public sealed partial class LogViewNode : Component
             .OnControlKeyDown(OnKey);
     }
 
-    /// <summary>The view's text selection. Use GetText, SelectAll, Clear or Copy on it.</summary>
+    /// <summary>The view's text selection, including logical ranges, eviction changes and <see cref="SelectionArea.CopyAsync"/>.</summary>
     public SelectionArea Selection => SelectionArea.Of(this)!;
-
-    /// <summary>Raised after the list applies one or more trims while text is selected. The selection may have lost text.</summary>
-    public event Action? SelectionMayBeIncomplete;
 
     /// <summary>Whether new lines scroll into view. Initially true.</summary>
     public bool IsFollowing { get => Get(ref field); private set => Set(ref field, value); } = true;
@@ -76,15 +71,6 @@ public sealed partial class LogViewNode : Component
         _list = List(() => _rows, static key => key, BuildLine)
             .SelectionText(PlainText)
             .OnScroll(OnWheel, first: true);
-        // Run after the list's source binding so a handler can read the surviving selection.
-        Effect.Start(() =>
-        {
-            if (Get(ref _notifyTrim))
-            {
-                _notifyTrim = false;
-                SelectionMayBeIncomplete?.Invoke();
-            }
-        });
         Binding<bool>.Start(this, () => _list.MaxScrollOffset.Y - _list.ScrollOffset.Y >= 1,
             static (view, away) =>
             {
@@ -121,7 +107,6 @@ public sealed partial class LogViewNode : Component
                 list.ScrollToIndex(0);
         }
         _available = available;
-        _trimmedSinceLayout = 0;
         _tailPending = _resetTop = _revealMatch = false;
         return base.MeasureContent(pass, constraints, padding);
     }

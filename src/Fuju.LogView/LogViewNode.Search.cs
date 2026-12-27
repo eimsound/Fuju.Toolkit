@@ -122,19 +122,6 @@ public sealed partial class LogViewNode
         if (rows == 0)
             return;
 
-        if (Selection.HasSelection)
-            Set(ref _notifyTrim, true);
-
-        // A reactive flush updates the list's keys, but the visible indices still refer to the last layout.
-        if (_list is { FirstVisibleIndex: >= 0, LastVisibleIndex: >= 0 } list)
-        {
-            _trimmedSinceLayout += rows;
-            if (_trimmedSinceLayout > list.FirstVisibleIndex)
-                _resetTop = true;
-            // The list can lay itself out independently. Measure the view too to reset the count.
-            InvalidateLayout();
-        }
-
         _rows.RemoveRange(0, rows);
         _searched = Math.Max(0, _searched - rows);
         int hits = 0;
