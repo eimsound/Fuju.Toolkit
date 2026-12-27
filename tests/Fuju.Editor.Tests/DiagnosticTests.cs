@@ -66,6 +66,113 @@ public sealed class DiagnosticTests
     }
 
     [TestMethod]
+    public void AnEmptyBatchKeepsOlderDiagnosticsFromReturning()
+    {
+        var document = new CodeDocument("abc");
+        int old = document.Version;
+        var issue = new TextAnnotation(0, 1, TextAnnotationKind.Warning, "Issue");
+        Assert.IsTrue(document.TrySetDiagnostics("lint", old, [issue]));
+        document.Insert(3, "d");
+        Assert.IsTrue(document.TrySetDiagnostics("lint", document.Version, []));
+        Assert.IsTrue(document.Diagnostics.IsEmpty);
+        Assert.IsFalse(document.TrySetDiagnostics("lint", old, [issue]));
+
+        old = document.Version;
+        document.Insert(4, "e");
+        int changes = 0;
+        document.DiagnosticsChanged += () => changes++;
+        Assert.IsTrue(document.TrySetDiagnostics("lint", document.Version, []));
+        Assert.IsFalse(document.TrySetDiagnostics("lint", old, [issue]));
+        Assert.AreEqual(0, changes);
+    }
+
+    [TestMethod]
+    public void DeletingTheLastDiagnosticKeepsTheSourceVersion()
+    {
+        var document = new CodeDocument("abc");
+        int old = document.Version;
+        document.Insert(3, "d");
+        int checkedVersion = document.Version;
+        Assert.IsTrue(document.TrySetDiagnostics("lint", checkedVersion, [new(3, 4, TextAnnotationKind.Error, "Extra")]));
+        document.Replace(3, 4, "");
+        Assert.IsTrue(document.Diagnostics.IsEmpty);
+
+        var issue = new TextAnnotation(0, 1, TextAnnotationKind.Warning, "Issue");
+        Assert.IsFalse(document.TrySetDiagnostics("lint", old, [issue]));
+        Assert.IsTrue(document.TrySetDiagnostics("lint", checkedVersion, [issue]));
+        Assert.AreEqual(issue, document.Diagnostics[0]);
+    }
+
+    [TestMethod]
+    public void NavigationAndMountDismissADiagnosticRemovedWhileUnmounted()
+    {
+        var document = new CodeDocument("abc");
+        var first = new TextAnnotation(0, 1, TextAnnotationKind.Warning, "First");
+        document.TrySetDiagnostics("check", document.Version,
+            [first, new(1, 2, TextAnnotationKind.Warning, "Middle"), new(2, 3, TextAnnotationKind.Error, "Last")]);
+        CodeEditorNode forward = CodeEditor(document);
+        CodeEditorNode backward = CodeEditor(document);
+        CodeEditorNode mounted = CodeEditor(document).AccessibleName("Draft");
+        Assert.IsTrue(forward.GoToDiagnostic(2));
+        Assert.IsTrue(backward.GoToDiagnostic(2));
+        Assert.IsTrue(mounted.GoToDiagnostic(2));
+        document.TrySetDiagnostics("check", document.Version, [first]);
+
+        Assert.IsTrue(forward.GoToNextDiagnostic());
+        Assert.IsTrue(backward.GoToNextDiagnostic(backwards: true));
+        Assert.AreEqual(new EditorSelection(1, 0), forward.Selection);
+        Assert.AreEqual(new EditorSelection(1, 0), backward.Selection);
+
+        using var ui = UITest.Mount(() => mounted);
+        ui.ExpectText($"{ControlStrings.Current.AnnotationError} — Last").IsAbsent();
+        Assert.IsTrue(mounted.GoToNextDiagnostic());
+        ui.ExpectText($"{ControlStrings.Current.AnnotationWarning} — First").IsVisible();
+    }
+
+    [TestMethod]
+    public void NavigationVisitsEachIdenticalDiagnosticInBothDirections()
+    {
+        var document = new CodeDocument("abc");
+        CodeEditorNode editor = CodeEditor(document).AccessibleName("Draft");
+        using var ui = UITest.Mount(() => editor);
+        ui.Focus(editor);
+        var issue = new TextAnnotation(1, 2, TextAnnotationKind.Warning, "Issue");
+        document.TrySetDiagnostics("lint", document.Version, [issue]);
+        document.TrySetDiagnostics("compiler", document.Version, [issue, new(2, 3, TextAnnotationKind.Error, "Last")]);
+        Assert.AreEqual(3, document.Diagnostics.Length);
+
+        ui.Press(s_next);
+        Assert.AreEqual(new EditorSelection(2, 1), editor.Selection);
+        ui.Press(s_next);
+        Assert.AreEqual(new EditorSelection(2, 1), editor.Selection);
+        ui.Press(s_next);
+        Assert.AreEqual(new EditorSelection(3, 2), editor.Selection);
+        ui.Press(s_next, KeyModifiers.Shift);
+        Assert.AreEqual(new EditorSelection(2, 1), editor.Selection);
+        ui.Press(s_next, KeyModifiers.Shift);
+        Assert.AreEqual(new EditorSelection(2, 1), editor.Selection);
+        ui.Press(s_next, KeyModifiers.Shift);
+        Assert.AreEqual(new EditorSelection(3, 2), editor.Selection);
+
+        Assert.IsTrue(editor.GoToDiagnostic(1));
+        document.TrySetDiagnostics("spelling", document.Version, [new(0, 1, TextAnnotationKind.Information, "First")]);
+        Assert.IsTrue(editor.GoToNextDiagnostic());
+        Assert.AreEqual(new EditorSelection(3, 2), editor.Selection);
+
+        Assert.IsTrue(editor.GoToDiagnostic(2));
+        document.TrySetDiagnostics("lint", document.Version, []);
+        ui.ExpectText($"{ControlStrings.Current.AnnotationWarning} — Issue").IsVisible();
+        Assert.IsTrue(editor.GoToNextDiagnostic());
+        Assert.AreEqual(new EditorSelection(3, 2), editor.Selection);
+
+        Assert.IsTrue(editor.GoToDiagnostic(1));
+        document.Replace(1, 2, "");
+        ui.ExpectText($"{ControlStrings.Current.AnnotationWarning} — Issue").IsAbsent();
+        Assert.IsTrue(editor.GoToNextDiagnostic());
+        Assert.AreEqual(new EditorSelection(2, 1), editor.Selection);
+    }
+
+    [TestMethod]
     public void NavigationVisitsOverlapsAndTheFinalEmptyLineInDocumentOrder()
     {
         var document = new CodeDocument("中\t🙂\r\n词\r\n");

@@ -340,6 +340,7 @@ public sealed partial class CodeEditorNode : Layout
         base.OnMount();
         _model.Reattach();
         Document.DiagnosticsChanged += OnDiagnosticsChanged;
+        SyncShownDiagnostic();
         _style = null;
         UpdateMetrics();
         OnDocumentReplaced();
