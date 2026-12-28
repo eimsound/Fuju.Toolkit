@@ -30,14 +30,12 @@ answers a question, act on it instead of asking.
 
 For a component `Fuju.<X>` (here `Fuju.Charts`, namespace `Fuju.Charts`):
 
-1. **The project**: `src/Fuju.Charts/Fuju.Charts.csproj`, with the version it will first be released at, what it is,
-   and what it references beyond `Fuju`:
+1. **The project**: `src/Fuju.Charts/Fuju.Charts.csproj`, with its description, tags and references beyond `Fuju`:
 
    ```xml
    <Project Sdk="Microsoft.NET.Sdk">
 
      <PropertyGroup>
-       <VersionPrefix>0.1.0</VersionPrefix>
        <Description>Charts for Fuju: ...</Description>
        <PackageTags>ui;gui;native-aot;fuju;charts</PackageTags>
      </PropertyGroup>
@@ -74,17 +72,17 @@ For a component `Fuju.<X>` (here `Fuju.Charts`, namespace `Fuju.Charts`):
 
 ## Releasing a component
 
-A component is released on its own, at its own version, from a commit on `main` whose CI passed. The version is the
-project's `VersionPrefix` with a suffix: `0.1.0-preview.1`, `0.1.0-preview.2`, then `0.1.0`. A version on nuget.org
-cannot be replaced: each release uses a new one.
+Release each component as needed from a commit on `main` whose CI passed. Its package version must match the
+full `Fuju.Sdk` version in `global.json`, including the preview number. This applies to first releases too.
+Components can skip versions. If nuget.org already has that version, wait for the next Fuju release.
 
-1. **The version**: `VersionPrefix` in `src/Fuju.<X>/Fuju.<X>.csproj` is the version without its suffix. After a
-   release without a suffix, raise it (`0.1.0` to `0.2.0`) in a commit before the next.
-2. **Check without publishing**: Actions > Release > Run workflow on `main`, `component` the package name, `suffix`
-   the suffix (`preview.1`), or `release` ticked and `suffix` empty for a release, `publish` not ticked. Or:
+1. **Choose the core version** by updating `Fuju.Sdk` in `global.json` to the published Fuju version and testing
+   the components against it. To pack that version locally, run `dotnet pack src/Fuju.Charts -p:FujuRelease=true`.
+2. **Check without publishing** in Actions > Release > Run workflow on `main`. Enter the package name as
+   `component` and leave `publish` unchecked. Equivalently, run
 
    ```sh
-   gh workflow run release.yml -R eimsound/Fuju.Toolkit -f component=Fuju.Charts -f suffix=preview.1
+   gh workflow run release.yml -R eimsound/Fuju.Toolkit -f component=Fuju.Charts
    ```
 
    The run checks that the component exists, that nuget.org does not have the version yet and that `NUGET_USER` is

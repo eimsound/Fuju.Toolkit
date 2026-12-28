@@ -1,6 +1,5 @@
 # Packs one component, checks the package, and publishes it to nuget.org. Started by hand (Actions > Release > Run
-# workflow) on the commit to release, with the component's package name. The version is the component's VersionPrefix
-# (src/<component>/<component>.csproj) with the suffix given ("preview.1"), none with "release", or "dev" with neither.
+# workflow) on the commit to release, with the component's package name. The component uses the Fuju.Sdk version in global.json.
 # Nothing is published unless "publish" is ticked: the run stops after the package is made and checked, and it is kept
 # as the run's "packages" artifact. Publishing uses nuget.org's trusted publishing: the job exchanges GitHub's OIDC
 # token for a short-lived key of the nuget.org account named by the repository variable NUGET_USER, whose trusted
@@ -14,14 +13,6 @@ on:
         description: The component's package name, such as Fuju.Editor
         type: string
         required: true
-      suffix:
-        description: Version suffix for a preview, such as preview.1 (empty for a release or a dev build)
-        type: string
-        default: ''
-      release:
-        description: A release, without a suffix (FujuRelease=true)
-        type: boolean
-        default: false
       publish:
         description: Publish to nuget.org (otherwise only pack and check)
         type: boolean
@@ -51,21 +42,12 @@ jobs:
         id: version
         env:
           COMPONENT: ${{ inputs.component }}
-          SUFFIX: ${{ inputs.suffix }}
-          RELEASE: ${{ inputs.release }}
-          PUBLISH: ${{ inputs.publish }}
         run: |
           echo "$COMPONENT" | grep -qE '^Fuju\.[A-Za-z0-9]+(\.[A-Za-z0-9]+)*$' && [ -f "src/$COMPONENT/$COMPONENT.csproj" ] \
             || { echo "::error::$COMPONENT is not a component: there is no src/$COMPONENT/$COMPONENT.csproj"; exit 1; }
-          prefix=$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' "src/$COMPONENT/$COMPONENT.csproj")
-          [ -n "$prefix" ] || { echo "::error::src/$COMPONENT/$COMPONENT.csproj has no VersionPrefix"; exit 1; }
-          if [ -n "$SUFFIX" ] && [ "$RELEASE" = true ]; then echo "::error::Give a suffix or release, not both"; exit 1; fi
-          if [ -n "$SUFFIX" ]; then properties="-p:VersionSuffix=$SUFFIX" version=$prefix-$SUFFIX
-          elif [ "$RELEASE" = true ]; then properties="-p:FujuRelease=true" version=$prefix
-          else properties="" version=$prefix-dev
-          fi
-          if [ "$PUBLISH" = true ] && [ "$version" = "$prefix-dev" ]; then echo "::error::A dev build is not published: give a suffix or release"; exit 1; fi
-          echo "properties=$properties" >> "$GITHUB_OUTPUT"
+          version=$(jq -er '."msbuild-sdks"."Fuju.Sdk"' global.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$ && "$version" != *-dev ]] \
+            || { echo "::error::Expected a published Fuju.Sdk version in global.json"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "$COMPONENT $version" >> "$GITHUB_STEP_SUMMARY"
 
@@ -80,8 +62,13 @@ jobs:
           [ -n "$NUGET_USER" ] || { echo "::error::The repository variable NUGET_USER (the nuget.org profile name) is not set"; exit 1; }
           echo "nuget.org account: $NUGET_USER"
           id=$(echo "$COMPONENT" | tr '[:upper:]' '[:lower:]')
-          versions=$(curl -sf "https://api.nuget.org/v3-flatcontainer/$id/index.json" || true)
-          if echo "$versions" | grep -qi "\"$VERSION\""; then echo "::error::nuget.org already has $COMPONENT $VERSION"; exit 1; fi
+          status=$(curl -sS --retry 3 -o "$RUNNER_TEMP/versions.json" -w '%{http_code}' "https://api.nuget.org/v3-flatcontainer/$id/index.json")
+          case "$status" in
+            200) jq -e --arg version "$VERSION" '.versions | arrays | index($version) == null' "$RUNNER_TEMP/versions.json" \
+                   || { echo "::error::Cannot release $COMPONENT $VERSION. Check the nuget.org version list."; exit 1; } ;;
+            404) ;; # First release of this component.
+            *) echo "::error::nuget.org returned $status for $COMPONENT"; exit 1 ;;
+          esac
           echo "nuget.org has no $COMPONENT $VERSION"
 
       # Fuju.Camera also targets net11.0-android (its manifest declarations are the Android bindings' attributes), which
@@ -89,7 +76,7 @@ jobs:
       - name: Install the Android SDK platform
         if: inputs.component == 'Fuju.Camera'
         run: |
-          sdkmanager=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          sdkmanager=$(printf '%s\n' "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
           set +o pipefail
           yes | "$sdkmanager" --licenses >/dev/null 2>&1 || true
           set -o pipefail
@@ -102,8 +89,8 @@ jobs:
       - name: Pack
         env:
           COMPONENT: ${{ inputs.component }}
-          ANDROID: ${{ inputs.component == 'Fuju.Camera' && '-p:FujuCameraAndroid=true' || '' }}
-        run: dotnet pack "src/$COMPONENT" -c Release ${{ steps.version.outputs.properties }} $ANDROID
+          ANDROID: ${{ inputs.component == 'Fuju.Camera' }}
+        run: dotnet pack "src/$COMPONENT" -c Release -p:FujuRelease=true "-p:FujuCameraAndroid=$ANDROID"
 
       # The one package and its symbols, at the version worked out above, packed from this commit, with the licence and
       # NOTICE of this commit and the component's README; each dependency on nuget.org already; the symbols with source
@@ -116,17 +103,18 @@ jobs:
           cd artifacts/package/release
           ls -l
           printf '%s\n' "$COMPONENT.$VERSION.nupkg" "$COMPONENT.$VERSION.snupkg" > ../expected.txt
-          ls | sort > ../actual.txt
+          printf '%s\n' * | sort > ../actual.txt
           diff ../expected.txt ../actual.txt || { echo "::error::The files differ from the expected set (< expected, > made)"; exit 1; }
           package=$COMPONENT.$VERSION.nupkg
           nuspec=$(unzip -p "$package" '*.nuspec')
           echo "$nuspec"
           echo "$nuspec" | grep -q "<id>$COMPONENT</id>" || { echo "::error::$package: not package $COMPONENT"; exit 1; }
-          echo "$nuspec" | grep -q "<version>$VERSION</version>" || { echo "::error::$package: not version $VERSION"; exit 1; }
+          echo "$nuspec" | grep -Fq "<version>$VERSION</version>" || { echo "::error::$package: not version $VERSION"; exit 1; }
           echo "$nuspec" | grep -q '<repository type="git" url="https://github.com/eimsound/Fuju.Toolkit"' || { echo "::error::$package: not from eimsound/Fuju.Toolkit"; exit 1; }
           echo "$nuspec" | grep -q "commit=\"$GITHUB_SHA\"" || { echo "::error::$package: not from commit $GITHUB_SHA"; exit 1; }
           echo "$nuspec" | grep -q '<license type="expression">Apache-2.0</license>' || { echo "::error::$package: not Apache-2.0"; exit 1; }
           echo "$nuspec" | grep -q '<readme>README.md</readme>' || { echo "::error::$package: no readme"; exit 1; }
+          grep -Fq "<dependency id=\"Fuju\" version=\"$VERSION\"" <<< "$nuspec" || { echo "::error::$package: expected Fuju $VERSION"; exit 1; }
           if [ "$COMPONENT" = Fuju.Camera ]; then
             # The Android folder carries the API level it was built against (net11.0-android37.0).
             for framework in 'net11\.0' 'net11\.0-android[0-9.]*'; do
@@ -142,16 +130,16 @@ jobs:
             while read -r id version; do
               version=${version#[}; version=${version%%,*}; version=${version%]}; version=${version%)}
               lower=$(echo "$id" | tr '[:upper:]' '[:lower:]')
-              curl -sf "https://api.nuget.org/v3-flatcontainer/$lower/index.json" | grep -qi "\"$version\"" \
+              curl -sf "https://api.nuget.org/v3-flatcontainer/$lower/index.json" | grep -Fi "\"$version\"" >/dev/null \
                 || { echo "::error::$package: depends on $id $version, which nuget.org does not have"; exit 1; }
               echo "Dependency $id $version is on nuget.org"
             done
           mkdir ../pdb
           unzip -q "$COMPONENT.$VERSION.snupkg" '*.pdb' -d ../pdb
-          for pdb in $(find ../pdb -name '*.pdb'); do
+          while IFS= read -r -d '' pdb; do
             grep -aq "raw.githubusercontent.com/eimsound/Fuju.Toolkit/$GITHUB_SHA/\*" "$pdb" || { echo "::error::$pdb has no source link to the commit"; exit 1; }
-            ! grep -aqE '/home/runner/|/Users/runner/|[A-Z]:\\a\\' "$pdb" || { echo "::error::$pdb holds a build machine's path"; exit 1; }
-          done
+            ! grep -aqE '/home/runner/|/Users/runner/|[A-Z]:[\\]a[\\]' "$pdb" || { echo "::error::$pdb holds a build machine's path"; exit 1; }
+          done < <(find ../pdb -name '*.pdb' -print0)
           rm -r ../pdb ../expected.txt ../actual.txt
           { echo "| Package | Bytes |"; echo "|---|---:|"; for f in *; do echo "| $f | $(stat -c %s "$f") |"; done; } >> "$GITHUB_STEP_SUMMARY"
 

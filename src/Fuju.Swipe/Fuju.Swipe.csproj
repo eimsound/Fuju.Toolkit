@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <VersionPrefix>0.1.0</VersionPrefix>
     <Description>Swipe commands for Fuju: commands revealed or run by swiping an item sideways, as WinUI's SwipeControl, in Fluent's style.</Description>
     <PackageTags>ui;gui;native-aot;fuju;swipe;commands</PackageTags>
   </PropertyGroup>

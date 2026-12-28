@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <VersionPrefix>0.1.0</VersionPrefix>
     <Description>A rich text editor for Fuju in Fluent's style, as WinUI's RichEditBox: paragraphs with alignment, indents, lists and spacing; bold, italic, underline, strikethrough, fonts, sizes, colours and links; undo and redo; plain text, Markdown and HTML in and out; and a formatting toolbar.</Description>
     <PackageTags>ui;gui;native-aot;fuju;rich-text;editor;richeditbox;wysiwyg</PackageTags>
   </PropertyGroup>

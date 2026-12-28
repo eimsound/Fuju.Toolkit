@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <VersionPrefix>0.1.0</VersionPrefix>
     <Description>Pull to refresh for Fuju: pulling a scrolled list past its start refreshes it, as WinUI's RefreshContainer and RefreshVisualizer, in Fluent's style.</Description>
     <PackageTags>ui;gui;native-aot;fuju;refresh;pull-to-refresh</PackageTags>
   </PropertyGroup>

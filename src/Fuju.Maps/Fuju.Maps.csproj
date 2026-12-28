@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <VersionPrefix>0.1.0</VersionPrefix>
     <Description>An interactive vector map for Fuju: Mapbox Vector Tiles and MapLibre styles from the application's own tile source, with a camera, gestures, labels, sprite icons, repeating patterns, markers and feature queries.</Description>
     <PackageTags>ui;gui;native-aot;fuju;maps;map;vector-tiles;mvt;maplibre</PackageTags>
   </PropertyGroup>

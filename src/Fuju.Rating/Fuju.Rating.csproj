@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <VersionPrefix>0.1.0</VersionPrefix>
     <Description>A rating control for Fuju: a row of stars to read or set a rating, as WinUI's RatingControl, in Fluent's style.</Description>
     <PackageTags>ui;gui;native-aot;fuju;rating;stars</PackageTags>
   </PropertyGroup>

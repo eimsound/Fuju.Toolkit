@@ -2,7 +2,7 @@
 
   <!--
     A component: src/Fuju.<X>/Fuju.<X>.csproj, one package named after its project, which references Fuju. Its project
-    file gives VersionPrefix, Description and PackageTags, and references what else it needs (Fuju.Fluent, another
+    file gives Description and PackageTags, and references what else it needs (Fuju.Fluent, another
     component); everything else is here.
   -->
 
@@ -21,13 +21,12 @@
   </PropertyGroup>
 
   <!--
-    The package. dotnet pack writes it and its symbols to artifacts/package/release/. The version is the project's
-    VersionPrefix with a suffix: "dev" by default, -p:VersionSuffix=preview.1 for a preview, none with
-    -p:FujuRelease=true for a release.
+    Release packages use the full Fuju.Sdk version from global.json. Local builds keep the dev suffix.
   -->
   <PropertyGroup>
     <IsPackable>true</IsPackable>
-    <VersionSuffix Condition="'$(VersionSuffix)' == '' and '$(FujuRelease)' != 'true'">dev</VersionSuffix>
+    <Version Condition="'$(FujuRelease)' == 'true'">$(FujuVersion)</Version>
+    <Version Condition="'$(FujuRelease)' != 'true'">$(FujuVersion.Split('-')[0])-dev</Version>
 
     <Authors>Fuju contributors</Authors>
     <Copyright>Copyright 2026 Tryanks</Copyright>
