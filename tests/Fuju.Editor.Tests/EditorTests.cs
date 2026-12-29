@@ -1,6 +1,7 @@
 using System.Text;
 using Fuju.Accessibility;
 using Fuju.Graphics;
+using Fuju.Input;
 using Fuju.Platform;
 using Fuju.Testing;
 using Fuju.Theming;
@@ -608,6 +609,43 @@ public sealed class EditorTests
             Assert.AreEqual(0, editor.Model.LineOf(editor.Selection.Caret));
             ui.Host.OnTextCommand(TextCommand.MoveLineEnd, false);
             Assert.IsTrue(editor.Selection.Caret < document.GetLineLength(0));
+        }, e => e.WordWrap());
+    }
+
+    [TestMethod]
+    public void ARangeOverWrappedRowsAndALineBreakIsShownRowByRow()
+    {
+        var document = new CodeDocument(string.Join(' ', Enumerable.Repeat("word", 60)) + "\nnext");
+        Run(document, (ui, editor) =>
+        {
+            // From the third character, over every row of the wrapped line and its line break, to two characters of the next.
+            ITextInputTarget target = editor;
+            int rows = editor.Text.RowsOf(0);
+            Assert.IsTrue(rows > 1 && rows < 16, $"{rows} rows");
+            int start = 2, length = document.GetLineLength(0) + 1;
+            Span<Rect> lines = stackalloc Rect[32];
+            int count = target.TextBounds(start, length, lines);
+            Assert.AreEqual(rows + 1, count);
+            Assert.AreEqual(target.TextBounds(start, length), lines[0]);
+            Assert.AreEqual(Left + (2 * Advance), lines[0].X);
+            Assert.AreEqual(Top, lines[0].Y);
+            Assert.IsTrue(lines[0].Width > 20 * Advance, $"the first row to its end: {lines[0]}");
+            for (int i = 1; i < count; i++)
+            {
+                Assert.AreEqual(Left, lines[i].X);
+                Assert.AreEqual(Top + (i * LineHeight), lines[i].Y);
+                Assert.AreEqual(LineHeight, lines[i].Height);
+            }
+
+            Assert.AreEqual(2 * Advance, lines[count - 1].Width);
+
+            // No more than fit; an empty range is the caret there.
+            Span<Rect> one = stackalloc Rect[1];
+            Assert.AreEqual(1, target.TextBounds(start, length, one));
+            Assert.AreEqual(lines[0], one[0]);
+            editor.Select(5, 5);
+            Assert.AreEqual(1, target.TextBounds(5, 0, lines));
+            Assert.AreEqual(target.CaretBounds, lines[0]);
         }, e => e.WordWrap());
     }
 }

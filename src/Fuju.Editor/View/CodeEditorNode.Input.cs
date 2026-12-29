@@ -403,12 +403,37 @@ public sealed partial class CodeEditorNode : ITextInputTarget
 
     Rect ITextInputTarget.TextBounds(int start, int length)
     {
-        Rect first = CaretRect(start);
-        if (length <= 0)
-            return first;
-        int end = Math.Min(start + length, _model.LineEnd(_model.LineOf(start)));
-        Rect last = CaretRect(end);
-        return last.Y == first.Y ? new Rect(first.X, first.Y, MathF.Max(1, last.X - first.X), first.Height) : first;
+        Span<Rect> first = stackalloc Rect[1];
+        ((ITextInputTarget)this).TextBounds(start, length, first);
+        return first[0];
+    }
+
+    // A rectangle for each row the range is on, as the text's layout gives them (a wrapped line is several rows); the
+    // caret for an empty range, and before the text is laid out. The layout shapes no line past the last row written.
+    int ITextInputTarget.TextBounds(int start, int length, Span<Rect> lines)
+    {
+        if (lines.IsEmpty)
+            return 0;
+        int total = _model.Document.Rope.Length;
+        start = Math.Clamp(start, 0, total);
+        int end = (int)Math.Min((long)start + Math.Max(0, length), total);
+        Point scroll = _scroll.ScrollOffset;
+        int count = end > start && _text.IsReady ? _text.Layout.GetRangeLineRects(start, end, lines, scroll.Y) : 0;
+        if (count == 0)
+        {
+            lines[0] = CaretRect(start);
+            return 1;
+        }
+
+        Rect view = _scroll.Bounds;
+        float x = view.X + TextPadding - scroll.X, y = view.Y + TopPadding;
+        for (int i = 0; i < count; i++)
+        {
+            Rect row = lines[i];
+            lines[i] = new Rect(x + row.X, y + row.Y, MathF.Max(1, row.Width), row.Height);
+        }
+
+        return count;
     }
 
     int ITextInputTarget.HitTestText(Point point)
