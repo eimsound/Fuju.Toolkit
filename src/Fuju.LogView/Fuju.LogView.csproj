@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-
-  <PropertyGroup>
-    <Description>A virtualized, searchable viewer for streaming logs in Fuju.</Description>
-    <PackageTags>ui;gui;native-aot;fuju;logs</PackageTags>
-  </PropertyGroup>
-
-</Project>

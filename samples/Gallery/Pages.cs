@@ -16,7 +16,6 @@ public static class Pages
         new("Fuju.Editor Diff", DiffEditorPage.Content),
         new("Fuju.FlipView", FlipViewPage.Content),
         new("Fuju.Glass", GlassPage.Content),
-        new("Fuju.LogView", LogViewPage.Content),
         new("Fuju.Lottie", LottiePage.Content),
         new("Fuju.Maps", MapsPage.Content),
         new("Fuju.Markdown", MarkdownPage.Content),
