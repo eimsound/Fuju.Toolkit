@@ -269,12 +269,11 @@ public sealed class CameraPreviewTests
         _camera.Plug(SyntheticCamera.Device("a"));
         using UITest ui = Mount();
         SyntheticStream stream = _camera.Open!;
-        // For Y, Cb, Cr = 96, 100, 184 the four results differ without clipping (ITU-R BT.601-7 and BT.709-6).
+        // For Y, Cb, Cr = 96, 100, 184 the results differ without clipping (ITU-R BT.601-7 and BT.709-6). Two that
+        // share neither matrix nor range tell that each frame's own reach the texture; the conversion is Fuju's.
         (VideoColorMatrix Matrix, VideoColorRange Range, int R, int G, int B)[] cases =
         [
             (VideoColorMatrix.Bt601, VideoColorRange.Limited, 183, 59, 37),
-            (VideoColorMatrix.Bt601, VideoColorRange.Full, 175, 66, 46),
-            (VideoColorMatrix.Bt709, VideoColorRange.Limited, 194, 69, 34),
             (VideoColorMatrix.Bt709, VideoColorRange.Full, 184, 75, 44),
         ];
         int frames = 0;

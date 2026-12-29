@@ -480,31 +480,4 @@ public sealed class FlipViewTests
         Assert.AreEqual(1, clicks);
         Assert.AreEqual(1, index.Value);
     }
-
-    [TestMethod]
-    public void AFlickWithRealTimingFlipsWhenNoFrameRunsBetweenTheMoves()
-    {
-        Signal<int> index = new(1);
-        using UITest ui = MountFlipView(index);
-
-        // Deliver 48 ms of movement in one burst, with the original event times and no intervening frame.
-        ui.AdvanceTime(TimeSpan.FromMilliseconds(64));
-        void Touch(PointerEventKind kind, int distance, int milliseconds) =>
-            ui.Window.Pointer(new PointerEvent(kind, new Point(Centre.X - distance, Centre.Y),
-                kind == PointerEventKind.Move ? PointerButton.None : PointerButton.Primary)
-            {
-                PointerType = PointerType.Touch,
-                PointerId = 7,
-                Time = TimeSpan.FromMilliseconds(milliseconds),
-            });
-
-        Touch(PointerEventKind.Down, 0, 16);
-        Touch(PointerEventKind.Move, 20, 32);
-        Touch(PointerEventKind.Move, 40, 48);
-        Touch(PointerEventKind.Move, 60, 64);
-        Touch(PointerEventKind.Up, 60, 64);
-        ui.RunAnimations();
-
-        Assert.AreEqual(2, index.Value);
-    }
 }

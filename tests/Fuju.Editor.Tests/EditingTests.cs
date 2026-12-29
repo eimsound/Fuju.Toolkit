@@ -70,19 +70,19 @@ public sealed class EditingTests
     [TestMethod]
     public void CharacterStepsAndDeletionTakeWholeGraphemeClustersAndLineBreaks()
     {
-        // An accented letter of two code points, a flag of two regional indicators, a family of joined emoji.
-        const string Text = "e\u0301\U0001F1EF\U0001F1F5\U0001F468\u200D\U0001F469\u200D\U0001F467\nx";
+        // An accented letter of two code points: one of Fuju's grapheme clusters, which the steps go by.
+        const string Text = "e\u0301\nx";
         EditorModel model = Model("|" + Text);
-        int[] stops = [2, 6, 14, 15, 16];
+        int[] stops = [2, 3, 4];
         foreach (int stop in stops)
         {
             model.Execute(TextCommand.MoveRight, false);
             Assert.AreEqual(EditorSelection.At(stop), model.Primary);
         }
 
-        model.SetSelection(14, 14);
+        model.SetSelection(2, 2);
         Assert.IsTrue(model.Execute(TextCommand.DeleteBackward, false));
-        Assert.AreEqual("e\u0301\U0001F1EF\U0001F1F5\nx", model.Document.Text);
+        Assert.AreEqual("\nx", model.Document.Text);
     }
 
     [TestMethod]

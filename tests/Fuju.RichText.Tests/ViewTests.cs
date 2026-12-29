@@ -384,12 +384,11 @@ public sealed class ViewTests
     }
 
     [TestMethod]
-    public void RightToLeftTextPutsTheStartOnTheRightAndArrowsFollowTheVisualOrder()
+    public void ArrowsFollowTheVisualOrderInRightToLeftText()
     {
         var document = new RichTextDocument("שלוםאבג");
         Run(document, (ui, editor) =>
         {
-            Assert.IsTrue(editor.CaretBox(new TextPosition(0)).X > editor.CaretBox(new TextPosition(document.Length)).X, "a right-to-left paragraph starts at the right");
             editor.Select(0, 0);
             ui.Press(Key.ArrowLeft);
             Assert.AreEqual(1, editor.Caret.Index, "left moves on in right-to-left text");

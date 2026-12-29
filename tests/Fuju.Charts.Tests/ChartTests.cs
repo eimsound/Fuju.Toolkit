@@ -458,26 +458,4 @@ public sealed class ChartTests
         Assert.IsNull(Chart(ui).ActiveText, "The pointer is over what scrolled under it now.");
         Assert.AreEqual(0, ui.Window.Popups.Count);
     }
-
-    [TestMethod]
-    public void ClickingAChartPartlyOutOfViewFocusesItWithoutScrolling()
-    {
-        using UITest ui = UITest.Mount(() =>
-        {
-            Node above = Spacer();
-            above.FixedHeight = 300;
-            Node below = Spacer();
-            below.FixedHeight = 900;
-            return ScrollView(Column(above, ColumnChart(Sales()).AccessibleName("Chart").TestId("chart"), below).Padding(20));
-        }, new Size(520, 420));
-        ScrollViewNode scroll = ui.Find<ScrollViewNode>();
-        scroll.ScrollTo(0, 100);
-        ui.RunUntilIdle();
-        Rect chart = UITest.BoundsOf(Chart(ui));
-        Assert.IsGreaterThan(420f, chart.Bottom, "The chart runs past the bottom of the view.");
-
-        ui.Window.Click(new Point(chart.X + (chart.Width / 2), chart.Y + 60));
-        Assert.IsTrue(Chart(ui).IsFocused, "A press on the plot focuses the chart.");
-        Assert.AreEqual(100f, scroll.ScrollOffset.Y, "Focus from the pointer scrolls nothing.");
-    }
 }

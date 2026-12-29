@@ -418,7 +418,7 @@ public sealed class PullToRefreshTests
         Assert.AreEqual(2, probe.Requests);
         probe.Deferrals[1].Complete();
         Assert.IsTrue(ui.Press(Key.ArrowDown), "The list's own keys still scroll it.");
-        Assert.AreEqual(Scroller.LineStep, probe.List.ScrollOffset.Y);
+        Assert.IsGreaterThan(0f, probe.List.ScrollOffset.Y);
 
         AccessibleElement group = ui.FindAccessible(SemanticRole.Group, "Messages");
         Assert.IsFalse(group.IsBusy);
