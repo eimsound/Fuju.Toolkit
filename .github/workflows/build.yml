@@ -1,6 +1,10 @@
-# Builds the solution on each system against Fuju's packages on nuget.org, runs every test project, and on Linux x64
-# packs the components. The tests mount components with Fuju.Testing, which needs nothing from the system, so the jobs
-# install nothing and take the hosted images as they are. Each job's steps are what a contributor runs on that system.
+# Builds each component against Fuju's packages on nuget.org and runs its tests once, as a Native AOT executable, the
+# form an application ships in. The tests mount components with Fuju.Testing, which needs nothing from the system, so
+# one system runs them: Linux arm64, on the hosted image as it is. A skipped test fails the run.
+#
+# Every project under tests/ gets a job of its own, found by its directory: a new component needs no change here. The
+# gallery is built by Gallery.Tests, which opens its pages. A component is released only from a commit this workflow
+# passed on (release.yml).
 name: Build and test
 
 on:
@@ -8,56 +12,63 @@ on:
     branches: [main]
   pull_request:
 
-# A pull request's newer push cancels its older run; on main a run always finishes, and of the pushes made meanwhile
-# only the newest waits for it.
+# A newer push cancels the run of the one before it.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 env:
   DOTNET_NOLOGO: 1
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   DOTNET_CLI_UI_LANGUAGE: en
 
+# bash with pipefail, so that a failing command inside a pipeline fails the step.
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  build:
-    name: ${{ matrix.system }}
+  projects:
+    name: Test projects
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    outputs:
+      tests: ${{ steps.list.outputs.tests }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: List the test projects
+        id: list
+        working-directory: tests
+        run: echo "tests=$(printf '%s\n' *.Tests | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: ${{ matrix.project }}
+    needs: projects
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - system: Linux x64
-            runner: ubuntu-24.04
-          - system: Linux arm64
-            runner: ubuntu-24.04-arm
-          - system: Windows x64
-            runner: windows-2025
-          - system: macOS arm64
-            runner: macos-15
-    runs-on: ${{ matrix.runner }}
+        project: ${{ fromJSON(needs.projects.outputs.tests) }}
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
-    defaults:
-      run:
-        shell: bash
+    env:
+      PROJECT: ${{ matrix.project }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
-      - name: Restore
-        run: dotnet restore Fuju.Toolkit.slnx
+      # The component and its tests, with the analyzers. A trim or Native AOT warning anywhere in the program is an error.
+      - name: Publish the tests
+        run: dotnet publish "tests/$PROJECT" -c Release -r linux-arm64
 
-      - name: Build
-        run: dotnet build Fuju.Toolkit.slnx --no-restore
-
-      # The solution summary counts skipped tests across all projects.
+      # Fails when a test fails, and when the summary does not say that none was skipped.
       - name: Test
         run: |
-          dotnet test --solution Fuju.Toolkit.slnx --no-build --no-ansi 2>&1 | tee "$RUNNER_TEMP/test.log"
+          "artifacts/publish/$PROJECT/release_linux-arm64/$PROJECT" --no-ansi 2>&1 | tee "$RUNNER_TEMP/test.log"
           grep -Eq '^[[:space:]]*skipped:[[:space:]]*0[[:space:]]*$' "$RUNNER_TEMP/test.log" || { echo "::error::Skipped tests are forbidden on CI"; exit 1; }
-
-      - name: Pack
-        if: matrix.system == 'Linux x64' && hashFiles('src/*/*.csproj') != ''
-        run: dotnet pack Fuju.Toolkit.slnx -c Debug --no-build

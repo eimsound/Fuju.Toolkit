@@ -22,8 +22,9 @@ answers a question, act on it instead of asking.
   component).
 - `samples/Gallery/`: an application with a page for each component, to see and drive a component while writing it;
   `tests/Gallery.Tests` opens every page.
-- `Fuju.Toolkit.slnx`: every project. CI (`.github/workflows/build.yml`) builds it and runs its tests on Linux x64,
-  Linux arm64, Windows x64 and macOS arm64 on every push to `main` and every pull request.
+- `Fuju.Toolkit.slnx`: every project. CI (`.github/workflows/build.yml`) runs on every push to `main` and every pull
+  request, on Linux arm64: each project under `tests/` in a job of its own, published and run once as a Native AOT
+  executable. A component's code is the same on every system, so one system runs its tests.
 - The version of Fuju's packages everything builds against is the version of `Fuju.Sdk` in `global.json`.
 
 ## Adding a component
@@ -68,7 +69,7 @@ For a component `Fuju.<X>` (here `Fuju.Charts`, namespace `Fuju.Charts`):
    it.
 8. **Check and commit**: `dotnet build Fuju.Toolkit.slnx`, `dotnet test --project tests/Fuju.Charts.Tests`,
    `dotnet test --project tests/Gallery.Tests`, `dotnet pack src/Fuju.Charts`; commit, push, and see the run of
-   "Build and test" pass on the four systems.
+   "Build and test" pass. It finds the new test project by its directory.
 
 ## Releasing a component
 
@@ -89,8 +90,9 @@ Components can skip versions. If nuget.org already has that version, wait for th
    set, packs it, and checks the package: its name and version, the commit, the licence and `NOTICE`, the README,
    each dependency already on nuget.org, symbols with source link to the commit and no build machine's paths. The
    summary lists the files; the run's `packages` artifact holds them.
-3. **Publish**: the same with `publish` ticked (`-f publish=true`). The package is on nuget.org once nuget.org has
-   validated and indexed it, usually within a quarter of an hour.
+3. **Publish**: the same with `publish` ticked (`-f publish=true`). The run publishes only a commit that is on `main`
+   and that "Build and test" passed on when it was pushed; the tests are not run again. The package is on nuget.org
+   once nuget.org has validated and indexed it, usually within a quarter of an hour.
 
 A component that references another component depends on that one's package at the version being packed, which must
 be on nuget.org first: the check fails otherwise.
@@ -111,6 +113,7 @@ dotnet build Fuju.Toolkit.slnx                      # everything
 dotnet build src/Fuju.Charts                         # one component
 dotnet test --project tests/Fuju.Charts.Tests        # one component's tests
 dotnet test --solution Fuju.Toolkit.slnx             # all tests
+dotnet publish tests/Fuju.Charts.Tests -c Release -r osx-arm64   # its tests as CI runs them, a Native AOT executable
 dotnet run --project samples/Gallery                 # the gallery
 dotnet pack src/Fuju.Charts                          # the package, in artifacts/package/release/
 ```

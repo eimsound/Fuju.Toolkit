@@ -7,6 +7,11 @@
 
   <Import Project="../Directory.Build.props" />
 
+  <!-- The tests run as a Native AOT executable, the form an application ships in (dotnet publish -r <rid>). -->
+  <PropertyGroup>
+    <PublishAot>true</PublishAot>
+  </PropertyGroup>
+
   <PropertyGroup>
     <_FujuTestedComponent>$(MSBuildProjectName.Substring(0, $([MSBuild]::Subtract($(MSBuildProjectName.Length), 6))))</_FujuTestedComponent>
   </PropertyGroup>
