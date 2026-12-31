@@ -133,7 +133,8 @@ public sealed partial class DiffEditorNode : Layout
     private int ChangeSlot(DiffHunk h) => h.OriginalCount > 0 ? _rows.Original[h.OriginalStart] : _rows.Modified[h.ModifiedStart];
 
     private int[] Slots(Side side) => side == _original ? _rows.Original : _rows.Modified;
-    private int CaretSlot => _active.Document.Length == 0 ? 0 : Slots(_active)[_active.Model.LineOf(Selection.Caret)];
+    private int CaretSlot => SlotOf(_active.Model.LineOf(Selection.Caret));
+    private int SlotOf(int line) => _active.Document.Length == 0 ? 0 : Slots(_active)[line];
 
     private void Refresh()
     {
@@ -182,14 +183,14 @@ public sealed partial class DiffEditorNode : Layout
         return size;
     }
 
-    private float CaretTop
+    private float CaretTop => TopOf(Selection.Caret);
+
+    /// <summary>The top of the row an offset of the active side is on.</summary>
+    private float TopOf(int offset)
     {
-        get
-        {
-            int offset = Selection.Caret, line = _active.Model.LineOf(offset);
-            int row = _active.Text.Line(line).LineOf(offset - _active.Document.GetLineStart(line));
-            return (_rows.Top(CaretSlot) + row) * _height;
-        }
+        int line = _active.Model.LineOf(offset);
+        int row = _active.Text.Line(line).LineOf(offset - _active.Document.GetLineStart(line));
+        return (_rows.Top(SlotOf(line)) + row) * _height;
     }
 
     private int SlotAt(float y) => _rows.At((int)(y / _height));

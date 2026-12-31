@@ -262,6 +262,39 @@ public sealed class DiffEditorTests
     }
 
     [TestMethod]
+    public void TheInputMethodIsToldWhereEachRowOfTheActiveRevisionIs()
+    {
+        // Two removed lines lie between lines of the modified text, and a removed line wraps beside an added one.
+        TestApp.Run(() => DiffEditor("one\ngone\ngone too\ntwo\nlast", "one\ntwo\n" + new string('x', 44) + "\nlast", inline: true).AccessibleName("Changes"), ui =>
+        {
+            var view = ui.Find<DiffEditorNode>();
+            view.Select(false, 0, 0);
+            ui.RunUntilIdle();
+            Fuju.Input.ITextInputTarget target = view;
+            Rect one = target.TextBounds(0, 3);
+            Assert.AreEqual(21, one.Width, 0.01f);
+            Span<Rect> rows = stackalloc Rect[8];
+            int count = target.TextBounds(1, 3 + 4 + 44 + 3, rows); // From "ne" to the "l" of "last".
+            Assert.IsGreaterThanOrEqualTo(5, count);
+            Assert.AreEqual(one.X + 7, rows[0].X, 0.01f);
+            Assert.AreEqual(one.Y, rows[0].Y, 0.01f);
+            Assert.AreEqual(one.Y + (3 * one.Height), rows[1].Y, 0.01f);
+            for (int i = 2; i < count - 1; i++)
+                Assert.AreEqual(rows[i - 1].Y + one.Height, rows[i].Y, 0.01f, $"row {i}");
+            Assert.AreEqual(3, target.TextBounds(1, 54, rows[..3]));
+
+            // Where each says it is, the text is found, and the caret there is the one drawn.
+            Rect two = target.TextBounds(5, 1);
+            Assert.AreEqual(5, target.HitTestText(new Point(two.X + 1, two.Y + 5)));
+            Assert.AreEqual(-1, target.HitTestText(new Point(two.X + 1, two.Y - 5)), "a line only the original has");
+            view.Select(false, 5, 5);
+            ui.RunUntilIdle();
+            Assert.AreEqual(target.TextBounds(5, 0), target.CaretBounds);
+            Assert.AreEqual(two.X, target.CaretBounds.X, 0.01f);
+        }, new Size(240, 300));
+    }
+
+    [TestMethod]
     public void NavigationReachesBothEndsOfLargeOneSidedChanges()
     {
         string block = string.Concat(Enumerable.Repeat("bulk\n", 20_000));

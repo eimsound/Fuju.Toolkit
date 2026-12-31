@@ -173,6 +173,64 @@ public sealed partial class DiffEditorNode : ITextInputTarget
         return _active.Document.GetText(start, start + Math.Clamp(length, 0, total - start));
     }
 
+    Rect ITextInputTarget.TextBounds(int start, int length)
+    {
+        Span<Rect> first = stackalloc Rect[1];
+        ((ITextInputTarget)this).TextBounds(start, length, first);
+        return first[0];
+    }
+
+    // A rectangle for each row the range is on in the active revision, whose lines the other revision's can lie between;
+    // the caret for an empty range. It shapes no line past the last row written.
+    int ITextInputTarget.TextBounds(int start, int length, Span<Rect> lines)
+    {
+        if (lines.IsEmpty)
+            return 0;
+        CodeDocument document = _active.Document;
+        start = Math.Clamp(start, 0, document.Length);
+        int end = (int)Math.Min((long)start + Math.Max(0, length), document.Length);
+        float y = _scroll.Bounds.Y - _scroll.ScrollOffset.Y;
+        if (end == start || !_active.Text.IsReady)
+        {
+            Rect caret = CaretAt(start);
+            lines[0] = new Rect(caret.X + _scroll.Bounds.X, caret.Y + y, caret.Width, caret.Height);
+            return 1;
+        }
+
+        TextLayout layout = _active.Text.Layout;
+        float x = _scroll.Bounds.X + TextLeft(_active);
+        int count = 0;
+        for (int line = _active.Model.LineOf(start); count < lines.Length && line < document.LineCount; line++)
+        {
+            int from = Math.Max(start, document.GetLineStart(line));
+            int to = Math.Min(end, line + 1 < document.LineCount ? document.GetLineStart(line + 1) : document.Length);
+            if (from >= to)
+                break;
+            _ = _active.Text.Line(line); // Shaped first, as that can move its top.
+            float top = y + _rows.Top(Slots(_active)[line]) * _height;
+            int written = layout.GetRangeLineRects(from, to, lines[count..], layout.ParagraphTop(line));
+            foreach (ref Rect row in lines.Slice(count, written))
+                row = new Rect(x + row.X, top + row.Y, MathF.Max(1, row.Width), row.Height);
+            count += written;
+        }
+
+        return count;
+    }
+
+    int ITextInputTarget.HitTestText(Point point)
+    {
+        if (!_scroll.Bounds.Contains(point) || !_active.Text.IsReady || _active.Document.Length == 0)
+            return -1;
+        float x = point.X - _scroll.Bounds.X, y = point.Y - _scroll.Bounds.Y + _scroll.ScrollOffset.Y;
+        var pair = _rows[SlotAt(y)];
+        int line = IsOriginal ? pair.Original : pair.Modified;
+        // The other revision's column, a line only it has, and the space under a line it wraps further are not this text.
+        if (line < 0 || x < Left(_active) || x >= Left(_active) + ColumnWidth ||
+            (int)(y / _height) - _rows.Top(SlotAt(y)) >= _active.Text.Line(line).LineCount)
+            return -1;
+        return OffsetAt(_active, new Point(x, y));
+    }
+
     void ITextInputTarget.SelectText(int anchor, int caret) => Select(IsOriginal, anchor, caret);
     void ITextInputTarget.OnTextInput(ReadOnlySpan<char> text) { }
     void ITextInputTarget.OnCompositionStart() { }

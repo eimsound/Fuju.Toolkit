@@ -26,15 +26,15 @@ public sealed partial class DiffEditorNode
         }
     }
 
-    private Rect Caret
+    private Rect Caret => CaretAt(Selection.Caret);
+
+    /// <summary>The caret at an offset of the active side, in the surface's coordinates.</summary>
+    private Rect CaretAt(int offset)
     {
-        get
-        {
-            if (!_active.Text.IsReady)
-                return default;
-            float x = _active.Text.Layout.CaretRect(new TextPosition(Selection.Caret)).X;
-            return new Rect(TextLeft(_active) + x, CaretTop, 1, _height);
-        }
+        if (!_active.Text.IsReady)
+            return default;
+        float x = _active.Text.Layout.CaretRect(new TextPosition(offset)).X;
+        return new Rect(TextLeft(_active) + x, TopOf(offset), 1, _height);
     }
 
     private void PaintLine(PaintContext context, Side side, int line, bool changed, float y, float top, float bottom)
