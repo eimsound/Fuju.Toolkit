@@ -36,8 +36,6 @@
   <!-- The web: implements the native imports of Browser/BrowserCameraBackend.cs; Fuju's build links it into the application. -->
   <ItemGroup>
     <FujuWebScriptLibrary Include="js/fuju_camera.lib.js" />
-    <!-- Fuju's build packs the item in a project of one target framework only; the build that packs this one has none. -->
-    <None Include="js/fuju_camera.lib.js" Pack="true" PackagePath="fuju/web" Visible="false" Condition="'$(TargetFramework)' == ''" />
   </ItemGroup>
 
 </Project>

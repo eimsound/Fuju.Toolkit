@@ -21,8 +21,6 @@ internal static unsafe class BrowserCamera
         public const int Count = 5;
     }
 
-    // Bound directly: Fuju's build lists the module of a FujuWebScriptLibrary, which the check does not read.
-#pragma warning disable FUJU0202
     [DllImport(Library)]
     public static extern void fuju_camera_init(void** callbacks, int count, char* scratch, int scratchChars);
 
@@ -46,7 +44,6 @@ internal static unsafe class BrowserCamera
 
     [DllImport(Library)]
     public static extern int fuju_camera_read(int id, byte* pixels, int width, int height);
-#pragma warning restore FUJU0202
 }
 
 /// <summary>
