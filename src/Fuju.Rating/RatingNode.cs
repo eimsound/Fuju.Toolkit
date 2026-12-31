@@ -44,11 +44,9 @@ public sealed class RatingNode : Layout
             .OnPointerMoved(OnPointerMoved)
             .OnPointerPressed(OnPointerPressed)
             .OnPointerReleased(OnPointerReleased)
-            .OnControlKeyDown(OnKey);
+            .OnControlKeyDown(OnKey)
+            .OnHoverChanged(OnHoverChanged);
         Binding<double?>.Start(this, value, static (node, _) => ((RatingNode)node).OnShownValueChanged());
-        HoverProbe probe = new(this);
-        AttachFragment(probe);
-        probe.InteractionStateFrom(this);
     }
 
     /// <summary>How many stars the rating has: the largest rating it can be set to.</summary>
@@ -303,31 +301,13 @@ public sealed class RatingNode : Layout
     }
 
     /// <summary>The pointer left the stars: the preview ends.</summary>
-    private void OnInteractionChanged()
+    private void OnHoverChanged(bool over)
     {
-        if (!_dragging && GetInteraction() is not { IsHovered: true } && !float.IsNaN(_pointerX))
+        if (!over && !_dragging && !float.IsNaN(_pointerX))
         {
             _pointerX = float.NaN;
             InvalidatePaint();
         }
-    }
-
-    /// <summary>Hears the rating's hover, press and focus change, as a node following its state does.</summary>
-    private sealed class HoverProbe : Node
-    {
-        private readonly RatingNode _owner;
-
-        public HoverProbe(RatingNode owner)
-        {
-            _owner = owner;
-            MarkAsFragment();
-        }
-
-        /// <inheritdoc/>
-        protected override Size MeasureContent(LayoutPass pass, in Constraints constraints, in Edges padding) => default;
-
-        /// <inheritdoc/>
-        protected override void OnStateSourceChanged() => _owner.OnInteractionChanged();
     }
 
     private static bool SameHover(float a, float b) => float.IsNaN(a) ? float.IsNaN(b) : a == b;

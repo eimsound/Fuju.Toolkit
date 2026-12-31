@@ -130,10 +130,8 @@ public sealed partial class ChartNode : Layout
             .Focusable()
             .OnPointerMoved(OnPointerMoved)
             .OnControlKeyDown(OnKey)
-            .OnFocusChanged(OnFocusChanged);
-        HoverProbe probe = new(this);
-        AttachFragment(probe);
-        probe.InteractionStateFrom(this);
+            .OnFocusChanged(OnFocusChanged)
+            .OnHoverChanged(OnHoverChanged);
 
         Binding<Wording<ChartStrings>>.Start(this, static () => new(ChartStrings.Current, UiLocale.Current), static (node, words) =>
         {
@@ -790,28 +788,10 @@ public sealed partial class ChartNode : Layout
     }
 
     /// <summary>The pointer left the chart: its readout goes.</summary>
-    private void OnInteractionChanged()
+    private void OnHoverChanged(bool over)
     {
-        if (_activeFromPointer && GetInteraction() is not { IsHovered: true })
+        if (!over && _activeFromPointer)
             ClearActive();
-    }
-
-    /// <summary>Hears the chart's hover change, as a node following its state does.</summary>
-    private sealed class HoverProbe : Node
-    {
-        private readonly ChartNode _owner;
-
-        public HoverProbe(ChartNode owner)
-        {
-            _owner = owner;
-            MarkAsFragment();
-        }
-
-        /// <inheritdoc/>
-        protected override Size MeasureContent(LayoutPass pass, in Constraints constraints, in Edges padding) => default;
-
-        /// <inheritdoc/>
-        protected override void OnStateSourceChanged() => _owner.OnInteractionChanged();
     }
 
     // ---- Keyboard ----
