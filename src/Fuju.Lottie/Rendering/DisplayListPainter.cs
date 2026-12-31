@@ -64,7 +64,6 @@ internal sealed class DisplayListPainter
     {
         ReadOnlySpan<DisplayCommand> commands = list.Commands;
         Scan(commands);
-        bool subpixel = context.PushSubpixel(true); // Animated positions move smoothly rather than from pixel to pixel.
         Matrix3x2 toNode = Matrix3x2.Identity;
         float opacity = 1;
         int depth = 0;
@@ -185,8 +184,6 @@ internal sealed class DisplayListPainter
                     break;
             }
         }
-
-        context.PopSubpixel(subpixel);
     }
 
     /// <summary>

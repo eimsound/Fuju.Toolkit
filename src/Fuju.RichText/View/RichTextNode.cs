@@ -603,7 +603,6 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
             Direction = TextDirection.Auto,
             MaxWidth = textWidth,
             Wrapping = TextWrapping.Wrap,
-            PixelScale = pass.Grid.Scale,
         });
         _layout.AlignWidth = textWidth;
         float contentHeight = (float)_layout.TotalHeight;

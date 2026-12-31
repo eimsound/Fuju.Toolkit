@@ -212,14 +212,14 @@ public sealed class RatingNode : Layout
             if (rtl)
                 x = Bounds.Width - x - StarSize; // The stars start at the right edge; the caption follows them leftwards.
             Point origin = new(x, top);
-            context.FillPath(outlinePath, origin, 1, outline, snap: true);
+            context.FillPath(outlinePath, origin, 1, outline);
 
             double part = Math.Clamp(shown - i, 0, 1);
             if (part <= 0)
                 continue;
             if (part >= 1)
             {
-                context.FillPath(filledPath, origin, 1, filled, snap: true);
+                context.FillPath(filledPath, origin, 1, filled);
                 continue;
             }
 
@@ -228,7 +228,7 @@ public sealed class RatingNode : Layout
             float clipX = rtl ? x + StarSize - width : x;
             if (context.PushClip(new Rect(clipX, top, width, StarSize), default))
             {
-                context.FillPath(filledPath, origin, 1, filled, snap: true);
+                context.FillPath(filledPath, origin, 1, filled);
                 context.PopClip();
             }
         }

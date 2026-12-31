@@ -7,9 +7,8 @@ namespace Fuju.Maps;
 /// <remarks>
 /// Layers are drawn in the style's order, each tile's part cut to the tile's square, as maplibre-gl-js v6.22.0 cuts each
 /// tile with the stencil (src/webgl/draw/draw_fill.ts, draw_line.ts); circles and labels are not cut
-/// (draw_circle.ts). Consecutive layers that are cut share one clip per tile, as tiles do not overlap. With no bearing
-/// the squares' edges are snapped to device pixels, so neighbouring tiles meet without a seam; under a bearing they are
-/// grown by half a pixel.
+/// (draw_circle.ts). Consecutive layers that are cut share one clip per tile, as tiles do not overlap. The squares
+/// are grown by half a pixel, so that an edge that falls inside a pixel shows no seam between neighbouring tiles.
 /// </remarks>
 internal sealed class MapRenderer
 {
@@ -291,16 +290,14 @@ internal sealed class MapRenderer
         return (new Point((float)x, (float)y), (float)(tileWorld / TileClip.Extent));
     }
 
+    /// <summary>A tile's square as what is drawn is cut to it: half a pixel larger on each side.</summary>
     private Rect SquareRect(TileId square, int wrap, float deviceScale, bool turned)
     {
         (Point origin, float scale) = Place(square, wrap);
         float size = scale * TileClip.Extent;
-        if (turned)
-            return new Rect(origin.X - 0.5f, origin.Y - 0.5f, size + 1, size + 1);
-        float s = deviceScale > 0 ? deviceScale : 1;
-        float x0 = MathF.Round(origin.X * s) / s, y0 = MathF.Round(origin.Y * s) / s;
-        float x1 = MathF.Round((origin.X + size) * s) / s, y1 = MathF.Round((origin.Y + size) * s) / s;
-        return new Rect(x0, y0, x1 - x0, y1 - y0);
+        // Upright, half a device pixel is the least that leaves every pixel whole in one tile; turned, a pixel's corners reach further.
+        float grow = turned || deviceScale <= 0 ? 0.5f : 0.5f / deviceScale;
+        return new Rect(origin.X - grow, origin.Y - grow, size + (2 * grow), size + (2 * grow));
     }
 
     private void PaintClipped(PaintContext context, int first, int end)

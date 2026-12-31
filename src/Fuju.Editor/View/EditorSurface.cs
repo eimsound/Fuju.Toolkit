@@ -221,7 +221,7 @@ internal sealed class EditorSurface : Layout
                 return;
             Color color = context.Theme.Get(EditorTokens.Caret);
             Color shown = editor.CaretVisible ? color : color.WithAlpha(0);
-            float width = MathF.Max(1, MathF.Round(2 * context.Scale) / context.Scale);
+            const float width = 2;
             EditorModel model = editor.Model;
             editor.Surface.VisibleRows(out int first, out int last);
             for (int i = 0; i < model.Selections.Count; i++)

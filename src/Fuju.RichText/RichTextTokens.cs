@@ -60,6 +60,6 @@ public static class RichTextTokens
     /// <summary>How far each list level indents, the marker standing in it. Ours: room for "10." in body text, as Fuju.Markdown's marker column.</summary>
     public const float ListIndent = 24;
 
-    /// <summary>The caret's width. Ours: 2 device pixels' worth, rounded, as Fuju.Editor draws its caret.</summary>
+    /// <summary>The caret's width. Ours: that of Fuju.Editor's caret.</summary>
     public const float CaretWidth = 2;
 }

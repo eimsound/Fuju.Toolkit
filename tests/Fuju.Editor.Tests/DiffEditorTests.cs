@@ -98,7 +98,7 @@ public sealed class DiffEditorTests
         Assert.AreEqual(style.Size, editor.FontSize);
         Assert.IsTrue(float.IsFinite(first.Height) && first.Height > 0);
         Assert.AreEqual(editor.LineHeight, first.Height);
-        Assert.AreEqual(first.Height, second.Y - first.Y);
+        Assert.AreEqual(first.Height, second.Y - first.Y, 0.001f);
         ui.Audit();
     }
 

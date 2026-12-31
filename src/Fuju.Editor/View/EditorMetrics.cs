@@ -47,7 +47,7 @@ internal static class EditorMetrics
         }
 
         // Ours: leave room between rows when a custom style omits its line height.
-        float height = style.LineHeight > 0 ? MathF.Max(style.LineHeight, ascent + descent) : MathF.Ceiling((ascent + descent) * 1.35f);
+        float height = style.LineHeight > 0 ? MathF.Max(style.LineHeight, ascent + descent) : (ascent + descent) * 1.35f;
         SetFont(text);
         if (other is not null)
             SetFont(other);

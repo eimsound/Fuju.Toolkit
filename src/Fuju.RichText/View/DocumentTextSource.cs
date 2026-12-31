@@ -316,7 +316,7 @@ internal sealed class DocumentTextSource : TextSource
         TextStyle style = StyleOf(format);
         float size = style.Size > 0 ? style.Size : 14;
         // The type ramp's line height (body 20 on 14), or where a style gives none, Ours: 4/3 of the size.
-        float single = float.IsFinite(style.LineHeight) && style.LineHeight > 0 ? style.LineHeight : MathF.Round(size * 4 / 3);
+        float single = float.IsFinite(style.LineHeight) && style.LineHeight > 0 ? style.LineHeight : size * 4 / 3;
         float multiple = float.IsFinite(format.LineSpacing) && format.LineSpacing > 0 ? format.LineSpacing : 1;
         return single * multiple;
     }
