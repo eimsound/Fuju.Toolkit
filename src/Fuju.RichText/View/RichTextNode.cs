@@ -631,6 +631,19 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
         SetMetrics(new Point(0, (float)_top), _viewport, new Size(_viewport.Width, (float)_layout.TotalHeight));
 
     /// <inheritdoc/>
+    protected override Action HoldPlace()
+    {
+        (double top, bool reveal) = (_top, _revealPending);
+        return () =>
+        {
+            if (top == _top && reveal == _revealPending)
+                return;
+            (_top, _revealPending) = (top, reveal);
+            InvalidateLayout();
+        };
+    }
+
+    /// <inheritdoc/>
     protected override void ScrollByCore(float dx, float dy) => ScrollToTop(_top + dy);
 
     /// <inheritdoc/>

@@ -196,9 +196,8 @@ public sealed partial class DiffEditorNode : Layout
         children[0].Place(0, 0);
         if (_reveal != RevealTarget.None && _active.Text.IsReady && size.Height > 0)
         {
-            RevealTarget target = _reveal;
-            _reveal = RevealTarget.None;
-            if (target == RevealTarget.End)
+            // The request stands until it is painted: a container may try another size first (LayoutChild.MeasureTrial).
+            if (_reveal == RevealTarget.End)
                 _scroll.ScrollTo(0, _scroll.MaxScrollOffset.Y);
             else
             {
@@ -283,7 +282,10 @@ public sealed partial class DiffEditorNode : Layout
             if (owner._style != context.Theme.Get(EditorTokens.Text))
                 InvalidateLayout();
             if (owner._original.Text.IsReady)
+            {
+                owner._reveal = RevealTarget.None;
                 owner.PaintRows(context);
+            }
         }
     }
 }

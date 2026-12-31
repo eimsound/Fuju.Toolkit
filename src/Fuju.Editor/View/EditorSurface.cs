@@ -217,6 +217,7 @@ internal sealed class EditorSurface : Layout
         /// <inheritdoc/>
         protected override void PaintContent(PaintContext context)
         {
+            editor.OnPainting();
             if (!editor.CaretShown)
                 return;
             Color color = context.Theme.Get(EditorTokens.Caret);

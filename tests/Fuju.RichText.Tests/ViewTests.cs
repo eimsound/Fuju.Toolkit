@@ -318,10 +318,10 @@ public sealed class ViewTests
             Assert.IsFalse(document.GetFormatAt(5).Bold);
             Assert.AreSame(editor, ui.FocusedNode, "the editor keeps the keyboard");
             Assert.AreEqual(true, ui.FindAccessible(SemanticRole.Button, "Bold").Toggled);
-
             Node toolbar = ui.FindByRole(SemanticRole.Button, "Bold").Parent!;
             foreach (Node child in toolbar.Children)
                 Assert.IsTrue(child.Bounds.Height > 0, "the lines between the groups show");
+
             ui.Click(ui.FindByRole(SemanticRole.Button, "Bulleted list"));
             Assert.AreEqual(ListKind.Bullet, document.GetParagraphFormat(0).List);
             ui.Click(ui.FindByRole(SemanticRole.Button, "Center"));
@@ -359,7 +359,6 @@ public sealed class ViewTests
     }
 
     [TestMethod]
-    [TestMethod]
     public void AnApplicationsKeyHandlerPastesFilesThatTheEditorLeavesAlone()
     {
         var document = new RichTextDocument("ab");
@@ -390,6 +389,7 @@ public sealed class ViewTests
         }));
     }
 
+    [TestMethod]
     public void CopyThenPasteKeepsTheFormatsThroughTheClipboard()
     {
         var document = new RichTextDocument("ab");
@@ -403,6 +403,30 @@ public sealed class ViewTests
             Assert.AreEqual("abab", document.Text);
             Assert.IsTrue(document.GetFormatAt(2).Italic);
             Assert.IsFalse(document.GetFormatAt(3).Italic);
+        });
+    }
+
+    [TestMethod]
+    public void AContainerThatTriesAnotherSizeFirstMovesNeitherTheTextNorTheCaretOutOfView()
+    {
+        var document = new RichTextDocument(string.Join('\n', Enumerable.Range(0, 100).Select(i => $"line {i}")));
+        RichTextNode? editor = null;
+        Hug? hug = null;
+        TestApp.Run(() => hug = new Hug(editor = RichEditBox(document).AccessibleName("Text")), ui =>
+        {
+            ui.Focus(editor!);
+            editor!.ScrollTo(0, 500);
+            ui.RunUntilIdle();
+            Assert.AreEqual(500, editor.ScrollTop);
+            hug!.Relayout();
+            ui.RunUntilIdle();
+            Assert.AreEqual(500, editor.ScrollTop, "the place it was scrolled to");
+
+            editor.Select(document.Length, document.Length);
+            hug.Relayout();
+            ui.RunUntilIdle();
+            Rect caret = editor.CaretBox(new TextPosition(document.Length));
+            Assert.IsTrue(caret.Y >= 0 && caret.Y + caret.Height <= editor.Bounds.Height, $"the caret at {caret} in {editor.Bounds}");
         });
     }
 

@@ -61,6 +61,20 @@ public sealed class DiffEditorTests
     }
 
     [TestMethod]
+    public void AContainerThatTriesAnotherSizeFirstKeepsTheChangeGoneToInView()
+    {
+        string body = string.Concat(Enumerable.Range(0, 100).Select(i => $"line {i}\n"));
+        var view = DiffEditor(body + "old", body + "new").AccessibleName("Changes");
+        var hug = new Hug(view);
+        using var ui = UITest.Mount(() => hug);
+        view.NextChange();
+        hug.Relayout();
+        ui.RunUntilIdle();
+        Rect line = Line(ui, view, "old"), bounds = UITest.BoundsOf(view);
+        Assert.IsTrue(line.Y >= bounds.Y && line.Y + line.Height <= bounds.Y + bounds.Height, $"{line} in {bounds}");
+    }
+
+    [TestMethod]
     public void LeavingTheComparisonRepaintsTheSelectionWithoutClearingIt()
     {
         var view = DiffEditor("old", "new").AccessibleName("Changes").Height(120);

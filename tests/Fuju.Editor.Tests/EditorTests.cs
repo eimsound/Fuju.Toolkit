@@ -679,6 +679,32 @@ public sealed class EditorTests
     }
 
     [TestMethod]
+    public void AContainerThatTriesAnotherSizeFirstMovesNeitherTheTextNorTheCaretOutOfView()
+    {
+        var document = new CodeDocument(string.Join('\n', Enumerable.Range(0, 100).Select(i => $"line {i}")));
+        CodeEditorNode? editor = null;
+        Hug? hug = null;
+        TestApp.Run(() => hug = new Hug(editor = CodeEditor(document)), ui =>
+        {
+            ui.Focus(editor!);
+            editor!.ScrollView.ScrollTo(0, 500);
+            hug!.Relayout();
+            ui.RunUntilIdle();
+            Assert.AreEqual(500, editor.ScrollView.ScrollOffset.Y, "the place it was scrolled to");
+
+            editor.RevealCaretLater();
+            hug.Relayout();
+            ui.RunUntilIdle();
+            Assert.IsTrue(editor.ScrollView.ScrollOffset.Y <= 5, $"the caret on the first line, scrolled to {editor.ScrollView.ScrollOffset.Y}");
+
+            editor.ScrollView.ScrollTo(0, 500);
+            hug.Relayout();
+            ui.RunUntilIdle();
+            Assert.AreEqual(500, editor.ScrollView.ScrollOffset.Y, "a caret once shown does not hold the view");
+        });
+    }
+
+    [TestMethod]
     public void WrappedLinesTakeSeveralRows()
     {
         var document = new CodeDocument(string.Join(' ', Enumerable.Repeat("word", 60)) + "\nnext");

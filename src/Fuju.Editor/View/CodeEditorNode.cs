@@ -40,6 +40,9 @@ public sealed partial class CodeEditorNode : Layout
     private float _ascent = 14 * 0.8f;
     private float _descent = 14 * 0.2f;
     private bool _revealPending;
+
+    // Where a layout scrolled to show the caret, and the view it did so in, until that is painted.
+    private (Size Viewport, Point Offset)? _revealed;
     private int _bracket = -1, _bracketMatch = -1;
 
     internal CodeEditorNode(CodeDocument document)
@@ -596,6 +599,7 @@ public sealed partial class CodeEditorNode : Layout
     internal void RevealCaretLater()
     {
         _revealPending = true;
+        _revealed = null;
         _surface.Relayout();
     }
 
@@ -603,9 +607,25 @@ public sealed partial class CodeEditorNode : Layout
     internal void RevealCaret()
     {
         _revealPending = true;
+        _revealed = null;
         RevealIfPending();
+        OnPainting();
     }
 
+    /// <summary>The caret has been brought into view for good: a layout after this leaves the view where it is.</summary>
+    internal void OnPainting()
+    {
+        if (_revealed is null)
+            return;
+        _revealed = null;
+        _revealPending = false;
+    }
+
+    /// <summary>
+    /// Scrolls the caret into view in a layout, if that was asked for. The request stands until the frame is painted: a
+    /// container may try the editor at another size first, and the view then goes back to where it was
+    /// (<see cref="LayoutChild.MeasureTrial"/>).
+    /// </summary>
     internal void RevealIfPending()
     {
         if (!_revealPending || !IsMounted)
@@ -613,9 +633,10 @@ public sealed partial class CodeEditorNode : Layout
         Size viewport = _scroll.ViewportSize;
         if (viewport.Height <= 0)
             return;
-        _revealPending = false;
-        int row = RowAndX(_model.ShownPrimary.Caret, out float x);
         Point offset = _scroll.ScrollOffset;
+        if (_revealed == (viewport, offset))
+            return;
+        int row = RowAndX(_model.ShownPrimary.Caret, out float x);
         float top = RowTop(row);
         float y = offset.Y;
         if (top < y)
@@ -635,6 +656,8 @@ public sealed partial class CodeEditorNode : Layout
 
         if (y != offset.Y || sx != offset.X)
             _scroll.ScrollTo(MathF.Max(0, sx), MathF.Max(0, y));
+        _revealed = (viewport, _scroll.ScrollOffset);
+        _surface.InvalidateCarets();
     }
 
     // ---- Layout ----
@@ -680,6 +703,8 @@ public sealed partial class CodeEditorNode : Layout
             }
         }
 
+        if (_revealed is not null)
+            RevealIfPending(); // The surface asks as it is laid out, which it is not again when only its place was put back.
         return size;
     }
 
