@@ -62,7 +62,7 @@ internal static class ChartTable
                     double v = data.Series[r].Values[0];
                     names[r] = data.Series[r].Name;
                     amounts[r] = format(v);
-                    shares[r] = ChartScale.Share(total > 0 ? v / total : 0, strings, locale);
+                    shares[r] = ChartScale.Share(total > 0 ? v / total : 0, locale);
                 }
 
                 columns.Add(Column(options.XTitle ?? strings.CategoryHeader, names, numeric: false));

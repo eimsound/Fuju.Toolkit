@@ -47,6 +47,7 @@ public sealed class ScaleTests
         Assert.AreEqual("9,999", ChartScale.Compact(9_999, Strings, English));
         Assert.AreEqual("10K", ChartScale.Compact(10_000, Strings, English));
         Assert.AreEqual("12.9K", ChartScale.Compact(12_900, Strings, English));
+        Assert.AreEqual("1M", ChartScale.Compact(999_960, Strings, English));
         Assert.AreEqual("4.2M", ChartScale.Compact(4_200_000, Strings, English));
         Assert.AreEqual("-25K", ChartScale.Compact(-25_000, Strings, English));
     }
@@ -79,12 +80,13 @@ public sealed class ScaleTests
         Assert.AreEqual("12,9 Mio.", Compact(12_900_000, "de-DE").Replace('\u00a0', ' '));
         Assert.AreEqual("12.900", Compact(12_900, "de-DE"), "German has no short thousand.");
         Assert.AreEqual("1.3万", Compact(12_900, "zh-CN"));
+        Assert.AreEqual("1290万", Compact(12_900_000, "zh-CN"));
         Assert.AreEqual("2.5亿", Compact(250_000_000, "zh-CN"));
-        Assert.AreEqual("2000 M", Compact(2_000_000_000, "es-ES").Replace(".", "").Replace('\u00a0', ' '));
+        Assert.AreEqual("2000 M", Compact(2_000_000_000, "es-ES").Replace('\u00a0', ' '));
         Assert.AreEqual("20 mil M", Compact(20_000_000_000, "es-ES").Replace('\u00a0', ' '));
         Assert.AreEqual("١٠ آلاف", Compact(10_000, "ar-EG").Replace('\u00a0', ' '));
         Assert.AreEqual("٢٠ ألف", Compact(20_000, "ar-EG").Replace('\u00a0', ' '));
-        Assert.AreEqual("%46", ChartScale.Share(0.46, Words("tr-TR"), new UiLocale("tr-TR")));
+        Assert.AreEqual("%46", ChartScale.Share(0.46, new UiLocale("tr-TR")));
 
         var custom = new ChartStrings { CompactSuffixes = [" thousand"] };
         Assert.AreEqual("12.9 thousand", ChartScale.Compact(12_900, custom, English));
@@ -106,12 +108,15 @@ public sealed class ScaleTests
     {
         double day = new DateTime(2026, 4, 3).Ticks / (double)TimeSpan.TicksPerDay;
         var chinese = new UiLocale("zh-Hans", "zh-CN", use24HourClock: true);
-        Assert.AreEqual("2026年4月3日", ChartScale.Time(day, day + 3, 4, chinese).Labels[0]);
+        Assert.AreEqual("4月3日", ChartScale.Time(day, day + 3, 4, chinese).Labels[0]);
         Assert.AreEqual("14:00", ChartScale.Time(day + (14 / 24.0), day + (17 / 24.0), 4, chinese).Labels[0]);
+        Assert.AreEqual("14:00:05", ChartScale.Time(day + (50_405 / 86400.0), day + (50_420 / 86400.0), 3, chinese).Labels[0]);
+        Assert.AreEqual("2026年5月", ChartScale.Time(day, day + 120, 5, chinese).Labels[0]);
+        Assert.AreEqual("May 2026", ChartScale.Time(day, day + 120, 5, new UiLocale("en-US")).Labels[0]);
         Assert.AreEqual("03/04/2026", ChartScale.TimeLabel(day, new UiLocale("en", "en-GB")));
 
         // 6 April 2026 is a Monday, 5 April a Sunday.
-        Assert.AreEqual("Apr 5, 2026", ChartScale.Time(day, day + 28, 5, new UiLocale("en-US")).Labels[0]);
-        Assert.AreEqual("6 Apr 2026", ChartScale.Time(day, day + 28, 5, new UiLocale("en", "en-GB")).Labels[0]);
+        Assert.AreEqual("Apr 5", ChartScale.Time(day, day + 28, 5, new UiLocale("en-US")).Labels[0]);
+        Assert.AreEqual("6 Apr", ChartScale.Time(day, day + 28, 5, new UiLocale("en", "en-GB")).Labels[0]);
     }
 }

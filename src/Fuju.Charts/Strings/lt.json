@@ -30,6 +30,5 @@
   "ListSeparator": ", ",
   "XHeader": "X",
   "YHeader": "Y",
-  "Percent": "{number} %",
   "CompactUnits": "3: tūkst.|6: mln.|9: mlrd.|12: trln."
 }

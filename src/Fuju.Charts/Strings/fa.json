@@ -26,6 +26,5 @@
   "ListSeparator": "، ",
   "XHeader": "X",
   "YHeader": "Y",
-  "Percent": "{number}%",
   "CompactUnits": "3: هزار|6: میلیون|9: میلیارد|12: تریلیون"
 }

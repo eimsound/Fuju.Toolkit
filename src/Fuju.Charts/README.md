@@ -84,7 +84,7 @@ screen too. The numbers and dates they write follow the region: 12,900 is `12.9K
 Chinese one, and a table in Germany reads `2.500,5`. A chart with a format of its own can take the locale to do the same:
 
 ```csharp
-ColumnChart(sales).Format((value, locale) => value.ToString("N1", locale.Numbers) + " t")
+ColumnChart(sales).Format((value, locale) => locale.FormatNumber(value, "N1") + " t")
 ```
 
 To change one of the words, name it `Fuju.Charts.` and its `ChartStrings` property in the application's string table:

@@ -177,7 +177,7 @@ public static class ChartsUI
 
     /// <summary>
     /// Writes values with a format of the application's that follows the chart's language and region:
-    /// <c>.Format((v, locale) =&gt; v.ToString("N0", locale.Numbers) + " km")</c>.
+    /// <c>.Format((v, locale) =&gt; locale.FormatNumber(v, "N0") + " km")</c>.
     /// </summary>
     public static ChartNode Format(this ChartNode chart, Func<double, UiLocale, string> format)
     {

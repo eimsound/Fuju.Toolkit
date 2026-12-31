@@ -28,6 +28,5 @@
   "ListSeparator": ", ",
   "XHeader": "X",
   "YHeader": "Y",
-  "Percent": "{number}%",
   "CompactUnits": "3: χιλ.|6: εκ.|9: δισ.|12: τρισ."
 }

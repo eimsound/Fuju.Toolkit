@@ -28,6 +28,5 @@
   "ListSeparator": ", ",
   "XHeader": "X",
   "YHeader": "Y",
-  "Percent": "{number} %",
   "CompactUnits": "6: Mio.|9: Mrd.|12: Bio."
 }

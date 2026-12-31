@@ -18,7 +18,6 @@ public sealed class ChartStrings
     private readonly CompositeFormat? _part;
     private readonly CompositeFormat? _share;
     private readonly CompositeFormat? _xy;
-    private readonly CompositeFormat? _percent;
     private static readonly double[] s_thousands = [1e3, 1e6, 1e9, 1e12];
     private IReadOnlyList<string>? _suffixes;
     private CompactUnit[]? _units;
@@ -185,13 +184,6 @@ public sealed class ChartStrings
         }
     }
 
-    /// <summary>A percentage, with the number as <c>{0}</c> (<c>"{0}%"</c>).</summary>
-    public string Percent
-    {
-        get => _percent?.Format ?? _text.Percent("{0}");
-        init => _percent = CompositeFormat.Parse(value);
-    }
-
     /// <summary>The units numbers are compacted in, from the smallest.</summary>
     internal CompactUnit[] Units => _units ??= _suffixes is { } suffixes
         ? [.. suffixes.Take(s_thousands.Length).Select((suffix, i) => new CompactUnit(s_thousands[i], s_thousands[i], suffix, null))]
@@ -214,11 +206,11 @@ public sealed class ChartStrings
 
     internal string FormatSummary(int count, string names, UiLocale locale) => _summary is { } format
         ? string.Format(locale.Numbers, format, count, names)
-        : _text.Summary(count, locale.Number(count, "0"), names);
+        : _text.Summary(count, locale.FormatNumber(count, "0"), names);
 
     internal string FormatPartsSummary(int count, string names, string total, UiLocale locale) => _partsSummary is { } format
         ? string.Format(locale.Numbers, format, count, names, total)
-        : _text.PartsSummary(count, locale.Number(count, "0"), names, total);
+        : _text.PartsSummary(count, locale.FormatNumber(count, "0"), names, total);
 
     internal string FormatRange(string first, string last) =>
         _range is { } format ? string.Format(null, format, first, last) : _text.Range(first, last);
@@ -231,9 +223,6 @@ public sealed class ChartStrings
 
     internal string FormatAmountAndShare(string amount, string share) =>
         _share is { } format ? string.Format(null, format, amount, share) : _text.AmountAndShare(amount, share);
-
-    internal string FormatPercent(string number) =>
-        _percent is { } format ? string.Format(null, format, number) : _text.Percent(number);
 
     internal string FormatTitled(string? title, string value) => string.IsNullOrEmpty(title) ? value
         : _xy is { } format ? string.Format(null, format, title, value) : _text.TitledValue(title, value);

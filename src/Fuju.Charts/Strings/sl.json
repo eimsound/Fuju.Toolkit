@@ -32,6 +32,5 @@
   "ListSeparator": ", ",
   "XHeader": "X",
   "YHeader": "Y",
-  "Percent": "{number} %",
   "CompactUnits": "3: tis.|6: mio.|9: mrd.|12: bil."
 }

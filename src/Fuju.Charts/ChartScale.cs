@@ -129,19 +129,20 @@ internal static class ChartScale
         {
             string format = "N" + Decimals(step).ToString(CultureInfo.InvariantCulture);
             for (int i = 0; i < labels.Length; i++)
-                labels[i] = locale.Number(values[i], format);
+                labels[i] = locale.FormatNumber(values[i], format);
             return labels;
         }
 
-        string compactFormat = "N" + Decimals(step / unit.Size).ToString(CultureInfo.InvariantCulture);
+        // Four digits before a unit are not grouped (1290万), as CLDR's compact forms ask.
+        string compactFormat = (largest / unit.Size < 10_000 ? "F" : "N") + Decimals(step / unit.Size).ToString(CultureInfo.InvariantCulture);
         for (int i = 0; i < labels.Length; i++)
-            labels[i] = values[i] == 0 ? locale.Number(0, "N0") : locale.Number(values[i] / unit.Size, compactFormat) + unit.SuffixOf(values[i] / unit.Size, locale);
+            labels[i] = values[i] == 0 ? locale.FormatNumber(0, "N0") : locale.FormatNumber(values[i] / unit.Size, compactFormat) + unit.SuffixOf(values[i] / unit.Size, locale);
         return labels;
     }
 
     /// <summary>A value in full (<c>1,284</c>, <c>3.25</c>): digit grouping and at most two decimals.</summary>
     public static string Full(double value, UiLocale locale) =>
-        double.IsNaN(value) ? "" : locale.Number(value, "#,0.##");
+        double.IsNaN(value) ? "" : locale.FormatNumber(value, "#,0.##");
 
     /// <summary>A value as the method's figures read it: in full under 10,000, compact above (<c>12.9K</c>, <c>4.2M</c>).</summary>
     public static string Compact(double value, ChartStrings strings, UiLocale locale)
@@ -150,12 +151,17 @@ internal static class ChartScale
         if (double.IsNaN(value) || magnitude < CompactFrom || UnitOf(magnitude, strings) is not { } unit)
             return Full(value, locale);
         double number = Math.Round(value / unit.Size, 1, MidpointRounding.AwayFromZero);
-        return locale.Number(number, "#,0.#") + unit.SuffixOf(number, locale);
+        if (UnitOf(Math.Abs(number) * unit.Size, strings) is { } reached && reached.Size > unit.Size)
+        {
+            unit = reached; // Rounded, it reaches the next unit: 999,960 is 1M, not 1000K.
+            number = Math.Round(value / unit.Size, 1, MidpointRounding.AwayFromZero);
+        }
+
+        return locale.FormatNumber(number, Math.Abs(number) < 10_000 ? "0.#" : "#,0.#") + unit.SuffixOf(number, locale);
     }
 
     /// <summary>A share of a whole as a whole percentage (<c>46%</c>).</summary>
-    public static string Share(double share, ChartStrings strings, UiLocale locale) =>
-        strings.FormatPercent(locale.Number(share * 100, "0"));
+    public static string Share(double share, UiLocale locale) => locale.FormatNumber(share, "P0");
 
     /// <summary>The largest unit a magnitude reaches, if any.</summary>
     private static CompactUnit? UnitOf(double magnitude, ChartStrings strings)
@@ -294,8 +300,8 @@ internal static class ChartScale
         {
             TimeUnit.Second => info.LongTimePattern,
             TimeUnit.Minute or TimeUnit.Hour => info.ShortTimePattern,
-            TimeUnit.Day => dates.AbbreviatedDatePattern,
-            TimeUnit.Month => info.YearMonthPattern.Replace("MMMM", "MMM", StringComparison.Ordinal),
+            TimeUnit.Day => dates.AbbreviatedMonthDayPattern,
+            TimeUnit.Month => dates.AbbreviatedYearMonthPattern,
             _ => "yyyy",
         };
     }

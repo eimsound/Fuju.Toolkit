@@ -26,6 +26,5 @@
   "ListSeparator": ", ",
   "XHeader": "X",
   "YHeader": "Y",
-  "Percent": "{number}%",
   "CompactUnits": "3: rb|6: jt|9: M|12: T"
 }

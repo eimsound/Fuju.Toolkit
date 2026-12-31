@@ -91,7 +91,7 @@ public sealed class MapStrings
     private string FormatPosition(LngLat position, UiLocale locale)
     {
         double lat = position.Latitude, lng = position.Longitude;
-        (string latitude, string longitude) = (locale.Number(Math.Abs(lat), "0.##"), locale.Number(Math.Abs(lng), "0.##"));
+        (string latitude, string longitude) = (locale.FormatNumber(Math.Abs(lat), "0.##"), locale.FormatNumber(Math.Abs(lng), "0.##"));
         (string northSouth, string eastWest) = (lat >= 0 ? North : South, lng >= 0 ? East : West);
         return _position is { } format
             ? string.Format(null, format, latitude, northSouth, longitude, eastWest)
@@ -100,7 +100,7 @@ public sealed class MapStrings
 
     internal string FormatCamera(MapCamera camera, UiLocale locale)
     {
-        (string zoom, string centre) = (locale.Number(camera.Zoom, "0.#"), FormatPosition(camera.Center, locale));
+        (string zoom, string centre) = (locale.FormatNumber(camera.Zoom, "0.#"), FormatPosition(camera.Center, locale));
         return _camera is { } format ? string.Format(null, format, zoom, centre) : _text.Camera(zoom, centre);
     }
 }

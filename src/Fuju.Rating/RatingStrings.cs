@@ -60,13 +60,13 @@ public sealed class RatingStrings
 
     internal string FormatRating(double rating, int maxRating, UiLocale locale)
     {
-        (string value, string stars) = (locale.Number(rating, "0.##"), locale.Number(maxRating, "0"));
+        (string value, string stars) = (locale.FormatNumber(rating, "0.##"), locale.FormatNumber(maxRating, "0"));
         return _rating is { } format ? string.Format(null, format, value, stars) : _text.Rating(value, stars);
     }
 
     internal string FormatPlaceholder(double placeholder, int maxRating, UiLocale locale)
     {
-        (string value, string stars) = (locale.Number(placeholder, "0.##"), locale.Number(maxRating, "0"));
+        (string value, string stars) = (locale.FormatNumber(placeholder, "0.##"), locale.FormatNumber(maxRating, "0"));
         return _placeholder is { } format ? string.Format(null, format, value, stars) : _text.Placeholder(value, stars);
     }
 }

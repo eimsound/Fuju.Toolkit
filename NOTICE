@@ -2,7 +2,7 @@ Fuju.Toolkit
 Copyright 2026 Tryanks
 
 Fuju.Charts contains data from the Unicode Common Locale Data Repository 48 (https://cldr.unicode.org): the units of
-large numbers and the percent patterns in its Strings directory, under this licence:
+large numbers in its Strings directory, under this licence:
 
 UNICODE LICENSE V3
 

@@ -38,7 +38,7 @@ internal readonly struct Wording<T>(T strings, UiLocale locale)
     public readonly UiLocale Locale = locale;
 }
 
-/// <summary>The locale of a node, and numbers as its region writes them.</summary>
+/// <summary>The locale of a node.</summary>
 internal static class ComponentLocale
 {
     extension(Node node)
@@ -46,8 +46,4 @@ internal static class ComponentLocale
         /// <summary>The node's locale, or, before it is mounted, that of the scope that makes it.</summary>
         public UiLocale CurrentLocale => node.IsMounted ? UiLocale.At(node) : UiLocale.Current;
     }
-
-    /// <summary>A number with the region's separators and digits.</summary>
-    public static string Number(this UiLocale locale, double value, string format) =>
-        locale.Dates.LocalizeDigits(value.ToString(format, locale.Numbers));
 }

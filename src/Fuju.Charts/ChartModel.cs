@@ -282,7 +282,7 @@ internal sealed class ChartModel
                 compact = new string[seriesCount];
                 for (int s = 0; s < seriesCount; s++)
                 {
-                    shares[s] = ChartScale.Share(total > 0 ? values[s][0] / total : 0, strings, locale);
+                    shares[s] = ChartScale.Share(total > 0 ? values[s][0] / total : 0, locale);
                     compact[s] = ChartScale.Compact(values[s][0], strings, locale);
                 }
 

@@ -107,8 +107,8 @@ public sealed partial class EditorStrings
 
     internal string FormatMatchOf(int index, int count, bool more, UiLocale locale) =>
         _matchOf is { } format
-            ? string.Format(null, format, locale.Number(index, "0"), Total(count, more, locale))
-            : _text.MatchOf(locale.Number(index, "0"), Total(count, more, locale));
+            ? string.Format(null, format, locale.FormatNumber(index, "0"), Total(count, more, locale))
+            : _text.MatchOf(locale.FormatNumber(index, "0"), Total(count, more, locale));
 
     internal string FormatMatchCount(int count, bool more, UiLocale locale) =>
         _matchCount is { } format
@@ -117,8 +117,8 @@ public sealed partial class EditorStrings
 
     internal string FormatGoToLineRange(int lines, UiLocale locale) =>
         _goToLineRange is { } format
-            ? string.Format(null, format, locale.Number(lines, "0"))
-            : _text.GoToLineRange(locale.Number(1, "0"), locale.Number(lines, "0"));
+            ? string.Format(null, format, locale.FormatNumber(lines, "0"))
+            : _text.GoToLineRange(locale.FormatNumber(1, "0"), locale.FormatNumber(lines, "0"));
 
-    private static string Total(int count, bool more, UiLocale locale) => locale.Number(count, "0") + (more ? "+" : "");
+    private static string Total(int count, bool more, UiLocale locale) => locale.FormatNumber(count, "0") + (more ? "+" : "");
 }
