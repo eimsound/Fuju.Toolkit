@@ -65,7 +65,7 @@ internal sealed class EditorSurface : Layout
         _carets.InvalidatePaint();
     }
 
-    public void OnTextChanged(in DocumentChange change)
+    public void OnTextChanged()
     {
         InvalidateOwnLayout();
         InvalidateChunks();
@@ -220,13 +220,13 @@ internal sealed class EditorSurface : Layout
             if (!editor.CaretShown)
                 return;
             Color color = context.Theme.Get(EditorTokens.Caret);
-            Color shown = editor.CaretVisible && !editor.Model.IsComposing ? color : color.WithAlpha(0);
+            Color shown = editor.CaretVisible ? color : color.WithAlpha(0);
             float width = MathF.Max(1, MathF.Round(2 * context.Scale) / context.Scale);
-            IReadOnlyList<EditorSelection> selections = editor.Model.Selections;
+            EditorModel model = editor.Model;
             editor.Surface.VisibleRows(out int first, out int last);
-            for (int i = 0; i < selections.Count; i++)
+            for (int i = 0; i < model.Selections.Count; i++)
             {
-                int row = editor.RowAndX(selections[i].Caret, out float x);
+                int row = editor.RowAndX(model.ShownSelection(i).Caret, out float x);
                 if (row < first || row > last)
                     continue;
                 context.FillRectKeepingPlace(new Rect(CodeEditorNode.TextPadding + x - (width / 2), editor.RowTop(row), width, editor.LineHeight), shown);

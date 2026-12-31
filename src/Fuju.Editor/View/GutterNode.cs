@@ -70,7 +70,8 @@ internal sealed class GutterNode : Node
         CodeDocument document = _editor.Model.Document;
         float scrollY = _editor.ScrollView.ScrollOffset.Y;
         float right = Bounds.Width - CodeEditorNode.GutterPadding;
-        IReadOnlyList<EditorSelection> selections = _editor.Model.Selections;
+        EditorModel model = _editor.Model;
+        DocumentTextSource source = _editor.Text.Source;
         _editor.Surface.VisibleRows(out int first, out int last);
         Span<ShapedGlyph> glyphs = stackalloc ShapedGlyph[10];
         if (context.PushClip(new Rect(0, 0, Bounds.Width, Bounds.Height), default))
@@ -82,7 +83,7 @@ internal sealed class GutterNode : Node
                     continue;
                 float top = _editor.RowTop(row) - scrollY;
                 if (!document.Diagnostics.IsEmpty)
-                    PaintDiagnostics(context, document, line, top);
+                    PaintDiagnostics(context, document, source.LineOf(line), top);
                 if (!_hasDigits)
                     continue;
                 int number = line + 1;
@@ -96,9 +97,9 @@ internal sealed class GutterNode : Node
                 }
 
                 bool isCurrent = false;
-                for (int i = 0; i < selections.Count; i++)
+                for (int i = 0; i < model.Selections.Count; i++)
                 {
-                    int caretLine = document.Rope.LineOf(selections[i].Caret);
+                    int caretLine = source.ParagraphOf(model.ShownSelection(i).Caret);
                     if (caretLine == line)
                     {
                         isCurrent = true;
@@ -155,6 +156,7 @@ internal sealed class GutterNode : Node
     {
         if (e.Button != PointerButton.Primary)
             return;
+        _editor.Model.CommitCompositionAsItStands();
         int line = LineAt(e.Position.Y);
         int anchor = (e.Modifiers & KeyModifiers.Shift) != 0 ? _editor.Model.LineOf(_editor.Model.Primary.Anchor) : line;
         _anchorLine = e.PointerType == PointerType.Touch ? -1 : anchor; // A finger's press is a tap; its drag pans.

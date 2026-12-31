@@ -75,7 +75,7 @@ public sealed class DocumentTests
         document.Replace(4, 7, "2\n2");
         Assert.AreEqual("one\n2\n2\nthree", document.Text);
         Assert.AreEqual(1, changes.Count);
-        Assert.AreEqual(new DocumentChange(4, 3, 3, 1, 0, 1, false, false), changes[0]);
+        Assert.AreEqual(new DocumentChange(4, 3, 3, 1, 0, 1, false), changes[0]);
         Assert.IsTrue(document.CanUndo);
         Assert.IsTrue(document.Undo());
         Assert.AreEqual("one\ntwo\nthree", document.Text);

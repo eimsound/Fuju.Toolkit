@@ -65,17 +65,57 @@ internal sealed class EditorText
     /// <summary>Everything about the layout changed: the font, the tab size, the wrap width. It is laid out afresh.</summary>
     public void Clear() => _layout.InvalidateAll();
 
-    /// <summary>Follows a change of the document: the lines it touched are laid out again, the others keep theirs.</summary>
-    public void OnChanged(in DocumentChange change)
+    /// <summary>
+    /// Follows a change of the document: the lines it touched are laid out again, the others keep theirs, and so does a
+    /// composition the change left in place.
+    /// </summary>
+    public void OnChanged(in DocumentChange change, Composition? composition)
     {
+        int composed = _source.ComposedParagraph, covered = _source.CoveredLines, added = _source.AddedParagraphs;
+        Show(composition);
         if (change.IsReset)
         {
             _layout.InvalidateAll();
             return;
         }
 
-        int local = change.Start - _source.ParagraphStart(change.FirstLine);
-        _layout.EditParagraphs(change.FirstLine, change.RemovedLines + 1, change.InsertedLines + 1, Math.Max(0, local));
+        int first = change.FirstLine, last = first + change.RemovedLines, moved = change.InsertedLines - change.RemovedLines;
+        if (composed >= 0 && last >= composed)
+        {
+            if (first >= composed + covered)
+            {
+                first += added;
+            }
+            else
+            {
+                // On the lines the composition is on: they are read from the document again.
+                first = Math.Min(first, composed);
+                int lines = Math.Max(last, composed + covered - 1) - first + 1;
+                _layout.EditParagraphs(first, lines + added, lines + moved + _source.AddedParagraphs, 0);
+                return;
+            }
+        }
+
+        _layout.EditParagraphs(first, change.RemovedLines + 1, change.InsertedLines + 1, change.Start - _source.Document.GetLineStart(change.FirstLine));
+    }
+
+    /// <summary>Shows what is composed now, the document unchanged.</summary>
+    public void OnComposed(Composition? composition)
+    {
+        int composed = _source.ComposedParagraph, covered = _source.CoveredLines;
+        Show(composition);
+        if (composed >= 0)
+            _layout.EditParagraphs(composed, 1, _source.ComposedParagraph >= 0 ? 1 : covered, 0);
+        else if (composition is not null)
+            _layout.EditParagraphs(_source.ComposedParagraph, _source.CoveredLines, 1, 0);
+    }
+
+    private void Show(Composition? composition)
+    {
+        if (composition is { } shown)
+            _source.Compose(shown);
+        else
+            _source.EndComposition();
     }
 
     /// <summary>Shapes the lines in a view (layout coordinates) and lays out what changed; whether the rows moved.</summary>

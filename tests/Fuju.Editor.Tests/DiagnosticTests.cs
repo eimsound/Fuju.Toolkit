@@ -295,7 +295,7 @@ public sealed class DiagnosticTests
         ui.Press(s_next);
         Assert.AreEqual(EditorSelection.At(0), editor.Selection);
         ui.Window.CompositionUpdate("汉", 1, 0);
-        Assert.AreEqual(1001, document.Diagnostics[0].Start, "Composed text moves the marks like other edits.");
+        Assert.AreEqual(1000, document.Diagnostics[0].Start, "Composed text is not in the document.");
         ui.Window.CompositionEnd();
         document.TrySetDiagnostics("check", document.Version, [new(1000, 1100, TextAnnotationKind.Error, "Long line")]);
         ui.Press(s_next);

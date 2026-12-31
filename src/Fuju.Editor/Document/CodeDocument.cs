@@ -20,6 +20,10 @@ namespace Fuju.Editor;
 /// deletions. <see cref="Replace"/> and <see cref="Insert"/> are steps of their own; setting <see cref="Text"/> clears
 /// the history.
 /// </para>
+/// <para>
+/// The document holds accepted text alone. What an input method composes shows in its own editor until it is entered,
+/// as one change and one undo step.
+/// </para>
 /// </remarks>
 public sealed partial class CodeDocument : Observable
 {
@@ -39,7 +43,7 @@ public sealed partial class CodeDocument : Observable
         _rope.Load(Normalize(text));
     }
 
-    /// <summary>Raised after each change, whoever made it (an editor, an input method's composition, or code).</summary>
+    /// <summary>Raised after each change, whoever made it (an editor, an undo, or code).</summary>
     public event Action<DocumentChange>? TextChanged;
 
     /// <summary>
@@ -62,7 +66,7 @@ public sealed partial class CodeDocument : Observable
             _undo.Clear();
             _redo.Clear();
             _coalesce = false;
-            var change = new DocumentChange(0, oldLength, _rope.Length, 0, oldBreaks, _rope.Breaks, false, true);
+            var change = new DocumentChange(0, oldLength, _rope.Length, 0, oldBreaks, _rope.Breaks, true);
             AdvanceVersion(change);
             Changed(ref _version);
             TextChanged?.Invoke(change);
@@ -224,11 +228,8 @@ public sealed partial class CodeDocument : Observable
 
         // From the last edit to the first, so that each change's offsets hold when it is reported.
         for (int i = edits.Length - 1; i >= 0; i--)
-            ApplyRaw(edits[i].Start, edits[i].End - edits[i].Start, edits[i].Text, false, last: i == 0);
+            ApplyRaw(edits[i].Start, edits[i].End - edits[i].Start, edits[i].Text, last: i == 0);
     }
-
-    /// <summary>Replaces a range without recording it: an input method's composition, shown until it ends.</summary>
-    internal void ApplyComposition(int start, int length, ReadOnlySpan<char> text) => ApplyRaw(start, length, text, true, true);
 
     /// <summary>Takes the last step off the undo history and reverts it.</summary>
     internal bool UndoStep(out UndoStep? step)
@@ -258,7 +259,7 @@ public sealed partial class CodeDocument : Observable
         for (int i = edits.Count - 1; i >= 0; i--)
         {
             UndoEdit edit = edits[i];
-            ApplyRaw(starts[i], edit.Inserted.Length, Chars(edit.Removed), false, last: i == 0);
+            ApplyRaw(starts[i], edit.Inserted.Length, Chars(edit.Removed), last: i == 0);
         }
 
         return true;
@@ -282,7 +283,7 @@ public sealed partial class CodeDocument : Observable
         for (int i = edits.Count - 1; i >= 0; i--)
         {
             UndoEdit edit = edits[i];
-            ApplyRaw(edit.Start, edit.Removed.Length, Chars(edit.Inserted), false, last: i == 0);
+            ApplyRaw(edit.Start, edit.Removed.Length, Chars(edit.Inserted), last: i == 0);
         }
 
         return true;
@@ -299,7 +300,7 @@ public sealed partial class CodeDocument : Observable
         return _scratch.AsSpan(0, builder.Length);
     }
 
-    private void ApplyRaw(int start, int length, ReadOnlySpan<char> text, bool composition, bool last)
+    private void ApplyRaw(int start, int length, ReadOnlySpan<char> text, bool last)
     {
         VerifyAccess();
         int firstLine = _rope.LineOf(start);
@@ -307,7 +308,7 @@ public sealed partial class CodeDocument : Observable
         if (length > 0)
             _rope.Delete(start, length);
         _rope.Insert(start, text);
-        var change = new DocumentChange(start, length, text.Length, firstLine, removedBreaks, text.Count('\n'), composition, false);
+        var change = new DocumentChange(start, length, text.Length, firstLine, removedBreaks, text.Count('\n'), false);
         if (last)
         {
             Raise(change);
@@ -438,7 +439,7 @@ public readonly struct DocumentChange : IEquatable<DocumentChange>
 {
     /// <summary>Creates a change.</summary>
     public DocumentChange(int start, int removedLength, int insertedLength, int firstLine, int removedLines, int insertedLines,
-        bool isComposition, bool isReset)
+        bool isReset)
     {
         Start = start;
         RemovedLength = removedLength;
@@ -446,7 +447,6 @@ public readonly struct DocumentChange : IEquatable<DocumentChange>
         FirstLine = firstLine;
         RemovedLines = removedLines;
         InsertedLines = insertedLines;
-        IsComposition = isComposition;
         IsReset = isReset;
     }
 
@@ -468,9 +468,6 @@ public readonly struct DocumentChange : IEquatable<DocumentChange>
     /// <summary>How many line breaks it inserted.</summary>
     public int InsertedLines { get; }
 
-    /// <summary>Whether it shows or takes back an input method's composition, which is not in the undo history.</summary>
-    public bool IsComposition { get; }
-
     /// <summary>Whether the whole text was replaced by setting <see cref="CodeDocument.Text"/>.</summary>
     public bool IsReset { get; }
 
@@ -478,13 +475,13 @@ public readonly struct DocumentChange : IEquatable<DocumentChange>
     public bool Equals(DocumentChange other) =>
         Start == other.Start && RemovedLength == other.RemovedLength && InsertedLength == other.InsertedLength &&
         FirstLine == other.FirstLine && RemovedLines == other.RemovedLines && InsertedLines == other.InsertedLines &&
-        IsComposition == other.IsComposition && IsReset == other.IsReset;
+        IsReset == other.IsReset;
 
     /// <inheritdoc/>
     public override bool Equals(object? obj) => obj is DocumentChange other && Equals(other);
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(Start, RemovedLength, InsertedLength, FirstLine, RemovedLines, InsertedLines, IsComposition, IsReset);
+    public override int GetHashCode() => HashCode.Combine(Start, RemovedLength, InsertedLength, FirstLine, RemovedLines, InsertedLines, IsReset);
 
     /// <summary>Whether two changes are the same.</summary>
     public static bool operator ==(DocumentChange left, DocumentChange right) => left.Equals(right);

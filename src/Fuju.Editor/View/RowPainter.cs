@@ -1,4 +1,5 @@
 using Fuju.Accessibility;
+using Fuju.Platform;
 using Fuju.Typography;
 
 namespace Fuju.Editor;
@@ -37,14 +38,15 @@ internal static class RowPainter
         float top = (float)((row * (double)editor.LineHeight) - originY);
         float height = editor.LineHeight;
         float fill = MathF.Max(0, left);
-        IReadOnlyList<EditorSelection> selections = editor.Model.Selections;
+        EditorModel model = editor.Model;
+        int count = model.Selections.Count;
 
         // The band of a line that holds a caret.
         if (editor.HighlightCurrentLine)
         {
-            for (int i = 0; i < selections.Count; i++)
+            for (int i = 0; i < count; i++)
             {
-                EditorSelection s = selections[i];
+                EditorSelection s = model.ShownSelection(i);
                 if (s.IsEmpty && s.Caret >= lineStart && s.Caret <= lineStart + laid.Length)
                 {
                     context.FillRect(new Rect(fill, top, right - fill, height), theme.Get(EditorTokens.CurrentLine));
@@ -59,9 +61,14 @@ internal static class RowPainter
         {
             int current = find.Current;
             Color match = theme.Get(EditorTokens.FindMatch), currentMatch = theme.Get(EditorTokens.CurrentFindMatch);
-            for (int i = find.FirstEndingAfter(start); i < find.Count && find.StartOf(i) < Math.Max(end, start + 1); i++)
+            for (int i = find.FirstEndingAfter(model.ToDocument(start)); i < find.Count; i++)
             {
-                int a = Math.Max(find.StartOf(i), start), b = Math.Min(find.StartOf(i) + find.LengthOf(i), end);
+                int from = find.StartOf(i), to = from + find.LengthOf(i);
+                if (model.ToShown(from) >= Math.Max(end, start + 1))
+                    break;
+                if (model.IsSplitByComposition(from, to))
+                    continue;
+                int a = Math.Max(model.ToShown(from), start), b = Math.Min(model.ToShown(to, end: true), end);
                 if (b > a)
                     layout.PaintSelectionBackground(context, origin, a, b, i == current ? currentMatch : match, originY);
             }
@@ -73,10 +80,10 @@ internal static class RowPainter
 
         // Selections, with a sliver past the line's end where one takes the line break.
         Color selection = theme.Get(editor.IsFocused ? EditorTokens.Selection : EditorTokens.InactiveSelection);
-        int first = FirstSelectionEndingAtOrAfter(selections, start);
-        for (int i = first; i < selections.Count; i++)
+        int first = FirstSelectionEndingAtOrAfter(model, start);
+        for (int i = first; i < count; i++)
         {
-            EditorSelection s = selections[i];
+            EditorSelection s = model.ShownSelection(i);
             if (s.Start > end)
                 break;
             if (s.IsEmpty)
@@ -91,15 +98,18 @@ internal static class RowPainter
         VisibleRange(laid, rowInLine, lineStart, left - CodeEditorNode.TextPadding, right - CodeEditorNode.TextPadding, ref textStart, ref textEnd);
         if (textEnd > textStart)
         {
-            editor.Model.States.Tokenize(line, editor.Tokens);
+            Tokenize(model, text.Source, line, editor.Tokens);
             PaintTokens(editor, context, layout, lineStart, textStart, textEnd, origin, originY);
             if (theme.Variant == ThemeVariant.HighContrast)
             {
                 // Selected text in the system's colour for it; elsewhere selected text keeps its syntax colours.
                 Color selectedText = theme.Get(EditorTokens.SelectedText);
-                for (int i = first; i < selections.Count && selections[i].Start < textEnd; i++)
+                for (int i = first; i < count; i++)
                 {
-                    int a = Math.Max(selections[i].Start, textStart), b = Math.Min(selections[i].End, textEnd);
+                    EditorSelection s = model.ShownSelection(i);
+                    if (s.Start >= textEnd)
+                        break;
+                    int a = Math.Max(s.Start, textStart), b = Math.Min(s.End, textEnd);
                     if (b > a)
                         layout.PaintSelectedText(context, origin, a, b, selectedText, originY);
                 }
@@ -110,13 +120,42 @@ internal static class RowPainter
             PaintDiagnostics(editor, context, laid, rowInLine, lineStart, textStart, textEnd, afterBreak, top + height);
 
         // An input method's composition, underlined.
-        EditorModel model = editor.Model;
-        if (model.IsComposing && model.CompositionLength > 0)
+        if (model.IsComposing)
+            PaintComposition(context, layout, model, start, end, theme.Get(EditorTokens.Composition), origin, originY);
+    }
+
+    /// <summary>The tokens of a paragraph shown: its line's, or with a composition on it, those of the text as it is shown.</summary>
+    private static void Tokenize(EditorModel model, DocumentTextSource source, int paragraph, TokenWriter tokens)
+    {
+        if (paragraph == source.ComposedParagraph)
+            model.States.Tokenize(paragraph, source.ParagraphText(paragraph), tokens);
+        else
+            model.States.Tokenize(source.LineOf(paragraph), tokens);
+    }
+
+    /// <summary>The part of the composition on a row, each clause's underline within it.</summary>
+    private static void PaintComposition(PaintContext context, TextLayout layout, EditorModel model, int start, int end, Color color,
+        Point origin, double originY)
+    {
+        int composition = model.CompositionStart;
+        int a = Math.Max(composition, start), b = Math.Min(composition + model.CompositionLength, end);
+        if (b <= a)
+            return;
+        ReadOnlySpan<CompositionClause> clauses = model.CompositionClauses;
+        if (clauses.IsEmpty)
         {
-            int a = Math.Max(model.CompositionStart, start);
-            int b = Math.Min(model.CompositionStart + model.CompositionLength, end);
-            if (b > a)
-                layout.PaintComposition(context, origin, a, b - a, default, theme.Get(EditorTokens.Foreground), originY);
+            layout.PaintComposition(context, origin, a, b - a, default, color, originY);
+            return;
+        }
+
+        Span<CompositionClause> clause = stackalloc CompositionClause[1];
+        foreach (CompositionClause marked in clauses)
+        {
+            int from = Math.Max(composition + marked.Start, a), to = Math.Min(composition + marked.Start + marked.Length, b);
+            if (to <= from)
+                continue;
+            clause[0] = new CompositionClause(0, to - from, marked.IsTarget);
+            layout.PaintComposition(context, origin, from, to - from, clause, color, originY);
         }
     }
 
@@ -129,17 +168,20 @@ internal static class RowPainter
         float space = editor.Text.SpaceAdvance;
         bool includesBreak = afterBreak == end + 1 && row == laid.LineCount - 1;
         Span<float> extents = stackalloc float[32]; // As many visual stretches as TextLayout uses for a selection.
-        foreach (TextAnnotation item in editor.Document.DiagnosticsIn(start, includesBreak ? afterBreak : end))
+        EditorModel model = editor.Model;
+        foreach (TextAnnotation item in editor.Document.DiagnosticsIn(model.ToDocument(start), model.ToDocument(end) + (includesBreak ? 1 : 0)))
         {
+            if (!model.TryShow(item, out int itemStart, out int itemEnd))
+                continue;
             Color color = context.Theme.Get(EditorTokens.Diagnostic(item.Kind));
-            if (item.Start == item.End)
+            if (itemStart == itemEnd)
             {
-                float x = laid.CaretX(row, item.Start - lineStart);
+                float x = laid.CaretX(row, itemStart - lineStart);
                 context.DrawUnderline(CodeEditorNode.TextPadding + x, y, space, thickness, color, wavy: true);
                 continue;
             }
 
-            int a = Math.Max(start, item.Start), b = Math.Min(end, item.End);
+            int a = Math.Max(start, itemStart), b = Math.Min(end, itemEnd);
             if (a < b)
             {
                 int count = laid.GetRangeExtents(row, a - lineStart, b - lineStart, extents);
@@ -151,7 +193,7 @@ internal static class RowPainter
                 }
             }
 
-            if (includesBreak && item.End > end)
+            if (includesBreak && itemEnd > end)
                 context.DrawUnderline(CodeEditorNode.TextPadding + laid.LineAt(row).FullWidth, y, space, thickness, color, wavy: true);
         }
     }
@@ -226,13 +268,13 @@ internal static class RowPainter
             context.FillRect(new Rect(origin.X + rects[i].X, origin.Y + rects[i].Y, rects[i].Width, rects[i].Height), color);
     }
 
-    private static int FirstSelectionEndingAtOrAfter(IReadOnlyList<EditorSelection> selections, int offset)
+    private static int FirstSelectionEndingAtOrAfter(EditorModel model, int offset)
     {
-        int low = 0, high = selections.Count;
+        int low = 0, high = model.Selections.Count;
         while (low < high)
         {
             int mid = (low + high) >>> 1;
-            if (selections[mid].End < offset)
+            if (model.ShownSelection(mid).End < offset)
                 low = mid + 1;
             else
                 high = mid;

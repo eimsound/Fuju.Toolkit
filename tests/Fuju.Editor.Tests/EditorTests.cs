@@ -311,12 +311,12 @@ public sealed class EditorTests
             editor.Select(2, 2);
             ui.Window.CompositionStart();
             ui.Window.CompositionUpdate("ni", 2, 0);
-            Assert.AreEqual("abni", document.Text);
-            Assert.AreEqual(EditorSelection.At(4), editor.Selection);
+            Assert.AreEqual("ab", document.Text);
+            Assert.AreEqual(4, ((ITextInputTarget)editor).Content.Caret);
             Assert.IsFalse(document.CanUndo);
             ui.Window.CompositionUpdate("你", 1, 0);
-            Assert.AreEqual("ab你", document.Text);
-            Assert.AreEqual(EditorSelection.At(3), editor.Selection);
+            Assert.AreEqual("ab你", ((ITextInputTarget)editor).ReadText(0, 10));
+            Assert.AreEqual(3, ((ITextInputTarget)editor).Content.Caret);
             ui.Window.Type("你好");
             ui.Window.CompositionEnd();
             Assert.AreEqual("ab你好", document.Text);

@@ -47,6 +47,7 @@ public sealed partial class CodeEditorNode : Layout
         _text = new EditorText(document);
         _model.Layout = new ViewLayout(this);
         _model.SelectionsChanged = OnSelectionsChanged;
+        _model.CompositionChanged = OnCompositionChanged;
         _model.DocumentChanged = OnDocumentChanged;
         _model.EditCompleted = OnEditCompleted;
         _find = new FindModel(_model) { Changed = OnFindChanged };
@@ -184,20 +185,26 @@ public sealed partial class CodeEditorNode : Layout
             if (_model.IsReadOnly == value)
                 return;
             if (value)
-                _model.CancelComposition();
+                _model.EndComposition();
             _model.IsReadOnly = value;
             _findBar?.OnReadOnlyChanged();
             InvalidateSemantics();
         }
     }
 
-    /// <summary>The selections, ascending; the editor has at least one, which is a caret when it is empty.</summary>
+    /// <summary>
+    /// The selections, ascending; the editor has at least one, which is a caret when it is empty. They are ranges of the
+    /// document: while an input method composes, the primary one is the text the composition is to replace.
+    /// </summary>
     public IReadOnlyList<EditorSelection> Selections => _model.Selections;
 
     /// <summary>The primary selection: the one the find bar, the input method and the view follow.</summary>
     public EditorSelection Selection => _model.Primary;
 
-    /// <summary>Selects a range (one selection, the others dropped) and scrolls it into view.</summary>
+    /// <summary>
+    /// Selects a range (one selection, the others dropped) and scrolls it into view. What an input method is composing is
+    /// entered as it stands first, and the offsets move with the text.
+    /// </summary>
     public void Select(int anchor, int caret)
     {
         _model.SetSelection(anchor, caret);
@@ -310,7 +317,7 @@ public sealed partial class CodeEditorNode : Layout
         if (ReferenceEquals(value, _pushedText) || value == _pushedText)
             return;
         _pushedText = value;
-        _model.CancelComposition();
+        _model.EndComposition();
         _receiving = true;
         try
         {
@@ -349,7 +356,7 @@ public sealed partial class CodeEditorNode : Layout
     /// <inheritdoc/>
     protected override void OnUnmount()
     {
-        _model.CancelComposition();
+        _model.EndComposition();
         Document.DiagnosticsChanged -= OnDiagnosticsChanged;
         DismissDiagnostic();
         _model.Detach();
@@ -450,20 +457,18 @@ public sealed partial class CodeEditorNode : Layout
 
     private void OnDocumentChanged(DocumentChange change)
     {
-        _text.OnChanged(change);
+        _text.OnChanged(change, _model.Composition);
 
         _find.Invalidate();
         if (change.IsReset)
             OnDocumentReplaced();
         else
         {
-            _surface.OnTextChanged(change);
+            _surface.OnTextChanged();
             if (change.InsertedLines != change.RemovedLines)
                 _gutter.InvalidateLayoutFromEditor();
             _gutter.InvalidatePaint();
             _textInputVersion++;
-            if (change.IsComposition)
-                return;
             InvalidateSemantics();
             InvalidateSemanticText();
         }
@@ -472,6 +477,17 @@ public sealed partial class CodeEditorNode : Layout
             _pushPending = true;
         else
             PushBoundText();
+    }
+
+    /// <summary>What the input method composes changed: it shows here alone, the document unchanged.</summary>
+    private void OnCompositionChanged()
+    {
+        _text.OnComposed(_model.Composition);
+        _surface.OnTextChanged();
+        _gutter.InvalidatePaint();
+        _textInputVersion++;
+        InvalidateSemantics();
+        InvalidateSemanticText();
     }
 
     private bool _pushPending;
@@ -513,7 +529,7 @@ public sealed partial class CodeEditorNode : Layout
     {
         int bracket = -1, match = -1;
         EditorSelection primary = _model.Primary;
-        if (primary.IsEmpty)
+        if (primary.IsEmpty && !_model.IsComposing)
             _model.FindMatchingBracket(primary.Caret, out bracket, out match);
         if (bracket == _bracket && match == _bracketMatch)
             return;
@@ -524,11 +540,14 @@ public sealed partial class CodeEditorNode : Layout
 
     // ---- Geometry ----
 
-    /// <summary>The row a document offset is shown on, and its x within the text (from the text's left edge).</summary>
-    internal int RowAndX(int offset, out float x) => _text.RowAndX(Math.Clamp(offset, 0, _model.Document.Rope.Length), out x);
+    /// <summary>The row an offset of the text shown is on, and its x within the text (from the text's left edge).</summary>
+    internal int RowAndX(int offset, out float x) => _text.RowAndX(Math.Clamp(offset, 0, _text.Source.Length), out x);
+
+    /// <summary>The offset of the text shown nearest a point of the surface.</summary>
+    private int ShownOffsetAt(Point point) => _text.OffsetAt(new Point(point.X - TextPadding, point.Y - TopPadding));
 
     /// <summary>The document offset nearest a point of the surface.</summary>
-    internal int OffsetAt(Point point) => _text.OffsetAt(new Point(point.X - TextPadding, point.Y - TopPadding));
+    internal int OffsetAt(Point point) => _model.ToDocument(ShownOffsetAt(point));
 
     internal float RowTop(int row) => TopPadding + (row * _lineHeight);
 
@@ -537,7 +556,7 @@ public sealed partial class CodeEditorNode : Layout
     {
         // A jump can shape a distant line for the first time. Include its wrapped rows and width in the scroll range.
         if (_revealPending && _text.IsReady)
-            RowAndX(_model.Primary.Caret, out _);
+            RowAndX(_model.ShownPrimary.Caret, out _);
         float height = (_text.TotalRows * _lineHeight) + (2 * TopPadding);
         float width = _wordWrap ? 0 : _text.Widest + (2 * TextPadding) + _text.SpaceAdvance;
         return new Size(width, height);
@@ -565,7 +584,7 @@ public sealed partial class CodeEditorNode : Layout
         if (viewport.Height <= 0)
             return;
         _revealPending = false;
-        int row = RowAndX(_model.Primary.Caret, out float x);
+        int row = RowAndX(_model.ShownPrimary.Caret, out float x);
         Point offset = _scroll.ScrollOffset;
         float top = RowTop(row);
         float y = offset.Y;

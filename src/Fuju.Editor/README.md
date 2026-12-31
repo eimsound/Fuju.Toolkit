@@ -48,7 +48,11 @@ public sealed partial class Scratch : Component
 - **Editing**: brackets and quotes typed in pairs (and typed over, and deleted together), the indentation kept on
   `Enter` and opened after a bracket, `Tab` and `Shift+Tab` to indent and outdent, `Ctrl+/` (`Cmd+/`) to toggle
   comments, `Alt+Up` and `Alt+Down` to move lines, `Shift+Alt+Up` and `Down` to copy them, the matching bracket
-  highlighted, cut, copy and paste (a whole line without a selection), undo and redo, and input-method composition.
+  highlighted, cut, copy and paste (a whole line without a selection), and undo and redo.
+- **Input methods**: what is being composed shows in its own editor, at the primary caret, and is not in the document:
+  `Text`, `TextChanged`, the bound string and other editors of the document do not see it. Accepted text reaches the
+  document at every caret, as one change and one undo step. Edits made elsewhere, undo included, go on meanwhile and
+  move the composition with the text; one that changes the text it is to replace ends it.
 - **Diagnostics** supplied by the application appear as wavy underlines. The line-number gutter marks the most
   severe diagnostic on each line with three strokes for an error, two for a warning and one for information.
   Press `F8` or `Shift+F8` to select the next or previous range and read its message. Navigation wraps and also

@@ -62,7 +62,7 @@ public sealed partial class CodeEditorNode : ITextInputTarget
         if (e.Matches(s_escape))
         {
             if (_shownDiagnostic is null)
-                return _model.CollapseToPrimary();
+                return !_model.IsComposing && _model.CollapseToPrimary();
             DismissDiagnostic();
             return true;
         }
@@ -176,7 +176,7 @@ public sealed partial class CodeEditorNode : ITextInputTarget
             TextCommand.ScrollLineDown => offset.Y + _lineHeight,
             TextCommand.ScrollToStart => 0,
             TextCommand.ScrollToEnd => max,
-            _ => RowTop(RowAndX(_model.Primary.Caret, out _)) + (_lineHeight / 2) - (_scroll.ViewportSize.Height / 2),
+            _ => RowTop(RowAndX(_model.ShownPrimary.Caret, out _)) + (_lineHeight / 2) - (_scroll.ViewportSize.Height / 2),
         };
         _scroll.ScrollTo(offset.X, Math.Clamp(y, 0, max));
         return true;
@@ -339,9 +339,9 @@ public sealed partial class CodeEditorNode : ITextInputTarget
 
     TextInputPurpose ITextInputTarget.Purpose => TextInputPurpose.MultilineText;
 
-    Rect ITextInputTarget.CaretBounds => CaretRect(_model.Primary.Caret);
+    Rect ITextInputTarget.CaretBounds => CaretRect(_model.ShownPrimary.Caret);
 
-    /// <summary>A caret's rectangle at an offset, in the editor's own coordinates.</summary>
+    /// <summary>A caret's rectangle at an offset of the text shown, in the editor's own coordinates.</summary>
     private Rect CaretRect(int offset)
     {
         int row = RowAndX(offset, out float x);
@@ -364,42 +364,40 @@ public sealed partial class CodeEditorNode : ITextInputTarget
             _model.StartComposition();
     }
 
-    void ITextInputTarget.OnCompositionUpdate(ReadOnlySpan<char> text, int selectionStart, int selectionLength)
+    void ITextInputTarget.OnCompositionUpdate(ReadOnlySpan<char> text, int selectionStart, int selectionLength) =>
+        ((ITextInputTarget)this).OnCompositionUpdate(text, selectionStart, selectionLength, default);
+
+    void ITextInputTarget.OnCompositionUpdate(ReadOnlySpan<char> text, int selectionStart, int selectionLength, ReadOnlySpan<CompositionClause> clauses)
     {
         if (IsReadOnly)
             return;
-        _model.UpdateComposition(text, selectionStart, selectionLength);
+        _model.UpdateComposition(text, selectionStart, selectionLength, clauses);
         RevealCaret();
     }
 
     void ITextInputTarget.OnCompositionEnd() => _model.EndComposition();
 
+    // The input method counts the text as this editor shows it, what it composes included.
     TextInputContent ITextInputTarget.Content
     {
         get
         {
-            EditorSelection s = _model.Primary;
-            return new TextInputContent(_model.Document.Rope.Length, s.Anchor, s.Caret,
+            EditorSelection s = _model.ShownPrimary;
+            return new TextInputContent(_text.Source.Length, s.Anchor, s.Caret,
                 _model.IsComposing ? _model.CompositionStart : -1, _model.CompositionLength, _textInputVersion);
         }
     }
 
-    string ITextInputTarget.ReadText(int start, int length)
-    {
-        int total = _model.Document.Rope.Length;
-        start = Math.Clamp(start, 0, total);
-        length = Math.Clamp(length, 0, total - start);
-        return _model.Document.Rope.GetText(start, length);
-    }
+    string ITextInputTarget.ReadText(int start, int length) => _text.Source.GetText(start, length);
 
     void ITextInputTarget.ReplaceText(int start, int length, ReadOnlySpan<char> text)
     {
         if (IsReadOnly)
             return;
-        _model.Replace(start, start + Math.Max(0, length), text.ToString(), selectAfter: true);
+        _model.ReplaceShown(start, (int)Math.Min((long)start + Math.Max(0, length), int.MaxValue), text.ToString());
     }
 
-    void ITextInputTarget.SelectText(int anchor, int caret) => _model.SetSelection(anchor, caret);
+    void ITextInputTarget.SelectText(int anchor, int caret) => _model.SelectShown(anchor, caret);
 
     Rect ITextInputTarget.TextBounds(int start, int length)
     {
@@ -414,7 +412,7 @@ public sealed partial class CodeEditorNode : ITextInputTarget
     {
         if (lines.IsEmpty)
             return 0;
-        int total = _model.Document.Rope.Length;
+        int total = _text.Source.Length;
         start = Math.Clamp(start, 0, total);
         int end = (int)Math.Min((long)start + Math.Max(0, length), total);
         Point scroll = _scroll.ScrollOffset;
@@ -442,6 +440,6 @@ public sealed partial class CodeEditorNode : ITextInputTarget
         Point scroll = _scroll.ScrollOffset;
         if (!view.Contains(point))
             return -1;
-        return OffsetAt(new Point(point.X - view.X + scroll.X, point.Y - view.Y + scroll.Y));
+        return ShownOffsetAt(new Point(point.X - view.X + scroll.X, point.Y - view.Y + scroll.Y));
     }
 }

@@ -98,6 +98,14 @@ internal sealed class LineStates
         _grammar.Tokenize(_document.LineSpan(line), state, tokens);
     }
 
+    /// <summary>Writes the tokens of text shown in the place of a line's own, from the state the line starts in.</summary>
+    public void Tokenize(int line, ReadOnlySpan<char> text, TokenWriter tokens)
+    {
+        int state = StateOf(line);
+        tokens.Clear();
+        _grammar.Tokenize(text, state, tokens);
+    }
+
     private void Ensure(int line)
     {
         if ((uint)line >= (uint)_count)

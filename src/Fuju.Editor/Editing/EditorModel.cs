@@ -91,7 +91,7 @@ internal sealed partial class EditorModel
     {
         if (ReferenceEquals(document, _document))
             return;
-        CancelComposition();
+        EndComposition();
         _document.TextChanged -= OnDocumentChanged;
         _document = document;
         _document.TextChanged += OnDocumentChanged;
@@ -114,9 +114,19 @@ internal sealed partial class EditorModel
 
     // ---- Selections ----
 
-    /// <summary>One selection, from <paramref name="anchor"/> to <paramref name="caret"/>, replacing every other.</summary>
+    /// <summary>
+    /// One selection, from <paramref name="anchor"/> to <paramref name="caret"/>, replacing every other. A composition in
+    /// progress is entered as it stands first, and moves the offsets with the text.
+    /// </summary>
     public void SetSelection(int anchor, int caret)
     {
+        if (_composing)
+        {
+            anchor = AfterCommit(anchor);
+            caret = AfterCommit(caret);
+            CommitCompositionAsItStands();
+        }
+
         int length = _document.Rope.Length;
         _selections.Clear();
         _goals.Clear();
@@ -136,6 +146,7 @@ internal sealed partial class EditorModel
             return;
         }
 
+        CommitCompositionAsItStands();
         int length = _document.Rope.Length;
         _selections.Clear();
         _goals.Clear();
@@ -154,6 +165,7 @@ internal sealed partial class EditorModel
     /// <summary>Adds a selection, which becomes the primary one.</summary>
     public void AddSelection(int anchor, int caret)
     {
+        CommitCompositionAsItStands();
         int length = _document.Rope.Length;
         _selections.Add(new EditorSelection(Math.Clamp(anchor, 0, length), Math.Clamp(caret, 0, length)));
         _goals.Add(float.NaN);
@@ -330,15 +342,21 @@ internal sealed partial class EditorModel
     {
         States.OnChanged(change);
         MapAutoClosed(change);
-        if (!_editing && !_composing)
+        if (!_editing)
         {
-            // Someone else changed the text (code, another editor, undo of their step): the selections follow it.
+            // Someone else changed the text (code, another editor, undo of their step): the selections follow it, and a
+            // composition the text it is to replace.
+            bool composing = TryMoveReplaced(Primary, change, out EditorSelection replaced) && _composing;
+            if (!composing)
+                ClearComposition();
             for (int i = 0; i < _selections.Count; i++)
             {
                 EditorSelection s = _selections[i];
                 _selections[i] = new EditorSelection(Map(s.Anchor, change), Map(s.Caret, change));
             }
 
+            if (composing)
+                _selections[_primary] = replaced;
             if (change.IsReset)
                 SetSelectionsToStart();
             Normalize();

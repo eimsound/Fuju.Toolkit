@@ -22,7 +22,7 @@ public sealed partial class CodeEditorNode
     /// <inheritdoc/>
     protected override void DescribeSemantics(SemanticsBuilder semantics)
     {
-        EditorSelection s = _model.Primary;
+        EditorSelection s = _model.ShownPrimary;
         semantics.RoleDescription(EditorStrings.Current.RoleDescription)
             .TextSelection(s.Anchor, s.Caret)
             .ReadOnly(IsReadOnly);
@@ -39,16 +39,17 @@ public sealed partial class CodeEditorNode
     /// <inheritdoc/>
     protected override bool PerformSemanticAction(in SemanticActionRequest request)
     {
-        int length = _model.Document.Rope.Length;
         switch (request.Action)
         {
             case SemanticAction.SetTextSelection:
-                Select(Math.Clamp(request.SelectionAnchor, 0, length), Math.Clamp(request.SelectionFocus, 0, length));
+                _model.SelectShown(Math.Max(0, request.SelectionAnchor), Math.Max(0, request.SelectionFocus));
+                RevealCaret();
                 return true;
             case SemanticAction.SetValue when !IsReadOnly && request.Text is { } text:
-                _model.Replace(0, length, text, selectAfter: true);
+                _model.Replace(0, _model.Document.Rope.Length, text, selectAfter: true);
                 return true;
             case SemanticAction.ReplaceSelectedText when !IsReadOnly && request.Text is { } text:
+                _model.CommitCompositionAsItStands();
                 EditorSelection s = _model.Primary;
                 _model.Replace(s.Start, s.End, text, selectAfter: true);
                 RevealCaret();
@@ -63,9 +64,9 @@ public sealed partial class CodeEditorNode
     {
         private EditorText Text => editor._text;
 
-        // Nothing until the text is laid out with every line of the document (an edit not yet laid out).
+        // Nothing until the text is laid out with every line of the text (an edit not yet laid out).
         public override TextSource? Source =>
-            Text.IsReady && Text.Layout.ParagraphCount == editor._model.Document.Rope.LineCount ? editor._model.Document.Source : null;
+            Text.IsReady && Text.Layout.ParagraphCount == Text.Source.ParagraphCount ? Text.Source : null;
 
         // The lines of the rows in view and a view's height on either side; never the whole of a long document.
         protected override (int First, int Last) ExposedParagraphs
@@ -74,7 +75,7 @@ public sealed partial class CodeEditorNode
             {
                 editor._surface.VisibleRows(out int first, out int last);
                 int margin = last - first + 1;
-                int lines = editor._model.Document.Rope.LineCount;
+                int lines = Text.Source.ParagraphCount;
                 int top = Text.LineAt(Math.Max(0, first - margin), out _);
                 int bottom = Text.LineAt(Math.Min(Text.TotalRows - 1, last + margin), out _);
                 return (top, Math.Min(lines, bottom + 1));
@@ -83,13 +84,16 @@ public sealed partial class CodeEditorNode
 
         protected override int GetAnnotations(int paragraph, Span<TextAnnotation> annotations)
         {
-            CodeDocument document = editor.Document;
-            int start = document.GetLineStart(paragraph);
+            EditorModel model = editor._model;
+            int start = Text.Source.ParagraphStart(paragraph);
+            int end = start + Text.Source.ParagraphText(paragraph).Length;
             int count = 0;
-            foreach (TextAnnotation item in document.DiagnosticsIn(start, document.LineEnd(paragraph, start) + 1))
+            foreach (TextAnnotation item in editor.Document.DiagnosticsIn(model.ToDocument(start), model.ToDocument(end) + 1))
             {
+                if (!model.TryShow(item, out int from, out int to))
+                    continue;
                 if (count < annotations.Length)
-                    annotations[count] = item;
+                    annotations[count] = new TextAnnotation(from, to, item.Kind, item.Note);
                 count++;
             }
 

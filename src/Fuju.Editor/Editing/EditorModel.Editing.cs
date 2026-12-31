@@ -69,8 +69,9 @@ internal sealed partial class EditorModel
     {
         if (IsReadOnly || text.Length == 0)
             return false;
-        if (_composing)
-            EndCompositionQuietly();
+        // What an input method enters is a step of its own, as in Fuju's text boxes.
+        EditKind kind = _composing ? EditKind.Other : EditKind.Typing;
+        EndComposition();
         text = CodeDocument.Normalize(text);
         Rope rope = _document.Rope;
         int count = _selections.Count;
@@ -126,7 +127,7 @@ internal sealed partial class EditorModel
             Queue(s.Start, s.End, text);
         }
 
-        bool done = Commit(EditKind.Typing);
+        bool done = Commit(kind);
         if (_selections.Count == count)
         {
             for (int i = 0; i < count; i++)
@@ -178,8 +179,7 @@ internal sealed partial class EditorModel
     {
         if (IsReadOnly)
             return false;
-        if (_composing)
-            EndCompositionQuietly();
+        EndComposition();
         Rope rope = _document.Rope;
         for (int i = 0; i < _selections.Count; i++)
         {
@@ -231,8 +231,7 @@ internal sealed partial class EditorModel
     {
         if (IsReadOnly)
             return false;
-        if (_composing)
-            EndCompositionQuietly();
+        EndComposition();
         bool lines = false;
         foreach (EditorSelection s in _selections)
         {
@@ -280,8 +279,7 @@ internal sealed partial class EditorModel
     {
         if (IsReadOnly)
             return false;
-        if (_composing)
-            EndCompositionQuietly();
+        EndComposition();
         Span<LineRange> ranges = LineRanges(stackalloc LineRange[Math.Min(_selections.Count, 64)], merge: false);
         foreach (LineRange range in ranges)
         {
@@ -315,8 +313,7 @@ internal sealed partial class EditorModel
     {
         if (IsReadOnly)
             return false;
-        if (_composing)
-            EndCompositionQuietly();
+        EndComposition();
         Span<LineRange> ranges = LineRanges(stackalloc LineRange[Math.Min(_selections.Count, 64)], merge: false);
         string? token = _language.LineComment;
         if (token is not null)
@@ -406,8 +403,7 @@ internal sealed partial class EditorModel
     {
         if (IsReadOnly)
             return false;
-        if (_composing)
-            EndCompositionQuietly();
+        EndComposition();
         Span<LineRange> ranges = LineRanges(stackalloc LineRange[Math.Min(_selections.Count, 64)], merge: true);
         Span<int> shifts = stackalloc int[ranges.Length];
         int shift = 0;
@@ -437,8 +433,7 @@ internal sealed partial class EditorModel
     {
         if (IsReadOnly)
             return false;
-        if (_composing)
-            EndCompositionQuietly();
+        EndComposition();
         Span<LineRange> ranges = LineRanges(stackalloc LineRange[Math.Min(_selections.Count, 64)], merge: true);
         int lastLine = _document.Rope.LineCount - 1;
         foreach (LineRange range in ranges)
@@ -593,8 +588,7 @@ internal sealed partial class EditorModel
     {
         if (IsReadOnly)
             return null;
-        if (_composing)
-            EndCompositionQuietly();
+        EndComposition();
         string text = CopyText();
         if (_lineCopy is null)
         {
@@ -629,8 +623,7 @@ internal sealed partial class EditorModel
     {
         if (IsReadOnly || text.Length == 0)
             return false;
-        if (_composing)
-            EndCompositionQuietly();
+        EndComposition();
         text = CodeDocument.Normalize(text);
         if (_lineCopy is not null && text == _lineCopy && !HasSelectedText)
         {
@@ -663,8 +656,7 @@ internal sealed partial class EditorModel
     /// <summary>Replaces a range with text as one step, the selections following it (the accessibility and input-method way in).</summary>
     public void Replace(int start, int end, string text, bool selectAfter)
     {
-        if (_composing)
-            EndCompositionQuietly();
+        EndComposition();
         text = CodeDocument.Normalize(text);
         int length = _document.Rope.Length;
         start = Math.Clamp(start, 0, length);
@@ -684,8 +676,7 @@ internal sealed partial class EditorModel
     {
         if (IsReadOnly || edits.Count == 0)
             return;
-        if (_composing)
-            EndCompositionQuietly();
+        EndComposition();
         _edits.AddRange(edits);
         CommitMapped(EditKind.Other);
     }
