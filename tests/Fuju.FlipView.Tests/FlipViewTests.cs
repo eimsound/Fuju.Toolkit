@@ -523,4 +523,16 @@ public sealed class FlipViewTests
         Assert.AreEqual(1, clicks);
         Assert.AreEqual(1, index.Value);
     }
+
+    [TestMethod]
+    public void WhatItIsCalledFollowsTheLanguage()
+    {
+        var locale = new Signal<UiLocale>(new UiLocale("en"));
+        using UITest ui = UITest.Mount(() => Column(FlipViewUI.FlipView(() => new[] { "A", "B" }, static () => 0, static _ => { }, static s => Text(s))
+            .Width(200).Height(100)).Provide(UiLocale.Key, locale));
+        Assert.AreEqual("flip view", ui.FindAccessible(SemanticRole.ListBox).RoleDescription);
+        locale.Value = new UiLocale("zh-Hans");
+        ui.RunUntilIdle();
+        Assert.AreEqual("翻转视图", ui.FindAccessible(SemanticRole.ListBox).RoleDescription);
+    }
 }
