@@ -23,8 +23,8 @@ namespace Fuju.Maps;
 /// position), so that it keeps its opacity as tiles change.
 /// </para>
 /// <para>
-/// Boxes are upright rectangles: a label along a line is boxed by the upright bounds of its turned box, where MapLibre
-/// boxes it with circles along the line.
+/// Boxes are upright rectangles: a label along a line has one for each letter where it lies on the line, where MapLibre
+/// has circles along the line.
 /// </para>
 /// </remarks>
 internal sealed class SymbolPlacement
@@ -108,9 +108,30 @@ internal sealed class SymbolPlacement
                 state.TextScale = scale;
                 state.TextAngle = ScreenAngle(instance.Angle, bearing, layer.TextRotationAlignment.Evaluate(zoom, evaluation),
                     layer.TextKeepUpright.Evaluate(zoom, evaluation), layer.TextRotate.Evaluate(zoom, evaluation));
+                state.Along = null;
+                float padding = layer.TextPadding.Evaluate(zoom, evaluation);
+                bool overlaps = layer.TextAllowOverlap.Evaluate(zoom, evaluation);
                 state.TextBounds = new Rect(label.Left * scale, label.Top * scale, label.Width * scale, (label.Bottom - label.Top) * scale);
-                textBox = Bounds(state.TextBounds, (float)sx, (float)sy, state.TextAngle, layer.TextPadding.Evaluate(zoom, evaluation));
-                textFits = scale > 0 && (layer.TextAllowOverlap.Evaluate(zoom, evaluation) || !Collides(textBox));
+                if (instance.Line is { } line && layer.TextRotationAlignment.Evaluate(zoom, evaluation) is var alignment and not 1)
+                {
+                    LineLabel along = state.LineLabel ??= _freeLines.TryPop(out LineLabel? free) ? free : new LineLabel();
+                    float pixels = (float)(world / (1L << candidate.Bucket.Tile.Canonical.Z) / TileClip.Extent);
+                    textFits = scale > 0 && along.Lay(label, line, instance.Segment, instance.X, instance.Y, pixels, (float)bearing, scale,
+                        layer.TextKeepUpright.Evaluate(zoom, evaluation), alignment == 2, layer.TextRotate.Evaluate(zoom, evaluation) * MathF.PI / 180);
+                    state.Along = along;
+                    if (textFits && along.IsStraight)
+                        state.TextAngle = along.Angle;
+                    if (textFits && !overlaps)
+                    {
+                        foreach (Rect box in along.Boxes)
+                            textFits &= !Collides(Bounds(box, (float)sx, (float)sy, 0, padding));
+                    }
+                }
+                else
+                {
+                    textBox = Bounds(state.TextBounds, (float)sx, (float)sy, state.TextAngle, padding);
+                    textFits = scale > 0 && (overlaps || !Collides(textBox));
+                }
             }
             if (instance.Icon is { } icon)
             {
@@ -127,7 +148,19 @@ internal sealed class SymbolPlacement
             state.TextPlaced = textFits && (instance.Icon is null || iconFits || layer.IconOptional.Evaluate(zoom, evaluation));
             state.IconPlaced = iconFits && (instance.Label is null || textFits || layer.TextOptional.Evaluate(zoom, evaluation));
             if (state.TextPlaced && !layer.TextIgnorePlacement.Evaluate(zoom, evaluation))
-                Insert(textBox);
+            {
+                if (state.Along is { } along)
+                {
+                    float padding = layer.TextPadding.Evaluate(zoom, evaluation);
+                    foreach (Rect box in along.Boxes)
+                        Insert(Bounds(box, (float)sx, (float)sy, 0, padding));
+                }
+                else
+                {
+                    Insert(textBox);
+                }
+            }
+
             if (state.IconPlaced && !layer.IconIgnorePlacement.Evaluate(zoom, evaluation))
                 Insert(iconBox);
 
@@ -347,13 +380,23 @@ internal sealed class SymbolPlacement
     }
 
     private readonly List<LabelKey> _emptyKeys = [];
+    private readonly Stack<LineLabel> _freeLines = []; // The buffers of labels that went, for the next ones.
 
     private void Prune()
     {
         _emptyKeys.Clear();
         foreach (KeyValuePair<LabelKey, List<LabelState>> pair in _states)
         {
-            pair.Value.RemoveAll(static s => !s.Placed && !s.Visible);
+            for (int i = pair.Value.Count - 1; i >= 0; i--)
+            {
+                LabelState state = pair.Value[i];
+                if (state.Placed || state.Visible)
+                    continue;
+                if (state.LineLabel is { } line)
+                    _freeLines.Push(line);
+                pair.Value.RemoveAt(i);
+            }
+
             if (pair.Value.Count == 0)
                 _emptyKeys.Add(pair.Key);
         }
@@ -425,6 +468,13 @@ internal sealed class LabelState
     public Rect IconBounds;
     public float TextScale;
     public float TextAngle;
+
+    /// <summary>The label's glyphs along its line, for one placed along a line; null for any other.</summary>
+    public LineLabel? Along;
+
+    /// <summary>The buffers <see cref="Along"/> is laid in, kept from placement to placement.</summary>
+    public LineLabel? LineLabel;
+
     public float IconAngle;
     public int Generation;
     public int Order;

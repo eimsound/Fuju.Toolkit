@@ -63,8 +63,8 @@ internal sealed partial class MapsDemo : Component
 
 /// <summary>
 /// A synthetic world served as Mapbox Vector Tiles, made for each tile when it is asked for: an ocean in the south, round
-/// lakes, a grid of roads whose class follows how coarse its line is, and places at the crossings, named by their row and
-/// column. Everything is in this file; no data is fetched.
+/// lakes, a grid of roads whose class follows how coarse its line is, a road that winds, and places at the crossings, named
+/// by their row and column. Everything is in this file; no data is fetched.
 /// </summary>
 internal static class SyntheticTiles
 {
@@ -202,6 +202,19 @@ internal static class SyntheticTiles
             if (Y < -Buffer || Y > Extent + Buffer || (double)j / lines > coast)
                 continue;
             roads.AddLine([(-Buffer, Y), (Extent + Buffer, Y)], ("class", RoadClass(j, level)), ("name", "Street " + Name(j, level)));
+        }
+
+        // A road that winds across each tile and goes on in the next, to see a name bend along it.
+        if (y0 + (size * 0.5) < coast)
+        {
+            (int X, int Y)[] bends = new (int, int)[65];
+            for (int i = 0; i < bends.Length; i++)
+            {
+                double along = (double)i / (bends.Length - 1);
+                bends[i] = ((int)Math.Round(along * Extent), (int)Math.Round(Extent * (0.375 + (0.07 * Math.Sin(along * 4 * Math.PI)))));
+            }
+
+            roads.AddLine(bends, ("class", "primary"), ("name", "Winding River Road"));
         }
 
         // Places: at the crossings of the next coarser grid, in the tile (not its buffer), north of the coast.

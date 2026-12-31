@@ -413,7 +413,8 @@ internal sealed class MapRenderer
             float angle = state.TextAngle;
             float scale = state.TextScale;
             Point anchor = new((float)sx, (float)sy);
-            bool transformed = angle != 0 || scale != 1;
+            LineLabel? along = state.Along is { IsStraight: false, GlyphCount: > 0 } bent ? bent : null;
+            bool transformed = along is null && (angle != 0 || scale != 1);
             PaintContext.TransformState saved = default;
             if (transformed)
             {
@@ -431,7 +432,12 @@ internal sealed class MapRenderer
             if (haloColor.A > 0 && haloWidth > 0)
             {
                 haloColor = haloColor.WithAlpha(haloColor.A * alpha);
-                if (haloBlur > 0)
+                if (along is not null)
+                {
+                    if (_shaper is not null)
+                        along.PaintHalo(context, label, _shaper, anchor, haloColor, 2 * haloWidth, haloBlur / 2);
+                }
+                else if (haloBlur > 0)
                 {
                     TextStroke stroke = new TextStroke(haloColor, 2 * haloWidth / scale).Blurred(haloBlur / 2 / scale);
                     foreach (LabelLine line in label.Lines)
@@ -443,10 +449,38 @@ internal sealed class MapRenderer
                 }
             }
 
+            if (along is not null)
+            {
+                PaintAlongLine(context, label, along, anchor, color);
+                continue;
+            }
+
             foreach (LabelLine line in label.Lines)
                 context.DrawGlyphs(line.Glyphs, new Point(anchor.X + line.X, anchor.Y + line.Baseline), label.Size, color);
             if (transformed)
                 context.PopTransform(saved);
+        }
+    }
+
+    private AffineTransform[] _glyphPlaces = []; // The transforms of one label's glyphs at its anchor's place in this frame.
+
+    /// <summary>Draws a label along a bend, each glyph turned with the line under it.</summary>
+    private void PaintAlongLine(PaintContext context, ShapedLabel label, LineLabel along, Point anchor, Color color)
+    {
+        ReadOnlySpan<AffineTransform> transforms = along.Transforms;
+        if (_glyphPlaces.Length < transforms.Length)
+            _glyphPlaces = new AffineTransform[Math.Max(transforms.Length, _glyphPlaces.Length * 2)];
+        for (int i = 0; i < transforms.Length; i++)
+        {
+            AffineTransform t = transforms[i];
+            _glyphPlaces[i] = new AffineTransform(t.M11, t.M12, t.M21, t.M22, t.OffsetX + anchor.X, t.OffsetY + anchor.Y);
+        }
+
+        int first = 0;
+        foreach (LabelLine line in label.Lines)
+        {
+            context.DrawGlyphs(line.Glyphs, _glyphPlaces.AsSpan(first, line.Glyphs.Length), label.Size, color);
+            first += line.Glyphs.Length;
         }
     }
 
@@ -503,7 +537,7 @@ internal sealed class MapRenderer
                 continue;
             (double sx, double sy) = _transform.WorldToScreen(state.WorldX * world, state.WorldY * world);
             float dx = point.X - (float)sx, dy = point.Y - (float)sy;
-            if ((state.TextPlaced && Contains(state.TextBounds, dx, dy, state.TextAngle)) ||
+            if ((state.TextPlaced && (state.Along?.Contains(dx, dy) ?? Contains(state.TextBounds, dx, dy, state.TextAngle))) ||
                 (state.IconPlaced && Contains(state.IconBounds, dx, dy, state.IconAngle)))
                 MapFeature.AddOnce(found, new MapFeature(layer.Id, state.Bucket.Data, state.Instance.Feature));
         }

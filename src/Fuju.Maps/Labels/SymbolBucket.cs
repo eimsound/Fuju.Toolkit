@@ -40,7 +40,7 @@ internal sealed class SymbolIcon(string name, SpriteCell cell, SymbolStyleLayer 
 }
 
 /// <summary>A symbol of a tile: its anchor in tile units, its text and icon, its priority and its paint.</summary>
-internal sealed class SymbolInstance(float x, float y, float angle, ShapedLabel? label, string text, SymbolIcon? icon, int feature, float sortKey,
+internal sealed class SymbolInstance(float x, float y, float angle, float[]? line, int segment, ShapedLabel? label, string text, SymbolIcon? icon, int feature, float sortKey,
     PaintSlot<Color> color, PaintSlot<float> opacity, PaintSlot<float> size, PaintSlot<Color> haloColor, PaintSlot<float> haloWidth, PaintSlot<float> haloBlur)
 {
     public float X { get; } = x;
@@ -49,6 +49,12 @@ internal sealed class SymbolInstance(float x, float y, float angle, ShapedLabel?
 
     /// <summary>The direction of the line at the anchor, in radians on the tile (y down); NaN for a label not along a line.</summary>
     public float Angle { get; } = angle;
+
+    /// <summary>The line the symbol is on, x and y pairs in tile units, shared by its anchors; null for a symbol not along a line.</summary>
+    public float[]? Line { get; } = line;
+
+    /// <summary>The piece of <see cref="Line"/> the anchor is on: from this point to the next.</summary>
+    public int Segment { get; } = segment;
 
     public ShapedLabel? Label { get; } = label;
 
@@ -81,13 +87,6 @@ internal sealed class SymbolInstance(float x, float y, float angle, ShapedLabel?
 /// </summary>
 internal sealed class SymbolBucket(SymbolStyleLayer layer, OverscaledTileId tile, VectorTileLayer data, SymbolInstance[] instances)
 {
-    /// <summary>
-    /// The most a line may turn under a label along it, in radians. Fuju cannot set each glyph along a curve (it draws a
-    /// run of glyphs on one baseline, turned as a whole), so a label goes only where the line is this straight; MapLibre
-    /// bends its glyphs and allows <c>text-max-angle</c> (45 degrees by default) in a window of the label's length.
-    /// </summary>
-    public const float StraightTolerance = 0.2f; // Ours: about 11 degrees, where a straight label still sits on the line.
-
     public SymbolStyleLayer Layer { get; } = layer;
 
     public OverscaledTileId Tile { get; } = tile;
@@ -145,11 +144,11 @@ internal sealed class SymbolBucket(SymbolStyleLayer layer, OverscaledTileId tile
             PaintSlot<Color> haloColor = layer.TextHaloColor.Capture(context);
             PaintSlot<float> haloWidth = layer.TextHaloWidth.Capture(context);
             PaintSlot<float> haloBlur = layer.TextHaloBlur.Capture(context);
-            void Add(float x, float y, float angle)
+            void Add(float x, float y, float angle, float[]? along = null, int segment = 0)
             {
                 if (x < 0 || x >= TileClip.Extent || y < 0 || y >= TileClip.Extent)
                     return; // symbol_layout.ts addSymbolAtAnchor: isOutsideTile.
-                instances.Add(new SymbolInstance(x, y, angle, label, text, icon, feature, keys[n], color, opacity, size, haloColor, haloWidth, haloBlur));
+                instances.Add(new SymbolInstance(x, y, angle, along, segment, label, text, icon, feature, keys[n], color, opacity, size, haloColor, haloWidth, haloBlur));
             }
 
             GeometryType type = data.GetGeometryType(feature);
@@ -164,14 +163,15 @@ internal sealed class SymbolBucket(SymbolStyleLayer layer, OverscaledTileId tile
                 for (int p = first; p < first + count; p++)
                 {
                     Load(data.GetPart(p), scale, line, type == GeometryType.Polygon);
+                    float[]? along = null;
                     if (placement == 1)
                     {
-                        foreach ((float x, float y, float angle) in LineAnchors.GetAnchors(line, spacing, maxAngle, width, layoutSize, tilePixelRatio, overscaling))
-                            Add(x, y, angle);
+                        foreach ((float x, float y, float angle, int segment) in LineAnchors.GetAnchors(line, spacing, maxAngle, width, layoutSize, tilePixelRatio, overscaling))
+                            Add(x, y, angle, along ??= line.ToArray(), segment);
                     }
                     else if (LineAnchors.GetCenterAnchor(line, maxAngle, width, layoutSize, tilePixelRatio) is { } c)
                     {
-                        Add(c.X, c.Y, c.Angle);
+                        Add(c.X, c.Y, c.Angle, line.ToArray(), c.Segment);
                     }
                 }
             }
@@ -241,7 +241,7 @@ internal static class LineAnchors
     /// <param name="layoutSize">The text-size the label was shaped at.</param>
     /// <param name="tilePixelRatio">Tile units per pixel at the tile's zoom.</param>
     /// <param name="overscaling">How many times the tile is overzoomed.</param>
-    public static List<(float X, float Y, float Angle)> GetAnchors(List<float> line, float spacing, float maxAngle, float labelWidth,
+    public static List<(float X, float Y, float Angle, int Segment)> GetAnchors(List<float> line, float spacing, float maxAngle, float labelWidth,
         float layoutSize, float tilePixelRatio, float overscaling)
     {
         // getAnchors: in glyph units the label is labelWidth * 24 / size, boxScale = tilePixelRatio * size / 24.
@@ -260,7 +260,7 @@ internal static class LineAnchors
         return Resample(line, offset, spacing, angleWindowSize, maxAngle, labelLength, continued, false);
     }
 
-    public static (float X, float Y, float Angle)? GetCenterAnchor(List<float> line, float maxAngle, float labelWidth, float layoutSize, float tilePixelRatio)
+    public static (float X, float Y, float Angle, int Segment)? GetCenterAnchor(List<float> line, float maxAngle, float labelWidth, float layoutSize, float tilePixelRatio)
     {
         float boxScale = tilePixelRatio * layoutSize / GlyphSize;
         float labelLength = labelWidth * GlyphSize / layoutSize * boxScale;
@@ -276,7 +276,7 @@ internal static class LineAnchors
                 float t = (center - previous) / d;
                 float x = MathF.Round(ax + ((bx - ax) * t)), y = MathF.Round(ay + ((by - ay) * t));
                 float angle = MathF.Atan2(by - ay, bx - ax); // b.angleTo(a): Point.angleTo(p) is atan2(this.y - p.y, this.x - p.x).
-                return Passes(line, x, y, i, labelLength, angleWindowSize, maxAngle) ? (x, y, angle) : null;
+                return Passes(line, x, y, i, labelLength, angleWindowSize, maxAngle) ? (x, y, angle, i) : null;
             }
 
             previous += d;
@@ -285,11 +285,11 @@ internal static class LineAnchors
         return null;
     }
 
-    private static List<(float, float, float)> Resample(List<float> line, float offset, float spacing, float angleWindowSize,
+    private static List<(float, float, float, int)> Resample(List<float> line, float offset, float spacing, float angleWindowSize,
         float maxAngle, float labelLength, bool continued, bool placeAtMiddle)
     {
         float half = labelLength / 2, lineLength = Length(line), distance = 0, marked = offset - spacing;
-        List<(float, float, float)> anchors = [];
+        List<(float, float, float, int)> anchors = [];
         int n = line.Count / 2;
         for (int i = 0; i < n - 1; i++)
         {
@@ -306,7 +306,7 @@ internal static class LineAnchors
                     x = MathF.Round(x);
                     y = MathF.Round(y);
                     if (Passes(line, x, y, i, labelLength, angleWindowSize, maxAngle))
-                        anchors.Add((x, y, angle));
+                        anchors.Add((x, y, angle, i));
                 }
             }
 
@@ -319,15 +319,13 @@ internal static class LineAnchors
     }
 
     /// <summary>
-    /// check_max_angle.ts checkMaxAngle, with the angle the tighter of <paramref name="maxAngle"/> and
-    /// <see cref="SymbolBucket.StraightTolerance"/> over the whole label, as a straight label needs.
+    /// check_max_angle.ts checkMaxAngle: whether the line runs far enough either side of the anchor for the label, and turns
+    /// by no more than <paramref name="maxAngle"/> within any <paramref name="windowSize"/> of it.
     /// </summary>
     private static bool Passes(List<float> line, float x, float y, int segment, float labelLength, float windowSize, float maxAngle)
     {
         if (labelLength == 0)
             return true;
-        maxAngle = MathF.Min(maxAngle, SymbolBucket.StraightTolerance);
-        windowSize = MathF.Max(windowSize, labelLength);
         int n = line.Count / 2;
         float px = x, py = y;
         int index = segment + 1;

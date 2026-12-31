@@ -16,7 +16,8 @@ provider, no key and no network code of its own. It is Native AOT and trim safe.
   two sides lie a number of pixels from the path, are made again at each step of a zoom.
 - **Labels.** Placed across tiles in a fixed order with collision detection, so which labels show does not depend on the
   order tiles arrive in; they fade in and out on the window's clock, with halos, sharp or blurred. Labels along lines
-  turn with the line as a whole.
+  bend with them, each letter turned with the line under it and tested for collisions on its own, with
+  `text-max-angle` and `text-keep-upright` as in MapLibre.
 - **Camera.** Centre, zoom and bearing (no pitch), two-way bindable. Drag to pan with inertia, scroll, trackpad or pinch to
   zoom about the pointer, two fingers to turn, double-click to zoom in, arrows, `+` and `-` from the keyboard (Shift with
   left and right turns). Moves ease on the window's clock and happen at once under reduced motion.

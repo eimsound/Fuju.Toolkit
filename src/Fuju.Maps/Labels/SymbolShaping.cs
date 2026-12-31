@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Fuju.Maps;
 
 /// <summary>
@@ -12,8 +14,8 @@ internal interface ISymbolShaper
     /// <summary>The ascent and descent of the fonts at a size, positive.</summary>
     (float Ascent, float Descent) Metrics(string[] fonts, float size);
 
-    /// <summary>Appends a glyph's outline to <paramref name="path"/> at <paramref name="at"/>; false when the glyph has none (a halo is then not drawn).</summary>
-    bool AppendOutline(in ShapedGlyph glyph, float size, PathBuilder path, Point at) => false;
+    /// <summary>Appends a glyph's outline to <paramref name="path"/>, its pen position on the baseline taken where <paramref name="place"/> takes the origin; false when the glyph has none (a halo is then not drawn).</summary>
+    bool AppendOutline(in ShapedGlyph glyph, float size, PathBuilder path, in Matrix3x2 place) => false;
 }
 
 /// <summary>A line of a shaped label: its glyphs, and where its start and baseline are relative to the label's anchor.</summary>
@@ -65,7 +67,7 @@ internal sealed class ShapedLabel(LabelLine[] lines, float size, float left, flo
         foreach (LabelLine line in Lines)
         {
             foreach (ShapedGlyph glyph in line.Glyphs)
-                all &= shaper.AppendOutline(glyph, Size, path, new Point(line.X + glyph.X, line.Baseline + glyph.Y));
+                all &= shaper.AppendOutline(glyph, Size, path, Matrix3x2.CreateTranslation(line.X + glyph.X, line.Baseline + glyph.Y));
         }
 
         if (all)
@@ -226,8 +228,8 @@ internal sealed class TextSystemShaper(ITextSystem system) : ISymbolShaper
         return (metrics.Ascent, metrics.Descent);
     }
 
-    public bool AppendOutline(in ShapedGlyph glyph, float size, PathBuilder path, Point at) =>
-        system.AppendGlyphOutline(glyph.Font, glyph.Glyph, size, path, System.Numerics.Matrix3x2.CreateTranslation(at.X, at.Y));
+    public bool AppendOutline(in ShapedGlyph glyph, float size, PathBuilder path, in Matrix3x2 place) =>
+        system.AppendGlyphOutline(glyph.Font, glyph.Glyph, size, path, place);
 
     private FontId Resolve(string[] fonts)
     {
