@@ -106,7 +106,8 @@ public static class RichTextUI
     private static bool Unmixed(RichTextNode editor, ParagraphProperties property) =>
         (editor.SelectionParagraphFormat.Mixed & property) == 0;
 
-    private static Node Divider() => FluentUI.Separator(Orientation.Vertical);
+    // Ours: within the buttons, as an AppBarSeparator is within its bar. A line of a wrap gives it no height to fill.
+    private static Node Divider() => FluentUI.Separator(Orientation.Vertical).Height(20).AlignSelf(Align.Center);
 
     // A button acts on the editor and the editor keeps the keyboard, so that what is typed next has the format.
     private static void Act(RichTextNode editor, Action action)

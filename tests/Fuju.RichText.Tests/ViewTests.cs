@@ -1,6 +1,7 @@
 using Fuju.Accessibility;
 using Fuju.Editing;
 using Fuju.Graphics;
+using Fuju.Input;
 using Fuju.Platform;
 using Fuju.Typography;
 using Fuju.Testing;
@@ -318,6 +319,9 @@ public sealed class ViewTests
             Assert.AreSame(editor, ui.FocusedNode, "the editor keeps the keyboard");
             Assert.AreEqual(true, ui.FindAccessible(SemanticRole.Button, "Bold").Toggled);
 
+            Node toolbar = ui.FindByRole(SemanticRole.Button, "Bold").Parent!;
+            foreach (Node child in toolbar.Children)
+                Assert.IsTrue(child.Bounds.Height > 0, "the lines between the groups show");
             ui.Click(ui.FindByRole(SemanticRole.Button, "Bulleted list"));
             Assert.AreEqual(ListKind.Bullet, document.GetParagraphFormat(0).List);
             ui.Click(ui.FindByRole(SemanticRole.Button, "Center"));
@@ -355,6 +359,37 @@ public sealed class ViewTests
     }
 
     [TestMethod]
+    [TestMethod]
+    public void AnApplicationsKeyHandlerPastesFilesThatTheEditorLeavesAlone()
+    {
+        var document = new RichTextDocument("ab");
+        var paste = new KeyChord('v', KeyModifiers.Primary);
+        bool takes = false;
+        Run(document, (ui, _) =>
+        {
+            ui.Platform.TestClipboard.Files = [StorageItem.FromPath(typeof(ViewTests).Assembly.GetName().Name + ".png")];
+            ui.PressShortcut('v');
+            Assert.AreEqual("ab", document.Text);
+            takes = true;
+            ui.PressShortcut('v');
+            Assert.AreEqual(3, document.Length);
+            Assert.IsInstanceOfType<InlineImage>(document.GetFormatAt(document.Text.IndexOf(InlineObject.Character)).Object);
+        }, editor => editor.OnKeyDown(e =>
+        {
+            if (takes && e.Matches(paste) && e.Window.Clipboard is { HasFiles: true } clipboard)
+            {
+                e.Handled = true;
+                _ = PasteFiles(clipboard);
+            }
+
+            async Task PasteFiles(IClipboard clipboard)
+            {
+                foreach (StorageItem file in await clipboard.GetFilesAsync() ?? [])
+                    editor.InsertObject(new InlineImage(file.LocalPath!, file.Name, new Size(20, 20)));
+            }
+        }));
+    }
+
     public void CopyThenPasteKeepsTheFormatsThroughTheClipboard()
     {
         var document = new RichTextDocument("ab");
