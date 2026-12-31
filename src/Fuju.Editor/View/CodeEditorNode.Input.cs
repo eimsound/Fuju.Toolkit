@@ -226,7 +226,7 @@ public sealed partial class CodeEditorNode : ITextInputTarget
         [
             UI.MenuFlyoutItem(static () => ControlStrings.Current.Cut, () => Cut(), isEnabled: () => !IsReadOnly),
             UI.MenuFlyoutItem(static () => ControlStrings.Current.Copy, () => Copy()),
-            UI.MenuFlyoutItem(static () => ControlStrings.Current.Paste, () => Paste(), isEnabled: () => !IsReadOnly && WindowHost?.Clipboard is { HasText: not false }),
+            UI.MenuFlyoutItem(static () => ControlStrings.Current.Paste, () => this.RequestPaste(Paste), isEnabled: () => !IsReadOnly && this.MayPaste()),
             UI.MenuFlyoutSeparator(),
             UI.MenuFlyoutItem(static () => ControlStrings.Current.Undo, () => _model.Undo(), isEnabled: () => !IsReadOnly && _model.Document.CanUndo),
             UI.MenuFlyoutItem(static () => ControlStrings.Current.SelectAll, () => _model.Execute(TextCommand.SelectAll, false)),

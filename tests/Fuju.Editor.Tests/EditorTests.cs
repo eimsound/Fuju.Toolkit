@@ -385,6 +385,25 @@ public sealed class EditorTests
     }
 
     [TestMethod]
+    public void TheMenusPasteGoesToTheApplicationFirstAsTheKeysDoes()
+    {
+        var document = new CodeDocument("one");
+        int heard = 0;
+        CodeEditorNode editor = null!;
+        using var ui = UITest.Mount(() => editor = CodeEditor(document).OnPaste(e => e.Handled = ++heard == 1));
+        ui.Platform.TestClipboard.Text = "pasted ";
+        for (int i = 0; i < 2; i++)
+        {
+            ui.RightClick(editor);
+            ui.Click(ui.FindByText("Paste"));
+            ui.RunUntilIdle();
+        }
+
+        Assert.AreEqual(2, heard);
+        Assert.AreEqual(1, document.Text.Split("pasted ").Length - 1, document.Text);
+    }
+
+    [TestMethod]
     public void AnInputMethodComposesInPlace()
     {
         var document = new CodeDocument("ab");

@@ -52,7 +52,8 @@ public sealed partial class Scratch : Component
 - **Editing**: brackets and quotes typed in pairs (and typed over, and deleted together), the indentation kept on
   `Enter` and opened after a bracket, `Tab` and `Shift+Tab` to indent and outdent, `Ctrl+/` (`Cmd+/`) to toggle
   comments, `Alt+Up` and `Alt+Down` to move lines, `Shift+Alt+Up` and `Down` to copy them, the matching bracket
-  highlighted, cut, copy and paste (a whole line without a selection), and undo and redo.
+  highlighted, cut, copy and paste (a whole line without a selection), and undo and redo. An
+  application's `.OnPaste(...)` on the editor comes before the editor's own paste, from the keys and the menu alike.
 - **Input methods**: what is being composed shows in its own editor, at the primary caret, and is not in the document:
   `Text`, `TextChanged`, the bound string and other editors of the document do not see it. Accepted text reaches the
   document at every caret, as one change and one undo step. Edits made elsewhere, undo included, go on meanwhile and

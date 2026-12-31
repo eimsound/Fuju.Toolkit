@@ -45,8 +45,8 @@ public sealed class Notes
   `Fuju.Markdown`) and `RichTextHtml`, which writes HTML and reads only a safe subset: no scripts, styles, event
   attributes or `javascript:` links. Copy puts plain text and HTML on the clipboard. Paste reads HTML through the same
   parser and falls back to plain text when the HTML is missing or yields no text. RTF is not supported.
-  Copied files and images are the application's to paste: its `.OnKeyDown` on the editor comes before the editor's own
-  keys, reads them from the window's clipboard and calls `InsertObject`.
+  Copied files and images are the application's to paste: its `.OnPaste` on the editor comes before the editor's own
+  paste, reads them from the event's clipboard and calls `InsertObject`.
 - **Inline objects**: `InlineImage`, or your own `InlineObject`, drawn by the object, are one character that is
   selected and deleted as such, whatever combining mark or joiner is beside it, and that a screen reader reads as its
   alternate text. The clipboard carries an object's

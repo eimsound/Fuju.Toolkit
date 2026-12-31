@@ -359,10 +359,9 @@ public sealed class ViewTests
     }
 
     [TestMethod]
-    public void AnApplicationsKeyHandlerPastesFilesThatTheEditorLeavesAlone()
+    public void AnApplicationsPasteHandlerPastesFilesThatTheEditorLeavesAlone()
     {
         var document = new RichTextDocument("ab");
-        var paste = new KeyChord('v', KeyModifiers.Primary);
         bool takes = false;
         Run(document, (ui, _) =>
         {
@@ -373,12 +372,12 @@ public sealed class ViewTests
             ui.PressShortcut('v');
             Assert.AreEqual(3, document.Length);
             Assert.IsInstanceOfType<InlineImage>(document.GetFormatAt(document.Text.IndexOf(InlineObject.Character)).Object);
-        }, editor => editor.OnKeyDown(e =>
+        }, editor => editor.OnPaste(e =>
         {
-            if (takes && e.Matches(paste) && e.Window.Clipboard is { HasFiles: true } clipboard)
+            if (takes)
             {
                 e.Handled = true;
-                _ = PasteFiles(clipboard);
+                _ = PasteFiles(e.Clipboard);
             }
 
             async Task PasteFiles(IClipboard clipboard)
@@ -386,7 +385,7 @@ public sealed class ViewTests
                 foreach (StorageItem file in await clipboard.GetFilesAsync() ?? [])
                     editor.InsertObject(new InlineImage(file.LocalPath!, file.Name, new Size(20, 20)));
             }
-        }));
+        }, PasteKinds.Files));
     }
 
     [TestMethod]
