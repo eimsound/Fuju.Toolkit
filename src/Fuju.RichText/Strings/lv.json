@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Bagātinātā teksta redaktors",
+  "Toolbar": "Teksta formatējums",
+  "Bold": "Treknraksts",
+  "Italic": "Slīpraksts",
+  "Underline": "Pasvītrojums",
+  "Strikethrough": "Pārsvītrojums",
+  "BulletedList": "Aizzīmju saraksts",
+  "NumberedList": "Numurēts saraksts",
+  "DecreaseIndent": "Samazināt atkāpi",
+  "IncreaseIndent": "Palielināt atkāpi",
+  "AlignStart": "Līdzināt sākumā",
+  "AlignCenter": "Centrēt",
+  "AlignEnd": "Līdzināt beigās",
+  "Link": "Saite",
+  "LinkAddress": "Adrese",
+  "ApplyLink": "Lietot",
+  "RemoveLink": "Noņemt saiti",
+  "Redo": "Atcelt atsaukšanu",
+  "Undo": "Atsaukt"
+}

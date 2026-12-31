@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Editor voor tekst met opmaak",
+  "Toolbar": "Tekstopmaak",
+  "Bold": "Vet",
+  "Italic": "Cursief",
+  "Underline": "Onderstrepen",
+  "Strikethrough": "Doorhalen",
+  "BulletedList": "Lijst met opsommingstekens",
+  "NumberedList": "Genummerde lijst",
+  "DecreaseIndent": "Inspringing verkleinen",
+  "IncreaseIndent": "Inspringing vergroten",
+  "AlignStart": "Uitlijnen op begin",
+  "AlignCenter": "Centreren",
+  "AlignEnd": "Uitlijnen op einde",
+  "Link": "Koppeling",
+  "LinkAddress": "Adres",
+  "ApplyLink": "Toepassen",
+  "RemoveLink": "Koppeling verwijderen",
+  "Redo": "Opnieuw",
+  "Undo": "Ongedaan maken"
+}

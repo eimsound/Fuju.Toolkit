@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Urejevalnik obogatenega besedila",
+  "Toolbar": "Oblikovanje besedila",
+  "Bold": "Krepko",
+  "Italic": "Ležeče",
+  "Underline": "Podčrtano",
+  "Strikethrough": "Prečrtano",
+  "BulletedList": "Označen seznam",
+  "NumberedList": "Oštevilčen seznam",
+  "DecreaseIndent": "Zmanjšaj zamik",
+  "IncreaseIndent": "Povečaj zamik",
+  "AlignStart": "Poravnaj na začetek",
+  "AlignCenter": "Poravnaj na sredino",
+  "AlignEnd": "Poravnaj na konec",
+  "Link": "Povezava",
+  "LinkAddress": "Naslov",
+  "ApplyLink": "Uporabi",
+  "RemoveLink": "Odstrani povezavo",
+  "Redo": "Uveljavi",
+  "Undo": "Razveljavi"
+}

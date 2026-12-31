@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Editor de text îmbogățit",
+  "Toolbar": "Formatare text",
+  "Bold": "Aldin",
+  "Italic": "Cursiv",
+  "Underline": "Subliniat",
+  "Strikethrough": "Tăiat",
+  "BulletedList": "Listă cu marcatori",
+  "NumberedList": "Listă numerotată",
+  "DecreaseIndent": "Micșorare indent",
+  "IncreaseIndent": "Mărire indent",
+  "AlignStart": "Aliniere la început",
+  "AlignCenter": "Centrare",
+  "AlignEnd": "Aliniere la sfârșit",
+  "Link": "Link",
+  "LinkAddress": "Adresă",
+  "ApplyLink": "Aplicare",
+  "RemoveLink": "Eliminare link",
+  "Redo": "Refacere",
+  "Undo": "Anulare"
+}

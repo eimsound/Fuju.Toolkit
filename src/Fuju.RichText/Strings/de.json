@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Rich-Text-Editor",
+  "Toolbar": "Textformatierung",
+  "Bold": "Fett",
+  "Italic": "Kursiv",
+  "Underline": "Unterstrichen",
+  "Strikethrough": "Durchgestrichen",
+  "BulletedList": "Aufzählungsliste",
+  "NumberedList": "Nummerierte Liste",
+  "DecreaseIndent": "Einzug verkleinern",
+  "IncreaseIndent": "Einzug vergrößern",
+  "AlignStart": "Am Anfang ausrichten",
+  "AlignCenter": "Zentriert",
+  "AlignEnd": "Am Ende ausrichten",
+  "Link": "Link",
+  "LinkAddress": "Adresse",
+  "ApplyLink": "Übernehmen",
+  "RemoveLink": "Link entfernen",
+  "Redo": "Wiederholen",
+  "Undo": "Rückgängig machen"
+}

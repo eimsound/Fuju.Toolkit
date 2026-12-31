@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Editor teks kaya",
+  "Toolbar": "Pemformatan teks",
+  "Bold": "Tebal",
+  "Italic": "Miring",
+  "Underline": "Garis bawah",
+  "Strikethrough": "Coret",
+  "BulletedList": "Daftar berpoin",
+  "NumberedList": "Daftar bernomor",
+  "DecreaseIndent": "Kurangi indentasi",
+  "IncreaseIndent": "Tambah indentasi",
+  "AlignStart": "Ratakan ke awal",
+  "AlignCenter": "Rata tengah",
+  "AlignEnd": "Ratakan ke akhir",
+  "Link": "Tautan",
+  "LinkAddress": "Alamat",
+  "ApplyLink": "Terapkan",
+  "RemoveLink": "Hapus tautan",
+  "Redo": "Ulangi",
+  "Undo": "Batalkan"
+}

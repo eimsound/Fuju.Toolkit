@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "リッチ テキスト エディター",
+  "Toolbar": "テキストの書式設定",
+  "Bold": "太字",
+  "Italic": "斜体",
+  "Underline": "下線",
+  "Strikethrough": "取り消し線",
+  "BulletedList": "箇条書き",
+  "NumberedList": "段落番号",
+  "DecreaseIndent": "インデントを減らす",
+  "IncreaseIndent": "インデントを増やす",
+  "AlignStart": "先頭揃え",
+  "AlignCenter": "中央揃え",
+  "AlignEnd": "末尾揃え",
+  "Link": "リンク",
+  "LinkAddress": "アドレス",
+  "ApplyLink": "適用",
+  "RemoveLink": "リンクの削除",
+  "Redo": "やり直し",
+  "Undo": "元に戻す"
+}

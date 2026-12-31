@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Raiškiojo teksto rengyklė",
+  "Toolbar": "Teksto formatavimas",
+  "Bold": "Pusjuodis",
+  "Italic": "Kursyvas",
+  "Underline": "Pabrauktas",
+  "Strikethrough": "Perbrauktas",
+  "BulletedList": "Ženklintasis sąrašas",
+  "NumberedList": "Numeruotasis sąrašas",
+  "DecreaseIndent": "Mažinti įtrauką",
+  "IncreaseIndent": "Didinti įtrauką",
+  "AlignStart": "Lygiuoti pradžioje",
+  "AlignCenter": "Centruoti",
+  "AlignEnd": "Lygiuoti pabaigoje",
+  "Link": "Saitas",
+  "LinkAddress": "Adresas",
+  "ApplyLink": "Taikyti",
+  "RemoveLink": "Šalinti saitą",
+  "Redo": "Perdaryti",
+  "Undo": "Anuliuoti"
+}

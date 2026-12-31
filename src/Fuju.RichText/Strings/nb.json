@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Redigering av rik tekst",
+  "Toolbar": "Tekstformatering",
+  "Bold": "Fet",
+  "Italic": "Kursiv",
+  "Underline": "Understreking",
+  "Strikethrough": "Gjennomstreking",
+  "BulletedList": "Punktliste",
+  "NumberedList": "Nummerert liste",
+  "DecreaseIndent": "Reduser innrykk",
+  "IncreaseIndent": "Øk innrykk",
+  "AlignStart": "Juster til start",
+  "AlignCenter": "Midtstill",
+  "AlignEnd": "Juster til slutt",
+  "Link": "Kobling",
+  "LinkAddress": "Adresse",
+  "ApplyLink": "Bruk",
+  "RemoveLink": "Fjern kobling",
+  "Redo": "Gjør om",
+  "Undo": "Angre"
+}

@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "रिच टेक्स्ट संपादक",
+  "Toolbar": "पाठ स्वरूपण",
+  "Bold": "बोल्ड",
+  "Italic": "इटैलिक",
+  "Underline": "रेखांकित",
+  "Strikethrough": "स्ट्राइकथ्रू",
+  "BulletedList": "बुलेटेड सूची",
+  "NumberedList": "क्रमांकित सूची",
+  "DecreaseIndent": "इंडेंट घटाएँ",
+  "IncreaseIndent": "इंडेंट बढ़ाएँ",
+  "AlignStart": "आरंभ में संरेखित करें",
+  "AlignCenter": "केंद्र में रखें",
+  "AlignEnd": "अंत में संरेखित करें",
+  "Link": "लिंक",
+  "LinkAddress": "पता",
+  "ApplyLink": "लागू करें",
+  "RemoveLink": "लिंक निकालें",
+  "Redo": "फिर से करें",
+  "Undo": "पूर्ववत् करें"
+}

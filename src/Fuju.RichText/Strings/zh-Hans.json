@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "富文本编辑器",
+  "Toolbar": "文本格式",
+  "Bold": "加粗",
+  "Italic": "倾斜",
+  "Underline": "下划线",
+  "Strikethrough": "删除线",
+  "BulletedList": "项目符号列表",
+  "NumberedList": "编号列表",
+  "DecreaseIndent": "减少缩进",
+  "IncreaseIndent": "增加缩进",
+  "AlignStart": "起始对齐",
+  "AlignCenter": "居中",
+  "AlignEnd": "末尾对齐",
+  "Link": "链接",
+  "LinkAddress": "地址",
+  "ApplyLink": "应用",
+  "RemoveLink": "删除链接",
+  "Redo": "恢复",
+  "Undo": "撤消"
+}

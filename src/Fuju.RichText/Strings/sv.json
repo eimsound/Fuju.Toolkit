@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "RTF-redigerare",
+  "Toolbar": "Textformatering",
+  "Bold": "Fet",
+  "Italic": "Kursiv",
+  "Underline": "Understruken",
+  "Strikethrough": "Genomstruken",
+  "BulletedList": "Punktlista",
+  "NumberedList": "Numrerad lista",
+  "DecreaseIndent": "Minska indrag",
+  "IncreaseIndent": "Öka indrag",
+  "AlignStart": "Justera mot början",
+  "AlignCenter": "Centrera",
+  "AlignEnd": "Justera mot slutet",
+  "Link": "Länk",
+  "LinkAddress": "Adress",
+  "ApplyLink": "Använd",
+  "RemoveLink": "Ta bort länk",
+  "Redo": "Gör om",
+  "Undo": "Ångra"
+}

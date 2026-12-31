@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "RTF 文字編輯器",
+  "Toolbar": "文字格式設定",
+  "Bold": "粗體",
+  "Italic": "斜體",
+  "Underline": "底線",
+  "Strikethrough": "刪除線",
+  "BulletedList": "項目符號清單",
+  "NumberedList": "編號清單",
+  "DecreaseIndent": "減少縮排",
+  "IncreaseIndent": "增加縮排",
+  "AlignStart": "靠起始端對齊",
+  "AlignCenter": "置中",
+  "AlignEnd": "靠結尾端對齊",
+  "Link": "連結",
+  "LinkAddress": "位址",
+  "ApplyLink": "套用",
+  "RemoveLink": "移除連結",
+  "Redo": "取消復原",
+  "Undo": "復原"
+}

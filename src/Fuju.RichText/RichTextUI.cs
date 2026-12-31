@@ -53,32 +53,31 @@ public static class RichTextUI
     public static WrapLayout Toolbar(RichTextNode editor)
     {
         ArgumentNullException.ThrowIfNull(editor);
-        RichTextStrings strings = RichTextStrings.Current;
         return UI.Wrap(
-                CharacterToggle(editor, FluentIcons.TextBold16Regular, strings.Bold, CharacterProperties.Bold),
-                CharacterToggle(editor, FluentIcons.TextItalic16Regular, strings.Italic, CharacterProperties.Italic),
-                CharacterToggle(editor, FluentIcons.TextUnderline16Regular, strings.Underline, CharacterProperties.Underline),
-                CharacterToggle(editor, FluentIcons.TextStrikethrough16Regular, strings.Strikethrough, CharacterProperties.Strikethrough),
+                CharacterToggle(editor, FluentIcons.TextBold16Regular, static () => RichTextStrings.Current.Bold, CharacterProperties.Bold),
+                CharacterToggle(editor, FluentIcons.TextItalic16Regular, static () => RichTextStrings.Current.Italic, CharacterProperties.Italic),
+                CharacterToggle(editor, FluentIcons.TextUnderline16Regular, static () => RichTextStrings.Current.Underline, CharacterProperties.Underline),
+                CharacterToggle(editor, FluentIcons.TextStrikethrough16Regular, static () => RichTextStrings.Current.Strikethrough, CharacterProperties.Strikethrough),
                 Divider(),
-                Toggle(editor, FluentIcons.TextBulletListLtr16Regular, strings.BulletedList,
+                Toggle(editor, FluentIcons.TextBulletListLtr16Regular, static () => RichTextStrings.Current.BulletedList,
                     () => editor.SelectionParagraphFormat.Format.List == ListKind.Bullet && Unmixed(editor, ParagraphProperties.List),
                     _ => editor.ToggleList(ListKind.Bullet)),
-                Toggle(editor, FluentIcons.TextNumberListLtr16Regular, strings.NumberedList,
+                Toggle(editor, FluentIcons.TextNumberListLtr16Regular, static () => RichTextStrings.Current.NumberedList,
                     () => editor.SelectionParagraphFormat.Format.List == ListKind.Numbered && Unmixed(editor, ParagraphProperties.List),
                     _ => editor.ToggleList(ListKind.Numbered)),
-                Command(editor, FluentIcons.TextIndentDecrease16Regular, strings.DecreaseIndent, () => editor.Indent(outdent: true)),
-                Command(editor, FluentIcons.TextIndentIncrease16Regular, strings.IncreaseIndent, () => editor.Indent()),
+                Command(editor, FluentIcons.TextIndentDecrease16Regular, static () => RichTextStrings.Current.DecreaseIndent, () => editor.Indent(outdent: true)),
+                Command(editor, FluentIcons.TextIndentIncrease16Regular, static () => RichTextStrings.Current.IncreaseIndent, () => editor.Indent()),
                 Divider(),
-                AlignButton(editor, FluentIcons.TextAlignLeft16Regular, strings.AlignStart, ParagraphAlignment.Start),
-                AlignButton(editor, FluentIcons.TextAlignCenter16Regular, strings.AlignCenter, ParagraphAlignment.Center),
-                AlignButton(editor, FluentIcons.TextAlignRight16Regular, strings.AlignEnd, ParagraphAlignment.End),
+                AlignButton(editor, FluentIcons.TextAlignLeft16Regular, static () => RichTextStrings.Current.AlignStart, ParagraphAlignment.Start),
+                AlignButton(editor, FluentIcons.TextAlignCenter16Regular, static () => RichTextStrings.Current.AlignCenter, ParagraphAlignment.Center),
+                AlignButton(editor, FluentIcons.TextAlignRight16Regular, static () => RichTextStrings.Current.AlignEnd, ParagraphAlignment.End),
                 Divider(),
-                LinkButton(editor, strings),
+                LinkButton(editor),
                 Divider(),
-                Command(editor, FluentIcons.ArrowUndo16Regular, strings.Undo, () => editor.Undo()),
-                Command(editor, FluentIcons.ArrowRedo16Regular, strings.Redo, () => editor.Redo()))
+                Command(editor, FluentIcons.ArrowUndo16Regular, static () => RichTextStrings.Current.Undo, () => editor.Undo()),
+                Command(editor, FluentIcons.ArrowRedo16Regular, static () => RichTextStrings.Current.Redo, () => editor.Redo()))
             .Gap(2, 2)
-            .AccessibleName(strings.Toolbar);
+            .AccessibleName(static () => RichTextStrings.Current.Toolbar);
     }
 
     /// <summary>Makes the text read-only: it can be read, selected and copied, not changed.</summary>
@@ -116,20 +115,20 @@ public static class RichTextUI
         editor.Focus(FocusOrigin.Program, preventScroll: true);
     }
 
-    private static StackLayout Toggle(RichTextNode editor, VectorPath icon, string name, Func<bool> isChecked, Action<bool> set) =>
+    private static StackLayout Toggle(RichTextNode editor, VectorPath icon, Func<string> name, Func<bool> isChecked, Action<bool> set) =>
         FluentUI.ToggleIconButton(icon, name, isChecked, value => Act(editor, () => set(value)))
             .Style(() => isChecked() ? ToggleButtonStyles.Checked : ButtonStyles.Subtle);
 
-    private static StackLayout Command(RichTextNode editor, VectorPath icon, string name, Action action) =>
+    private static StackLayout Command(RichTextNode editor, VectorPath icon, Func<string> name, Action action) =>
         FluentUI.SubtleIconButton(icon, name, () => Act(editor, action));
 
-    private static StackLayout CharacterToggle(RichTextNode editor, VectorPath icon, string name, CharacterProperties property) =>
+    private static StackLayout CharacterToggle(RichTextNode editor, VectorPath icon, Func<string> name, CharacterProperties property) =>
         Toggle(editor, icon, name,
             () => editor.SelectionFormat.Get(property) == FormatEffect.On,
             value => editor.ApplyCharacterFormat(property, value ? FormatEffect.On : FormatEffect.Off));
 
     // Start and end are edges: the left and right icons trade places where the editor lays out right to left.
-    private static StackLayout AlignButton(RichTextNode editor, VectorPath icon, string name, ParagraphAlignment alignment)
+    private static StackLayout AlignButton(RichTextNode editor, VectorPath icon, Func<string> name, ParagraphAlignment alignment)
     {
         StackLayout button = Toggle(editor, icon, name,
             () => editor.SelectionParagraphFormat.Format.Alignment == alignment && Unmixed(editor, ParagraphProperties.Alignment),
@@ -144,19 +143,19 @@ public static class RichTextUI
         return button;
     }
 
-    private static StackLayout LinkButton(RichTextNode editor, RichTextStrings strings)
+    private static StackLayout LinkButton(RichTextNode editor)
     {
-        StackLayout button = Toggle(editor, FluentIcons.Link16Regular, strings.Link,
+        StackLayout button = Toggle(editor, FluentIcons.Link16Regular, static () => RichTextStrings.Current.Link,
             () => editor.SelectionFormat.Link is not null, _ => { });
         var address = new Signal<string>("");
         return button.Flyout(() =>
         {
             address.Value = editor.SelectionFormat.Link ?? "";
             return UI.Column(
-                UI.TextField(() => address.Value, value => address.Value = value).AccessibleName(strings.LinkAddress).Width(260),
+                UI.TextField(() => address.Value, value => address.Value = value).AccessibleName(static () => RichTextStrings.Current.LinkAddress).Width(260),
                 UI.Row(
-                    FluentUI.Button(strings.ApplyLink, () => CloseLinkFlyout(editor, button, address.Peek())),
-                    FluentUI.SubtleButton(strings.RemoveLink, () => CloseLinkFlyout(editor, button, null))).Gap(8)).Gap(8).Padding(12);
+                    FluentUI.Button(static () => RichTextStrings.Current.ApplyLink, () => CloseLinkFlyout(editor, button, address.Peek())),
+                    FluentUI.SubtleButton(static () => RichTextStrings.Current.RemoveLink, () => CloseLinkFlyout(editor, button, null))).Gap(8)).Gap(8).Padding(12);
         }, FlyoutPlacement.BottomStart);
     }
 

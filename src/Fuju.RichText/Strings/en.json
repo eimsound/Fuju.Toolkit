@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Rich text editor",
+  "Toolbar": "Text formatting",
+  "Bold": "Bold",
+  "Italic": "Italic",
+  "Underline": "Underline",
+  "Strikethrough": "Strikethrough",
+  "BulletedList": "Bulleted list",
+  "NumberedList": "Numbered list",
+  "DecreaseIndent": "Decrease indent",
+  "IncreaseIndent": "Increase indent",
+  "AlignStart": "Align to start",
+  "AlignCenter": "Center",
+  "AlignEnd": "Align to end",
+  "Link": "Link",
+  "LinkAddress": "Address",
+  "ApplyLink": "Apply",
+  "RemoveLink": "Remove link",
+  "Redo": "Redo",
+  "Undo": "Undo"
+}

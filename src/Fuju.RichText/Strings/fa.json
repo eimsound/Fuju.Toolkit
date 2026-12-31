@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "ویرایشگر متن غنی",
+  "Toolbar": "قالب‌بندی متن",
+  "Bold": "پررنگ",
+  "Italic": "مورب",
+  "Underline": "زیرخط‌دار",
+  "Strikethrough": "خط‌خورده",
+  "BulletedList": "فهرست گلوله‌ای",
+  "NumberedList": "فهرست شماره‌دار",
+  "DecreaseIndent": "کاهش تورفتگی",
+  "IncreaseIndent": "افزایش تورفتگی",
+  "AlignStart": "تراز به ابتدا",
+  "AlignCenter": "وسط‌چین",
+  "AlignEnd": "تراز به انتها",
+  "Link": "پیوند",
+  "LinkAddress": "نشانی",
+  "ApplyLink": "اعمال",
+  "RemoveLink": "حذف پیوند",
+  "Redo": "انجام دوباره",
+  "Undo": "لغو عمل"
+}

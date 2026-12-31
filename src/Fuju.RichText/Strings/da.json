@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "RTF-editor",
+  "Toolbar": "Tekstformatering",
+  "Bold": "Fed",
+  "Italic": "Kursiv",
+  "Underline": "Understreget",
+  "Strikethrough": "Gennemstreget",
+  "BulletedList": "Punktopstilling",
+  "NumberedList": "Nummereret liste",
+  "DecreaseIndent": "Formindsk indrykning",
+  "IncreaseIndent": "Forøg indrykning",
+  "AlignStart": "Juster til start",
+  "AlignCenter": "Centrer",
+  "AlignEnd": "Juster til slut",
+  "Link": "Link",
+  "LinkAddress": "Adresse",
+  "ApplyLink": "Anvend",
+  "RemoveLink": "Fjern link",
+  "Redo": "Annuller fortryd",
+  "Undo": "Fortryd"
+}

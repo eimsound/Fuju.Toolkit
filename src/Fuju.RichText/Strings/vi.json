@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Trình soạn thảo văn bản có định dạng",
+  "Toolbar": "Định dạng văn bản",
+  "Bold": "Đậm",
+  "Italic": "Nghiêng",
+  "Underline": "Gạch dưới",
+  "Strikethrough": "Gạch ngang",
+  "BulletedList": "Danh sách dấu đầu dòng",
+  "NumberedList": "Danh sách đánh số",
+  "DecreaseIndent": "Giảm thụt lề",
+  "IncreaseIndent": "Tăng thụt lề",
+  "AlignStart": "Căn về đầu dòng",
+  "AlignCenter": "Căn giữa",
+  "AlignEnd": "Căn về cuối dòng",
+  "Link": "Liên kết",
+  "LinkAddress": "Địa chỉ",
+  "ApplyLink": "Áp dụng",
+  "RemoveLink": "Xóa liên kết",
+  "Redo": "Làm lại",
+  "Undo": "Hoàn tác"
+}

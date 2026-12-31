@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "محرر نص منسق",
+  "Toolbar": "تنسيق النص",
+  "Bold": "غامق",
+  "Italic": "مائل",
+  "Underline": "تسطير",
+  "Strikethrough": "يتوسطه خط",
+  "BulletedList": "قائمة نقطية",
+  "NumberedList": "قائمة مرقمة",
+  "DecreaseIndent": "إنقاص المسافة البادئة",
+  "IncreaseIndent": "زيادة المسافة البادئة",
+  "AlignStart": "محاذاة إلى البداية",
+  "AlignCenter": "توسيط",
+  "AlignEnd": "محاذاة إلى النهاية",
+  "Link": "ارتباط",
+  "LinkAddress": "العنوان",
+  "ApplyLink": "تطبيق",
+  "RemoveLink": "إزالة الارتباط",
+  "Redo": "إعادة",
+  "Undo": "تراجع"
+}

@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Uređivač obogaćenog teksta",
+  "Toolbar": "Oblikovanje teksta",
+  "Bold": "Podebljano",
+  "Italic": "Kurziv",
+  "Underline": "Podcrtano",
+  "Strikethrough": "Precrtano",
+  "BulletedList": "Popis s grafičkim oznakama",
+  "NumberedList": "Numerirani popis",
+  "DecreaseIndent": "Smanji uvlaku",
+  "IncreaseIndent": "Povećaj uvlaku",
+  "AlignStart": "Poravnaj na početak",
+  "AlignCenter": "Centriraj",
+  "AlignEnd": "Poravnaj na kraj",
+  "Link": "Veza",
+  "LinkAddress": "Adresa",
+  "ApplyLink": "Primijeni",
+  "RemoveLink": "Ukloni vezu",
+  "Redo": "Ponovi",
+  "Undo": "Poništi"
+}

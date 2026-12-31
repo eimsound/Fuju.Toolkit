@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Editor de rich text",
+  "Toolbar": "Formatação de texto",
+  "Bold": "Negrito",
+  "Italic": "Itálico",
+  "Underline": "Sublinhado",
+  "Strikethrough": "Tachado",
+  "BulletedList": "Lista com marcadores",
+  "NumberedList": "Lista numerada",
+  "DecreaseIndent": "Diminuir recuo",
+  "IncreaseIndent": "Aumentar recuo",
+  "AlignStart": "Alinhar ao início",
+  "AlignCenter": "Centralizar",
+  "AlignEnd": "Alinhar ao fim",
+  "Link": "Link",
+  "LinkAddress": "Endereço",
+  "ApplyLink": "Aplicar",
+  "RemoveLink": "Remover link",
+  "Redo": "Refazer",
+  "Undo": "Desfazer"
+}

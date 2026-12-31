@@ -414,4 +414,16 @@ public sealed class ViewTests
             Allocations.AssertNone(8, Frame);
         });
     }
+
+    [TestMethod]
+    public void TheToolbarAndTheEditorFollowTheLanguage()
+    {
+        var locale = new Signal<UiLocale>(new UiLocale("en"));
+        using UITest ui = UITest.Mount(() => UI.Column(RichTextUI.RichTextEditor()).Provide(UiLocale.Key, locale));
+        ui.FindAccessible(SemanticRole.Button, "Bold");
+        locale.Value = new UiLocale("zh-TW");
+        ui.RunUntilIdle();
+        ui.FindAccessible(SemanticRole.Button, "粗體");
+        Assert.AreEqual("RTF 文字編輯器", ui.FindAccessible(SemanticRole.MultilineTextInput).RoleDescription);
+    }
 }

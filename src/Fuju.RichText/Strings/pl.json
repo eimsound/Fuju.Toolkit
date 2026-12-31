@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Edytor tekstu sformatowanego",
+  "Toolbar": "Formatowanie tekstu",
+  "Bold": "Pogrubienie",
+  "Italic": "Kursywa",
+  "Underline": "Podkreślenie",
+  "Strikethrough": "Przekreślenie",
+  "BulletedList": "Lista punktowana",
+  "NumberedList": "Lista numerowana",
+  "DecreaseIndent": "Zmniejsz wcięcie",
+  "IncreaseIndent": "Zwiększ wcięcie",
+  "AlignStart": "Wyrównaj do początku",
+  "AlignCenter": "Wyśrodkuj",
+  "AlignEnd": "Wyrównaj do końca",
+  "Link": "Link",
+  "LinkAddress": "Adres",
+  "ApplyLink": "Zastosuj",
+  "RemoveLink": "Usuń link",
+  "Redo": "Ponów",
+  "Undo": "Cofnij"
+}

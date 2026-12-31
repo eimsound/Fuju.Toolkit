@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Editor teks kaya",
+  "Toolbar": "Pemformatan teks",
+  "Bold": "Tebal",
+  "Italic": "Condong",
+  "Underline": "Garis bawah",
+  "Strikethrough": "Garis lorek",
+  "BulletedList": "Senarai bertitik tumpu",
+  "NumberedList": "Senarai bernombor",
+  "DecreaseIndent": "Kurangkan inden",
+  "IncreaseIndent": "Tambah inden",
+  "AlignStart": "Jajarkan ke permulaan",
+  "AlignCenter": "Tengahkan",
+  "AlignEnd": "Jajarkan ke penghujung",
+  "Link": "Pautan",
+  "LinkAddress": "Alamat",
+  "ApplyLink": "Guna",
+  "RemoveLink": "Alih keluar pautan",
+  "Redo": "Buat semula",
+  "Undo": "Buat asal"
+}

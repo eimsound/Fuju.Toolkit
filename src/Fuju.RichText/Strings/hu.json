@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Formázottszöveg-szerkesztő",
+  "Toolbar": "Szövegformázás",
+  "Bold": "Félkövér",
+  "Italic": "Dőlt",
+  "Underline": "Aláhúzott",
+  "Strikethrough": "Áthúzott",
+  "BulletedList": "Felsorolás",
+  "NumberedList": "Számozott lista",
+  "DecreaseIndent": "Behúzás csökkentése",
+  "IncreaseIndent": "Behúzás növelése",
+  "AlignStart": "Igazítás a sor elejére",
+  "AlignCenter": "Középre igazítás",
+  "AlignEnd": "Igazítás a sor végére",
+  "Link": "Hivatkozás",
+  "LinkAddress": "Cím",
+  "ApplyLink": "Alkalmaz",
+  "RemoveLink": "Hivatkozás eltávolítása",
+  "Redo": "Ismét",
+  "Undo": "Visszavonás"
+}

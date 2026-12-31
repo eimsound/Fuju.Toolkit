@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Editor formátovaného textu",
+  "Toolbar": "Formátovanie textu",
+  "Bold": "Tučné",
+  "Italic": "Kurzíva",
+  "Underline": "Podčiarknuté",
+  "Strikethrough": "Prečiarknuté",
+  "BulletedList": "Zoznam s odrážkami",
+  "NumberedList": "Číslovaný zoznam",
+  "DecreaseIndent": "Zmenšiť zarážku",
+  "IncreaseIndent": "Zväčšiť zarážku",
+  "AlignStart": "Zarovnať na začiatok",
+  "AlignCenter": "Centrovať",
+  "AlignEnd": "Zarovnať na koniec",
+  "Link": "Prepojenie",
+  "LinkAddress": "Adresa",
+  "ApplyLink": "Použiť",
+  "RemoveLink": "Odstrániť prepojenie",
+  "Redo": "Znova",
+  "Undo": "Vrátiť späť"
+}

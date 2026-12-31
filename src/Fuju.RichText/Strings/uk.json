@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Редактор форматованого тексту",
+  "Toolbar": "Форматування тексту",
+  "Bold": "Жирний",
+  "Italic": "Курсив",
+  "Underline": "Підкреслений",
+  "Strikethrough": "Закреслений",
+  "BulletedList": "Маркований список",
+  "NumberedList": "Нумерований список",
+  "DecreaseIndent": "Зменшити відступ",
+  "IncreaseIndent": "Збільшити відступ",
+  "AlignStart": "Вирівняти за початком",
+  "AlignCenter": "За центром",
+  "AlignEnd": "Вирівняти за кінцем",
+  "Link": "Посилання",
+  "LinkAddress": "Адреса",
+  "ApplyLink": "Застосувати",
+  "RemoveLink": "Видалити посилання",
+  "Redo": "Повторити",
+  "Undo": "Скасувати"
+}

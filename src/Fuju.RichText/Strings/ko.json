@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "서식 있는 텍스트 편집기",
+  "Toolbar": "텍스트 서식",
+  "Bold": "굵게",
+  "Italic": "기울임꼴",
+  "Underline": "밑줄",
+  "Strikethrough": "취소선",
+  "BulletedList": "글머리 기호 목록",
+  "NumberedList": "번호 매기기 목록",
+  "DecreaseIndent": "내어쓰기",
+  "IncreaseIndent": "들여쓰기",
+  "AlignStart": "시작 맞춤",
+  "AlignCenter": "가운데 맞춤",
+  "AlignEnd": "끝 맞춤",
+  "Link": "링크",
+  "LinkAddress": "주소",
+  "ApplyLink": "적용",
+  "RemoveLink": "링크 제거",
+  "Redo": "다시 실행",
+  "Undo": "실행 취소"
+}

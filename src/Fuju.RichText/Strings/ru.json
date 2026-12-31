@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Редактор форматированного текста",
+  "Toolbar": "Форматирование текста",
+  "Bold": "Полужирный",
+  "Italic": "Курсив",
+  "Underline": "Подчеркнутый",
+  "Strikethrough": "Зачеркнутый",
+  "BulletedList": "Маркированный список",
+  "NumberedList": "Нумерованный список",
+  "DecreaseIndent": "Уменьшить отступ",
+  "IncreaseIndent": "Увеличить отступ",
+  "AlignStart": "Выровнять по началу",
+  "AlignCenter": "По центру",
+  "AlignEnd": "Выровнять по концу",
+  "Link": "Ссылка",
+  "LinkAddress": "Адрес",
+  "ApplyLink": "Применить",
+  "RemoveLink": "Удалить ссылку",
+  "Redo": "Повторить",
+  "Undo": "Отменить"
+}

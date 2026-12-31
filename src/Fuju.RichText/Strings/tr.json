@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Zengin metin düzenleyicisi",
+  "Toolbar": "Metin biçimlendirme",
+  "Bold": "Kalın",
+  "Italic": "İtalik",
+  "Underline": "Altı çizili",
+  "Strikethrough": "Üstü çizili",
+  "BulletedList": "Madde işaretli liste",
+  "NumberedList": "Numaralı liste",
+  "DecreaseIndent": "Girintiyi azalt",
+  "IncreaseIndent": "Girintiyi artır",
+  "AlignStart": "Başa hizala",
+  "AlignCenter": "Ortala",
+  "AlignEnd": "Sona hizala",
+  "Link": "Bağlantı",
+  "LinkAddress": "Adres",
+  "ApplyLink": "Uygula",
+  "RemoveLink": "Bağlantıyı kaldır",
+  "Redo": "Yinele",
+  "Undo": "Geri Al"
+}

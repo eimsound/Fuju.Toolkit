@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Vormindatud teksti redaktor",
+  "Toolbar": "Teksti vormindus",
+  "Bold": "Paks",
+  "Italic": "Kursiiv",
+  "Underline": "Allajoonitud",
+  "Strikethrough": "Läbikriipsutatud",
+  "BulletedList": "Täpploend",
+  "NumberedList": "Nummerdatud loend",
+  "DecreaseIndent": "Vähenda taanet",
+  "IncreaseIndent": "Suurenda taanet",
+  "AlignStart": "Joonda algusesse",
+  "AlignCenter": "Joonda keskele",
+  "AlignEnd": "Joonda lõppu",
+  "Link": "Link",
+  "LinkAddress": "Aadress",
+  "ApplyLink": "Rakenda",
+  "RemoveLink": "Eemalda link",
+  "Redo": "Tee uuesti",
+  "Undo": "Võta tagasi"
+}

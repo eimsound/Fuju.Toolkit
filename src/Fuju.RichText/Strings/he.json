@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "עורך טקסט עשיר",
+  "Toolbar": "עיצוב טקסט",
+  "Bold": "מודגש",
+  "Italic": "נטוי",
+  "Underline": "קו תחתון",
+  "Strikethrough": "קו חוצה",
+  "BulletedList": "רשימת תבליטים",
+  "NumberedList": "רשימה ממוספרת",
+  "DecreaseIndent": "הקטן כניסה",
+  "IncreaseIndent": "הגדל כניסה",
+  "AlignStart": "ישר להתחלה",
+  "AlignCenter": "מרכז",
+  "AlignEnd": "ישר לסוף",
+  "Link": "קישור",
+  "LinkAddress": "כתובת",
+  "ApplyLink": "החל",
+  "RemoveLink": "הסר קישור",
+  "Redo": "בצע שוב",
+  "Undo": "בטל"
+}

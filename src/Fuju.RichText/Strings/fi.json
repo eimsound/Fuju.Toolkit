@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Muotoillun tekstin editori",
+  "Toolbar": "Tekstin muotoilu",
+  "Bold": "Lihavointi",
+  "Italic": "Kursivointi",
+  "Underline": "Alleviivaus",
+  "Strikethrough": "Yliviivaus",
+  "BulletedList": "Luettelomerkit",
+  "NumberedList": "Numeroitu luettelo",
+  "DecreaseIndent": "Pienennä sisennystä",
+  "IncreaseIndent": "Suurenna sisennystä",
+  "AlignStart": "Tasaa alkuun",
+  "AlignCenter": "Keskitä",
+  "AlignEnd": "Tasaa loppuun",
+  "Link": "Linkki",
+  "LinkAddress": "Osoite",
+  "ApplyLink": "Käytä",
+  "RemoveLink": "Poista linkki",
+  "Redo": "Tee uudelleen",
+  "Undo": "Kumoa"
+}

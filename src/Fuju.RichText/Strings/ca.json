@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Editor de text enriquit",
+  "Toolbar": "Format del text",
+  "Bold": "Negreta",
+  "Italic": "Cursiva",
+  "Underline": "Subratllat",
+  "Strikethrough": "Ratllat",
+  "BulletedList": "Llista de pics",
+  "NumberedList": "Llista numerada",
+  "DecreaseIndent": "Redueix el sagnat",
+  "IncreaseIndent": "Augmenta el sagnat",
+  "AlignStart": "Alinea a l'inici",
+  "AlignCenter": "Centra",
+  "AlignEnd": "Alinea al final",
+  "Link": "Enllaç",
+  "LinkAddress": "Adreça",
+  "ApplyLink": "Aplica",
+  "RemoveLink": "Suprimeix l'enllaç",
+  "Redo": "Refés",
+  "Undo": "Desfés"
+}

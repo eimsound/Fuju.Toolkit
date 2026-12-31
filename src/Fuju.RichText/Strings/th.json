@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "ตัวแก้ไข Rich Text",
+  "Toolbar": "การจัดรูปแบบข้อความ",
+  "Bold": "ตัวหนา",
+  "Italic": "ตัวเอียง",
+  "Underline": "ขีดเส้นใต้",
+  "Strikethrough": "ขีดทับ",
+  "BulletedList": "รายการสัญลักษณ์แสดงหัวข้อย่อย",
+  "NumberedList": "รายการลำดับเลข",
+  "DecreaseIndent": "ลดการเยื้อง",
+  "IncreaseIndent": "เพิ่มการเยื้อง",
+  "AlignStart": "จัดชิดจุดเริ่มต้น",
+  "AlignCenter": "กึ่งกลาง",
+  "AlignEnd": "จัดชิดจุดสิ้นสุด",
+  "Link": "ลิงก์",
+  "LinkAddress": "ที่อยู่",
+  "ApplyLink": "นำไปใช้",
+  "RemoveLink": "เอาลิงก์ออก",
+  "Redo": "ทำซ้ำ",
+  "Undo": "เลิกทำ"
+}

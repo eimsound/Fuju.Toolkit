@@ -1,0 +1,21 @@
+{
+  "RoleDescription": "Editor di testo RTF",
+  "Toolbar": "Formattazione del testo",
+  "Bold": "Grassetto",
+  "Italic": "Corsivo",
+  "Underline": "Sottolineato",
+  "Strikethrough": "Barrato",
+  "BulletedList": "Elenco puntato",
+  "NumberedList": "Elenco numerato",
+  "DecreaseIndent": "Riduci rientro",
+  "IncreaseIndent": "Aumenta rientro",
+  "AlignStart": "Allinea all'inizio",
+  "AlignCenter": "Centra",
+  "AlignEnd": "Allinea alla fine",
+  "Link": "Collegamento",
+  "LinkAddress": "Indirizzo",
+  "ApplyLink": "Applica",
+  "RemoveLink": "Rimuovi collegamento",
+  "Redo": "Ripeti",
+  "Undo": "Annulla"
+}
