@@ -1,0 +1,12 @@
+{
+  "Camera": "التكبير/التصغير {zoom}، {position}",
+  "Position": "{latitude}° {northSouth}، {longitude}° {eastWest}",
+  "North": "شمالاً",
+  "South": "جنوبًا",
+  "East": "شرقًا",
+  "West": "غربًا",
+  "ZoomIn": "تكبير العرض",
+  "ZoomOut": "تصغير العرض",
+  "ResetBearing": "إعادة تعيين الاتجاه",
+  "Marker": "علامة خريطة"
+}

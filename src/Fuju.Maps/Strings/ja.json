@@ -1,0 +1,12 @@
+{
+  "Camera": "ズーム {zoom}、{position}",
+  "Position": "{northSouth} {latitude}°、{eastWest} {longitude}°",
+  "North": "北緯",
+  "South": "南緯",
+  "East": "東経",
+  "West": "西経",
+  "ZoomIn": "拡大",
+  "ZoomOut": "縮小",
+  "ResetBearing": "方位をリセット",
+  "Marker": "地図のマーカー"
+}

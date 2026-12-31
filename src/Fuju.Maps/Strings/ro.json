@@ -1,0 +1,12 @@
+{
+  "Camera": "Zoom {zoom}, {position}",
+  "Position": "{latitude}° {northSouth}, {longitude}° {eastWest}",
+  "North": "N",
+  "South": "S",
+  "East": "E",
+  "West": "V",
+  "ZoomIn": "Mărire",
+  "ZoomOut": "Micșorare",
+  "ResetBearing": "Resetare orientare",
+  "Marker": "Marcator pe hartă"
+}

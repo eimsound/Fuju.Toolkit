@@ -181,4 +181,25 @@ public sealed class MapNodeTests
             ui.RunUntilIdle();
         }, "pan frames");
     }
+
+    [TestMethod]
+    public void WhatTheMapSaysFollowsTheLanguageAndTheRegion()
+    {
+        var locale = new Signal<UiLocale>(new UiLocale("en-US"));
+        MapNode map = null!;
+        using UITest ui = UITest.Mount(() => Fuju.UI.Column(
+            map = MapsUI.Map(TestWorld.Style(), TestWorld.Loader()).AccessibleName("Test map")
+                .Markers(MapsUI.Marker(new LngLat(0, 0), Fuju.UI.Text("A")))).Provide(UiLocale.Key, locale));
+        map.Camera = new MapCamera(new LngLat(0, 0), 4);
+        ui.RunAnimations();
+        ui.FindAccessible(SemanticRole.Group, "Map marker");
+
+        locale.Value = new UiLocale("de", "de-DE");
+        ui.RunUntilIdle();
+        ui.FindAccessible(SemanticRole.Group, "Kartenmarkierung");
+        Assert.IsTrue(ui.PerformAccessibilityAction(ui.FindAccessible(SemanticRole.Region, "Test map"), "Vergrößern"));
+        ui.RunAnimations();
+        Assert.AreEqual(5, map.Camera.Zoom, 1e-6);
+        Assert.AreEqual("Zoom 5,5, 1,25° S, 2,5° O", MapStrings.At(map).FormatCamera(new MapCamera(new LngLat(2.5, -1.25), 5.5), UiLocale.At(map)));
+    }
 }

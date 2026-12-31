@@ -1,0 +1,12 @@
+{
+  "Camera": "Thu phóng {zoom}, {position}",
+  "Position": "{latitude}° {northSouth}, {longitude}° {eastWest}",
+  "North": "B",
+  "South": "N",
+  "East": "Đ",
+  "West": "T",
+  "ZoomIn": "Phóng to",
+  "ZoomOut": "Thu nhỏ",
+  "ResetBearing": "Đặt lại hướng",
+  "Marker": "Điểm đánh dấu trên bản đồ"
+}

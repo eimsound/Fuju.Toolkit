@@ -1,0 +1,12 @@
+{
+  "Camera": "זום {zoom}, {position}",
+  "Position": "{latitude}° {northSouth}, {longitude}° {eastWest}",
+  "North": "צפון",
+  "South": "דרום",
+  "East": "מזרח",
+  "West": "מערב",
+  "ZoomIn": "הגדל תצוגה",
+  "ZoomOut": "הקטן תצוגה",
+  "ResetBearing": "איפוס כיוון",
+  "Marker": "סמן מפה"
+}

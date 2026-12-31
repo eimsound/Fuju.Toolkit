@@ -1,0 +1,12 @@
+{
+  "Camera": "Zoom {zoom}, {position}",
+  "Position": "{latitude}° {northSouth}, {longitude}° {eastWest}",
+  "North": "LU",
+  "South": "LS",
+  "East": "BT",
+  "West": "BB",
+  "ZoomIn": "Perbesar",
+  "ZoomOut": "Perkecil",
+  "ResetBearing": "Atur ulang arah",
+  "Marker": "Penanda peta"
+}

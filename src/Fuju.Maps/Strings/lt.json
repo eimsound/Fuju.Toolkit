@@ -1,0 +1,12 @@
+{
+  "Camera": "Mastelis {zoom}, {position}",
+  "Position": "{latitude}° {northSouth}, {longitude}° {eastWest}",
+  "North": "š. pl.",
+  "South": "p. pl.",
+  "East": "r. ilg.",
+  "West": "v. ilg.",
+  "ZoomIn": "Artinti",
+  "ZoomOut": "Tolinti",
+  "ResetBearing": "Atkurti kryptį",
+  "Marker": "Žemėlapio žymeklis"
+}

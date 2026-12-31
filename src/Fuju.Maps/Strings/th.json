@@ -1,0 +1,12 @@
+{
+  "Camera": "ซูม {zoom}, {position}",
+  "Position": "{latitude}° {northSouth}, {longitude}° {eastWest}",
+  "North": "เหนือ",
+  "South": "ใต้",
+  "East": "ตะวันออก",
+  "West": "ตะวันตก",
+  "ZoomIn": "ขยาย",
+  "ZoomOut": "ย่อ",
+  "ResetBearing": "รีเซ็ตทิศทาง",
+  "Marker": "เครื่องหมายบนแผนที่"
+}

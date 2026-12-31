@@ -1,0 +1,12 @@
+{
+  "Camera": "Priblíženie {zoom}, {position}",
+  "Position": "{latitude}° {northSouth}, {longitude}° {eastWest}",
+  "North": "s. š.",
+  "South": "j. š.",
+  "East": "v. d.",
+  "West": "z. d.",
+  "ZoomIn": "Priblížiť",
+  "ZoomOut": "Vzdialiť",
+  "ResetBearing": "Obnoviť orientáciu na sever",
+  "Marker": "Značka na mape"
+}

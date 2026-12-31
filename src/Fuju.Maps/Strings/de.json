@@ -1,0 +1,12 @@
+{
+  "Camera": "Zoom {zoom}, {position}",
+  "Position": "{latitude}° {northSouth}, {longitude}° {eastWest}",
+  "North": "N",
+  "South": "S",
+  "East": "O",
+  "West": "W",
+  "ZoomIn": "Vergrößern",
+  "ZoomOut": "Verkleinern",
+  "ResetBearing": "Ausrichtung zurücksetzen",
+  "Marker": "Kartenmarkierung"
+}

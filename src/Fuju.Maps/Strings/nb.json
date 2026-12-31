@@ -1,0 +1,12 @@
+{
+  "Camera": "Zoom {zoom}, {position}",
+  "Position": "{latitude}° {northSouth}, {longitude}° {eastWest}",
+  "North": "N",
+  "South": "S",
+  "East": "Ø",
+  "West": "V",
+  "ZoomIn": "Zoom inn",
+  "ZoomOut": "Zoom ut",
+  "ResetBearing": "Tilbakestill retning",
+  "Marker": "Kartmarkør"
+}

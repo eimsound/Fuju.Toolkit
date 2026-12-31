@@ -1,0 +1,12 @@
+{
+  "Camera": "縮放層級 {zoom}，{position}",
+  "Position": "{northSouth} {latitude}°，{eastWest} {longitude}°",
+  "North": "北緯",
+  "South": "南緯",
+  "East": "東經",
+  "West": "西經",
+  "ZoomIn": "放大",
+  "ZoomOut": "縮小",
+  "ResetBearing": "重設方位",
+  "Marker": "地圖標記"
+}

@@ -1,0 +1,12 @@
+{
+  "Camera": "확대/축소 {zoom}, {position}",
+  "Position": "{northSouth} {latitude}°, {eastWest} {longitude}°",
+  "North": "북위",
+  "South": "남위",
+  "East": "동경",
+  "West": "서경",
+  "ZoomIn": "확대",
+  "ZoomOut": "축소",
+  "ResetBearing": "방위 초기화",
+  "Marker": "지도 마커"
+}

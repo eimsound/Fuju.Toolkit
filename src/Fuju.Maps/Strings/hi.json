@@ -1,0 +1,12 @@
+{
+  "Camera": "ज़ूम {zoom}, {position}",
+  "Position": "{latitude}° {northSouth}, {longitude}° {eastWest}",
+  "North": "उ॰",
+  "South": "द॰",
+  "East": "पू॰",
+  "West": "प॰",
+  "ZoomIn": "ज़ूम इन करें",
+  "ZoomOut": "ज़ूम आउट करें",
+  "ResetBearing": "दिशा रीसेट करें",
+  "Marker": "मानचित्र मार्कर"
+}

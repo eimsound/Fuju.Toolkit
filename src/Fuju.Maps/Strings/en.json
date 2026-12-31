@@ -1,0 +1,26 @@
+{
+  "Camera": {
+    "text": "Zoom {zoom}, {position}",
+    "parameters": {
+      "zoom": "string",
+      "position": "string"
+    }
+  },
+  "Position": {
+    "text": "{latitude}° {northSouth}, {longitude}° {eastWest}",
+    "parameters": {
+      "latitude": "string",
+      "northSouth": "string",
+      "longitude": "string",
+      "eastWest": "string"
+    }
+  },
+  "North": "N",
+  "South": "S",
+  "East": "E",
+  "West": "W",
+  "ZoomIn": "Zoom in",
+  "ZoomOut": "Zoom out",
+  "ResetBearing": "Reset bearing",
+  "Marker": "Map marker"
+}

@@ -1,0 +1,12 @@
+{
+  "Camera": "بزرگ‌نمایی {zoom}، {position}",
+  "Position": "{latitude}° {northSouth}، {longitude}° {eastWest}",
+  "North": "شمالی",
+  "South": "جنوبی",
+  "East": "شرقی",
+  "West": "غربی",
+  "ZoomIn": "بزرگ‌نمایی",
+  "ZoomOut": "کوچک‌نمایی",
+  "ResetBearing": "بازنشانی جهت",
+  "Marker": "نشانگر نقشه"
+}

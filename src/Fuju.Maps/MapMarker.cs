@@ -9,7 +9,7 @@ namespace Fuju.Maps;
 /// <remarks>
 /// A marker is in the Tab order (as maplibre-gl-js src/ui/marker.ts gives its element <c>tabindex="0"</c>); one that takes
 /// the keyboard's focus out of view brings the map to it. Name it with <c>.AccessibleName(...)</c>; it is read as
-/// "Map marker" otherwise (maplibre-gl-js src/ui/default_locale.ts <c>Marker.Title</c>).
+/// "Map marker" (<see cref="MapStrings.Marker"/>) otherwise (maplibre-gl-js src/ui/default_locale.ts <c>Marker.Title</c>).
 /// </remarks>
 public sealed class MapMarker : Layout
 {
@@ -20,7 +20,7 @@ public sealed class MapMarker : Layout
         AddChild(content);
         this.Focusable()
             .Role(SemanticRole.Group)
-            .AccessibleName("Map marker")
+            .Semantics(static s => s.DefaultName(MapStrings.Current.Marker))
             .OnFocusChanged(OnFocusChanged);
     }
 

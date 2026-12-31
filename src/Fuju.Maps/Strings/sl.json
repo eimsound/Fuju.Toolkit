@@ -1,0 +1,12 @@
+{
+  "Camera": "Povečava {zoom}, {position}",
+  "Position": "{latitude}° {northSouth}, {longitude}° {eastWest}",
+  "North": "S",
+  "South": "J",
+  "East": "V",
+  "West": "Z",
+  "ZoomIn": "Povečaj",
+  "ZoomOut": "Pomanjšaj",
+  "ResetBearing": "Ponastavi smer",
+  "Marker": "Oznaka na zemljevidu"
+}

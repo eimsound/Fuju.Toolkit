@@ -1,0 +1,12 @@
+{
+  "Camera": "Ζουμ {zoom}, {position}",
+  "Position": "{latitude}° {northSouth}, {longitude}° {eastWest}",
+  "North": "Β",
+  "South": "Ν",
+  "East": "Α",
+  "West": "Δ",
+  "ZoomIn": "Μεγέθυνση",
+  "ZoomOut": "Σμίκρυνση",
+  "ResetBearing": "Επαναφορά προσανατολισμού",
+  "Marker": "Δείκτης χάρτη"
+}

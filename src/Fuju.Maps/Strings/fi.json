@@ -1,0 +1,12 @@
+{
+  "Camera": "Zoomaus {zoom}, {position}",
+  "Position": "{latitude}° {northSouth}, {longitude}° {eastWest}",
+  "North": "pohjoista leveyttä",
+  "South": "eteläistä leveyttä",
+  "East": "itäistä pituutta",
+  "West": "läntistä pituutta",
+  "ZoomIn": "Lähennä",
+  "ZoomOut": "Loitonna",
+  "ResetBearing": "Palauta suunta",
+  "Marker": "Karttamerkki"
+}

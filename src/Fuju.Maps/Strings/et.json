@@ -1,0 +1,12 @@
+{
+  "Camera": "Suum {zoom}, {position}",
+  "Position": "{latitude}° {northSouth}, {longitude}° {eastWest}",
+  "North": "N",
+  "South": "S",
+  "East": "E",
+  "West": "W",
+  "ZoomIn": "Suurenda",
+  "ZoomOut": "Vähenda",
+  "ResetBearing": "Lähtesta suund",
+  "Marker": "Kaardimarker"
+}

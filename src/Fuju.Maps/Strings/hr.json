@@ -1,0 +1,12 @@
+{
+  "Camera": "Zumiranje {zoom}, {position}",
+  "Position": "{latitude}° {northSouth}, {longitude}° {eastWest}",
+  "North": "S",
+  "South": "J",
+  "East": "I",
+  "West": "Z",
+  "ZoomIn": "Povećaj",
+  "ZoomOut": "Smanji",
+  "ResetBearing": "Vrati usmjerenje na sjever",
+  "Marker": "Oznaka na karti"
+}

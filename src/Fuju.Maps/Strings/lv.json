@@ -1,0 +1,12 @@
+{
+  "Camera": "Tālummaiņa {zoom}, {position}",
+  "Position": "{latitude}° {northSouth}, {longitude}° {eastWest}",
+  "North": "Z pl.",
+  "South": "D pl.",
+  "East": "A g.",
+  "West": "R g.",
+  "ZoomIn": "Tuvināt",
+  "ZoomOut": "Tālināt",
+  "ResetBearing": "Atiestatīt virzienu",
+  "Marker": "Kartes marķieris"
+}

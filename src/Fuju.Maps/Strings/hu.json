@@ -1,0 +1,12 @@
+{
+  "Camera": "Nagyítás: {zoom}, {position}",
+  "Position": "{latitude}° {northSouth}, {longitude}° {eastWest}",
+  "North": "É",
+  "South": "D",
+  "East": "K",
+  "West": "Ny",
+  "ZoomIn": "Nagyítás",
+  "ZoomOut": "Kicsinyítés",
+  "ResetBearing": "Irány visszaállítása",
+  "Marker": "Térképjelölő"
+}

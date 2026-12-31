@@ -103,9 +103,9 @@ public sealed class MapNode : Layout
                     RemoveTouch(e.Event);
             })
             .OnKeyDown(OnKey)
-            .AccessibleAction(MapStrings.Current.ZoomIn, () => StepZoom(1))
-            .AccessibleAction(MapStrings.Current.ZoomOut, () => StepZoom(-1))
-            .AccessibleAction(MapStrings.Current.ResetBearing, () => EaseTo(new MapCamera(Camera.Center, Camera.Zoom, 0), s_stepDuration));
+            .AccessibleAction(static () => MapStrings.Current.ZoomIn, () => StepZoom(1))
+            .AccessibleAction(static () => MapStrings.Current.ZoomOut, () => StepZoom(-1))
+            .AccessibleAction(static () => MapStrings.Current.ResetBearing, () => EaseTo(new MapCamera(Camera.Center, Camera.Zoom, 0), s_stepDuration));
     }
 
     // ---- Options ----
@@ -639,7 +639,7 @@ public sealed class MapNode : Layout
             if (now >= _announceAt && !_easing)
             {
                 _announcePending = false;
-                WindowHost?.Announce(MapStrings.Current.FormatCamera(Camera), LiveRegion.Polite);
+                WindowHost?.Announce(MapStrings.At(this).FormatCamera(Camera, UiLocale.At(this)), LiveRegion.Polite);
             }
             else
             {

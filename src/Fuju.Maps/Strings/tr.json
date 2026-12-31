@@ -1,0 +1,12 @@
+{
+  "Camera": "Yakınlaştırma {zoom}, {position}",
+  "Position": "{latitude}° {northSouth}, {longitude}° {eastWest}",
+  "North": "K",
+  "South": "G",
+  "East": "D",
+  "West": "B",
+  "ZoomIn": "Yakınlaştır",
+  "ZoomOut": "Uzaklaştır",
+  "ResetBearing": "Yönü sıfırla",
+  "Marker": "Harita işaretçisi"
+}

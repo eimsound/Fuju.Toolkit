@@ -1,0 +1,12 @@
+{
+  "Camera": "Масштаб {zoom}, {position}",
+  "Position": "{latitude}° {northSouth}, {longitude}° {eastWest}",
+  "North": "с. ш.",
+  "South": "ю. ш.",
+  "East": "в. д.",
+  "West": "з. д.",
+  "ZoomIn": "Увеличить",
+  "ZoomOut": "Уменьшить",
+  "ResetBearing": "Сбросить направление",
+  "Marker": "Метка на карте"
+}
