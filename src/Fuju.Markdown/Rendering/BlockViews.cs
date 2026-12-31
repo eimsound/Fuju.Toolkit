@@ -48,7 +48,7 @@ internal sealed class CodeBlockView(RenderContext context, MarkdownBlock block, 
         _code = Text(Array.Empty<TextSpan>()).Font(MarkdownStyles.Mono).TextSpacingTrim(Typography.TextSpacingTrim.SpaceAll); // Code keeps its columns.
         _text = new CodeText(_code);
         _language = Text("").TextStyle(FluentTextStyles.Caption).Foreground(MarkdownStyles.SecondaryText);
-        Node header = Row(_language, Spacer(), SubtleButton(Context.View.CopyText, CopyCode))
+        Node header = Row(_language, Spacer(), SubtleButton(() => Context.View.CopyText ?? ControlStrings.Current.Copy, CopyCode))
             .AlignItems(Align.Center)
             .Padding(new Insets(MarkdownStyles.CardPadding, 4, 4, 0));
         Node body = ScrollView(Column(_code).Padding(new Insets(MarkdownStyles.CardPadding, 4, MarkdownStyles.CardPadding, MarkdownStyles.CardPadding)), ScrollAxes.Horizontal);

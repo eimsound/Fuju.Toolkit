@@ -716,4 +716,18 @@ public sealed class MarkdownViewTests
 
         return description.ToString();
     }
+
+    [TestMethod]
+    public void TheCopyButtonFollowsTheLanguageUnlessItIsLabelled()
+    {
+        var locale = new Signal<UiLocale>(new UiLocale("en"));
+        using UITest ui = UITest.Mount(() => Column(
+            MarkdownUI.Markdown("```\na\n```"),
+            MarkdownUI.Markdown("```\nb\n```").CopyLabel("Take")).Provide(UiLocale.Key, locale));
+        ui.FindByText("Copy");
+        locale.Value = new UiLocale("fr");
+        ui.RunUntilIdle();
+        ui.FindByText("Copier");
+        ui.FindByText("Take");
+    }
 }

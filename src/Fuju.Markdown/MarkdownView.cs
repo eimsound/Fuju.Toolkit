@@ -39,7 +39,7 @@ public sealed class MarkdownView : Component
 
     internal ICodeHighlighter? CodeHighlighter { get; private set; }
 
-    internal string CopyText { get; private set; } = "Copy";
+    internal string? CopyText { get; private set; }
 
     /// <summary>
     /// What a click (or <c>Enter</c>) on a link does, given its destination, in place of opening it. Without it, a link
@@ -113,7 +113,7 @@ public sealed class MarkdownView : Component
         return this;
     }
 
-    /// <summary>The label of a code block's copy button; "Copy" by default, for applications in other languages.</summary>
+    /// <summary>The label of a code block's copy button, in place of Fuju's own word for Copy in the interface language.</summary>
     /// <param name="label">The label.</param>
     public MarkdownView CopyLabel(string label)
     {
