@@ -1,0 +1,18 @@
+{
+  "Rating": {
+    "text": "Rating, {rating} of {count}",
+    "parameters": {
+      "rating": "string",
+      "count": "string"
+    }
+  },
+  "Placeholder": {
+    "text": "Community Rating, {rating} of {count}",
+    "parameters": {
+      "rating": "string",
+      "count": "string"
+    }
+  },
+  "Unset": "Rating Unset",
+  "RoleDescription": "Rating Slider"
+}

@@ -1,0 +1,6 @@
+{
+  "Rating": "Beoordeling, {rating} van {count}",
+  "Placeholder": "Communitybeoordeling, {rating} van {count}",
+  "Unset": "Beoordeling niet ingesteld",
+  "RoleDescription": "Schuifregelaar voor beoordeling"
+}

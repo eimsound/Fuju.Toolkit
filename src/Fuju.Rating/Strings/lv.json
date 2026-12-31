@@ -1,0 +1,6 @@
+{
+  "Rating": "Vērtējums, {rating} no {count}",
+  "Placeholder": "Kopienas vērtējums, {rating} no {count}",
+  "Unset": "Vērtējums nav iestatīts",
+  "RoleDescription": "Vērtējuma slīdnis"
+}

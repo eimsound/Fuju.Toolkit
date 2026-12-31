@@ -1,0 +1,6 @@
+{
+  "Rating": "評価、{count} 点中 {rating} 点",
+  "Placeholder": "コミュニティの評価、{count} 点中 {rating} 点",
+  "Unset": "評価が設定されていません",
+  "RoleDescription": "評価スライダー"
+}

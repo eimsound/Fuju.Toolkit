@@ -1,0 +1,6 @@
+{
+  "Rating": "評分，{rating} 分，滿分 {count} 分",
+  "Placeholder": "社群評分，{rating} 分，滿分 {count} 分",
+  "Unset": "尚未評分",
+  "RoleDescription": "評分滑桿"
+}

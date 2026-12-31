@@ -1,0 +1,6 @@
+{
+  "Rating": "Ocena, {rating} z {count}",
+  "Placeholder": "Ocena społeczności, {rating} z {count}",
+  "Unset": "Nie ustawiono oceny",
+  "RoleDescription": "Suwak oceny"
+}

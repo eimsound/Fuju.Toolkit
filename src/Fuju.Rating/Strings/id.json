@@ -1,0 +1,6 @@
+{
+  "Rating": "Peringkat, {rating} dari {count}",
+  "Placeholder": "Peringkat komunitas, {rating} dari {count}",
+  "Unset": "Peringkat belum diatur",
+  "RoleDescription": "Penggeser peringkat"
+}

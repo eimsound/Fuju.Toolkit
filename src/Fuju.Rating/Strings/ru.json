@@ -1,0 +1,6 @@
+{
+  "Rating": "Оценка, {rating} из {count}",
+  "Placeholder": "Оценка сообщества, {rating} из {count}",
+  "Unset": "Оценка не задана",
+  "RoleDescription": "Ползунок оценки"
+}

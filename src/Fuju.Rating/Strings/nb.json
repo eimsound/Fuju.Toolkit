@@ -1,0 +1,6 @@
+{
+  "Rating": "Vurdering, {rating} av {count}",
+  "Placeholder": "Fellesskapets vurdering, {rating} av {count}",
+  "Unset": "Vurdering ikke angitt",
+  "RoleDescription": "Glidebryter for vurdering"
+}

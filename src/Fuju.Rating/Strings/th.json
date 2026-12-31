@@ -1,0 +1,6 @@
+{
+  "Rating": "คะแนน {rating} จาก {count}",
+  "Placeholder": "คะแนนจากชุมชน {rating} จาก {count}",
+  "Unset": "ยังไม่ได้ให้คะแนน",
+  "RoleDescription": "แถบเลื่อนให้คะแนน"
+}

@@ -1,0 +1,6 @@
+{
+  "Rating": "Penilaian, {rating} daripada {count}",
+  "Placeholder": "Penilaian komuniti, {rating} daripada {count}",
+  "Unset": "Penilaian tidak ditetapkan",
+  "RoleDescription": "Peluncur penilaian"
+}

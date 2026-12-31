@@ -1,0 +1,6 @@
+{
+  "Rating": "Оценка, {rating} от {count}",
+  "Placeholder": "Оценка на общността, {rating} от {count}",
+  "Unset": "Няма зададена оценка",
+  "RoleDescription": "Плъзгач за оценка"
+}

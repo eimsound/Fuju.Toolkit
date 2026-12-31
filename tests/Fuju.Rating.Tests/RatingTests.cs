@@ -255,4 +255,28 @@ public sealed class RatingTests
     }
 
     private static bool IsNear(Pixel pixel, Color color) => Pixel.Distance(pixel, Pixel.Of(color)) <= 24;
+
+    [TestMethod]
+    public void WhatItReadsFollowsTheLanguageAndTheRegion()
+    {
+        var locale = new Signal<UiLocale>(new UiLocale("en-US"));
+        using UITest ui = UITest.Mount(() => Column(RatingUI.Rating(() => 3.5, _ => { })).Provide(UiLocale.Key, locale));
+        Assert.AreEqual("Rating, 3.5 of 5", ui.FindAccessible(SemanticRole.Slider).Value);
+        locale.Value = new UiLocale("de", "de-DE");
+        ui.RunUntilIdle();
+        Assert.AreEqual("Bewertung, 3,5 von 5", ui.FindAccessible(SemanticRole.Slider).Value);
+        try
+        {
+            RatingStrings.Current = new RatingStrings { Rating = "{0}/{1}" };
+            ui.RunUntilIdle();
+            Assert.AreEqual("3,5/5", ui.FindAccessible(SemanticRole.Slider).Value, "The application's table wins.");
+        }
+        finally
+        {
+            RatingStrings.UseLocale();
+        }
+
+        ui.RunUntilIdle();
+        Assert.AreEqual("Bewertung, 3,5 von 5", ui.FindAccessible(SemanticRole.Slider).Value);
+    }
 }

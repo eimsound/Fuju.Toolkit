@@ -1,0 +1,6 @@
+{
+  "Rating": "Ocena, {rating} od {count}",
+  "Placeholder": "Ocena skupnosti, {rating} od {count}",
+  "Unset": "Ocena ni nastavljena",
+  "RoleDescription": "Drsnik za ocenjevanje"
+}

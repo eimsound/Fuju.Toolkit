@@ -1,0 +1,6 @@
+{
+  "Rating": "Valoración, {rating} de {count}",
+  "Placeholder": "Valoración de la comunidad, {rating} de {count}",
+  "Unset": "Valoración sin definir",
+  "RoleDescription": "Control deslizante de valoración"
+}

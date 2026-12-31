@@ -1,0 +1,6 @@
+{
+  "Rating": "Xếp hạng, {rating} trên {count}",
+  "Placeholder": "Xếp hạng của cộng đồng, {rating} trên {count}",
+  "Unset": "Chưa đặt xếp hạng",
+  "RoleDescription": "Thanh trượt xếp hạng"
+}

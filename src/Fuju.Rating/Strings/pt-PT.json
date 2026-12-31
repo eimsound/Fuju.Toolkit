@@ -1,0 +1,6 @@
+{
+  "Rating": "Classificação, {rating} de {count}",
+  "Placeholder": "Classificação da comunidade, {rating} de {count}",
+  "Unset": "Classificação não definida",
+  "RoleDescription": "Controlo de deslize de classificação"
+}

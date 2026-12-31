@@ -1,0 +1,6 @@
+{
+  "Rating": "Évaluation, {rating} sur {count}",
+  "Placeholder": "Évaluation de la communauté, {rating} sur {count}",
+  "Unset": "Évaluation non définie",
+  "RoleDescription": "Curseur d'évaluation"
+}

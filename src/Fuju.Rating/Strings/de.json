@@ -1,0 +1,6 @@
+{
+  "Rating": "Bewertung, {rating} von {count}",
+  "Placeholder": "Community-Bewertung, {rating} von {count}",
+  "Unset": "Bewertung nicht festgelegt",
+  "RoleDescription": "Bewertungsschieberegler"
+}

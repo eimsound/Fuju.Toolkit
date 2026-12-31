@@ -1,0 +1,6 @@
+{
+  "Rating": "Hodnotenie, {rating} z {count}",
+  "Placeholder": "Hodnotenie komunity, {rating} z {count}",
+  "Unset": "Hodnotenie nie je nastavené",
+  "RoleDescription": "Jazdec hodnotenia"
+}

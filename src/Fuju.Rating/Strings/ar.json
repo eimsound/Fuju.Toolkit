@@ -1,0 +1,6 @@
+{
+  "Rating": "التقييم، {rating} من {count}",
+  "Placeholder": "تقييم المجتمع، {rating} من {count}",
+  "Unset": "لم يتم تعيين التقييم",
+  "RoleDescription": "شريط تمرير التقييم"
+}

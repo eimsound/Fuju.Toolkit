@@ -1,0 +1,6 @@
+{
+  "Rating": "رتبه، {rating} از {count}",
+  "Placeholder": "رتبه کاربران، {rating} از {count}",
+  "Unset": "رتبه تنظیم نشده است",
+  "RoleDescription": "لغزنده رتبه‌بندی"
+}

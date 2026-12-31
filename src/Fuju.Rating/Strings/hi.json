@@ -1,0 +1,6 @@
+{
+  "Rating": "रेटिंग, {count} में से {rating}",
+  "Placeholder": "समुदाय रेटिंग, {count} में से {rating}",
+  "Unset": "रेटिंग सेट नहीं है",
+  "RoleDescription": "रेटिंग स्लाइडर"
+}

@@ -1,0 +1,6 @@
+{
+  "Rating": "Įvertinimas, {rating} iš {count}",
+  "Placeholder": "Bendruomenės įvertinimas, {rating} iš {count}",
+  "Unset": "Įvertinimas nenustatytas",
+  "RoleDescription": "Įvertinimo slankiklis"
+}

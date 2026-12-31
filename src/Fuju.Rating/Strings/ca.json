@@ -1,0 +1,6 @@
+{
+  "Rating": "Valoració, {rating} de {count}",
+  "Placeholder": "Valoració de la comunitat, {rating} de {count}",
+  "Unset": "Valoració sense definir",
+  "RoleDescription": "Control lliscant de valoració"
+}

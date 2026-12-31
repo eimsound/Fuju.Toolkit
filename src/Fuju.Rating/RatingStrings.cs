@@ -1,44 +1,72 @@
-using System.Globalization;
 using System.Text;
 
 namespace Fuju.Rating;
 
 /// <summary>
-/// What a rating reports to assistive technology. Replace <see cref="Current"/> with an instance that sets the strings to
-/// translate; the others keep their English wording. Open ratings take the new strings the next time they describe
-/// themselves.
+/// What a rating reports to assistive technology.
+/// They follow the interface language. An application changes one string by adding <c>Fuju.Rating.</c> and its name to
+/// its own <c>FujuStrings</c> table, or all of them by setting <see cref="Current"/>.
 /// </summary>
 public sealed class RatingStrings
 {
-    private readonly CompositeFormat _rating = CompositeFormat.Parse("Rating, {0} of {1}");
-    private readonly CompositeFormat _placeholder = CompositeFormat.Parse("Community Rating, {0} of {1}");
+    private readonly CompositeFormat? _rating;
+    private readonly CompositeFormat? _placeholder;
 
-    /// <summary>The strings in use.</summary>
-    public static RatingStrings Current { get; set; } = new();
+    private static readonly ComponentStrings<RatingStrings> s_strings = new(static locale => new RatingStrings(locale));
+    private readonly ComponentText.Snapshot _text;
+
+    /// <summary>A table of the application's own. The strings its initializer leaves out keep their English wording.</summary>
+    public RatingStrings()
+    {
+    }
+
+    private RatingStrings(UiLocale locale) => _text = ComponentText.For(locale);
+
+    /// <summary>
+    /// The strings in use: the component's translation for the subtree that reads them, following a change of language.
+    /// Setting a table replaces them for every language, in what is already open too.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="value"/> is <see langword="null"/>.</exception>
+    public static RatingStrings Current
+    {
+        get => s_strings.Current;
+        set => s_strings.Current = value;
+    }
+
+    /// <summary>Goes back to the component's translations after a table was set.</summary>
+    public static void UseLocale() => s_strings.UseLocale();
+
+    internal static RatingStrings At(Node node) => s_strings.At(node);
 
     /// <summary>The value read for a rating that is set, with the rating as <c>{0}</c> and the number of stars as <c>{1}</c> (<c>"Rating, {0} of {1}"</c>).</summary>
     public string Rating
     {
-        get => _rating.Format;
+        get => _rating?.Format ?? _text.Rating("{0}", "{1}");
         init => _rating = CompositeFormat.Parse(value);
     }
 
     /// <summary>The value read while no rating is set and a placeholder shows, with the placeholder as <c>{0}</c> and the number of stars as <c>{1}</c> (<c>"Community Rating, {0} of {1}"</c>).</summary>
     public string Placeholder
     {
-        get => _placeholder.Format;
+        get => _placeholder?.Format ?? _text.Placeholder("{0}", "{1}");
         init => _placeholder = CompositeFormat.Parse(value);
     }
 
     /// <summary>The value read while no rating is set and no placeholder shows (<c>"Rating Unset"</c>).</summary>
-    public string Unset { get; init; } = "Rating Unset";
+    public string Unset { get => field ?? _text.Unset; init; }
 
     /// <summary>What a screen reader calls the control (<c>"Rating Slider"</c>).</summary>
-    public string RoleDescription { get; init; } = "Rating Slider";
+    public string RoleDescription { get => field ?? _text.RoleDescription; init; }
 
-    internal string FormatRating(double rating, int maxRating) =>
-        string.Format(CultureInfo.CurrentCulture, _rating, rating, maxRating);
+    internal string FormatRating(double rating, int maxRating, UiLocale locale)
+    {
+        (string value, string stars) = (locale.Number(rating, "0.##"), locale.Number(maxRating, "0"));
+        return _rating is { } format ? string.Format(null, format, value, stars) : _text.Rating(value, stars);
+    }
 
-    internal string FormatPlaceholder(double placeholder, int maxRating) =>
-        string.Format(CultureInfo.CurrentCulture, _placeholder, placeholder, maxRating);
+    internal string FormatPlaceholder(double placeholder, int maxRating, UiLocale locale)
+    {
+        (string value, string stars) = (locale.Number(placeholder, "0.##"), locale.Number(maxRating, "0"));
+        return _placeholder is { } format ? string.Format(null, format, value, stars) : _text.Placeholder(value, stars);
+    }
 }

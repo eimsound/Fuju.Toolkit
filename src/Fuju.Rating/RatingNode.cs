@@ -419,15 +419,16 @@ public sealed class RatingNode : Layout
     protected override void DescribeSemantics(SemanticsBuilder semantics)
     {
         RatingStrings strings = RatingStrings.Current;
+        UiLocale locale = UiLocale.Current;
         double? current = Current;
         semantics.RoleDescription(strings.RoleDescription)
             .Range(current ?? 0, 0, _maxRating, 1, 1)
             .Orientation(Orientation.Horizontal)
             .ReadOnly(_readOnly);
         if (current is { } c)
-            semantics.Value(strings.FormatRating(c, _maxRating));
+            semantics.Value(strings.FormatRating(c, _maxRating, locale));
         else if (Coerce(_placeholder) is { } p)
-            semantics.Value(strings.FormatPlaceholder(p, _maxRating));
+            semantics.Value(strings.FormatPlaceholder(p, _maxRating, locale));
         else
             semantics.Value(strings.Unset);
         if (!_readOnly)

@@ -1,0 +1,6 @@
+{
+  "Rating": "Valutazione, {rating} di {count}",
+  "Placeholder": "Valutazione della community, {rating} di {count}",
+  "Unset": "Valutazione non impostata",
+  "RoleDescription": "Dispositivo di scorrimento valutazione"
+}

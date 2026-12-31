@@ -1,0 +1,6 @@
+{
+  "Rating": "Bedømmelse, {rating} af {count}",
+  "Placeholder": "Fællesskabets bedømmelse, {rating} af {count}",
+  "Unset": "Bedømmelse ikke angivet",
+  "RoleDescription": "Skyder til bedømmelse"
+}

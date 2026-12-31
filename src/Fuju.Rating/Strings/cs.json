@@ -1,0 +1,6 @@
+{
+  "Rating": "Hodnocení, {rating} z {count}",
+  "Placeholder": "Hodnocení komunity, {rating} z {count}",
+  "Unset": "Hodnocení není nastaveno",
+  "RoleDescription": "Posuvník hodnocení"
+}

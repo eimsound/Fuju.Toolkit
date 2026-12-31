@@ -1,0 +1,6 @@
+{
+  "Rating": "평점, {count}점 중 {rating}점",
+  "Placeholder": "커뮤니티 평점, {count}점 중 {rating}점",
+  "Unset": "평점이 설정되지 않음",
+  "RoleDescription": "평점 슬라이더"
+}

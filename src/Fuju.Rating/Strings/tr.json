@@ -1,0 +1,6 @@
+{
+  "Rating": "Derecelendirme, {rating} / {count}",
+  "Placeholder": "Topluluk derecelendirmesi, {rating} / {count}",
+  "Unset": "Derecelendirme ayarlanmadı",
+  "RoleDescription": "Derecelendirme kaydırıcısı"
+}

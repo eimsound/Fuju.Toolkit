@@ -1,0 +1,6 @@
+{
+  "Rating": "Evaluare, {rating} din {count}",
+  "Placeholder": "Evaluarea comunității, {rating} din {count}",
+  "Unset": "Evaluare nesetată",
+  "RoleDescription": "Glisor de evaluare"
+}

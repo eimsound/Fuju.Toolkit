@@ -1,0 +1,6 @@
+{
+  "Rating": "Értékelés, {rating} / {count}",
+  "Placeholder": "Közösségi értékelés, {rating} / {count}",
+  "Unset": "Nincs értékelés beállítva",
+  "RoleDescription": "Értékelési csúszka"
+}

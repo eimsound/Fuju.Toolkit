@@ -1,0 +1,6 @@
+{
+  "Rating": "Hinnang, {rating}/{count}",
+  "Placeholder": "Kogukonna hinnang, {rating}/{count}",
+  "Unset": "Hinnang on määramata",
+  "RoleDescription": "Hinnangu liugur"
+}

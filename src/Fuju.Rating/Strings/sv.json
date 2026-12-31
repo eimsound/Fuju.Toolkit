@@ -1,0 +1,6 @@
+{
+  "Rating": "Betyg, {rating} av {count}",
+  "Placeholder": "Communityns betyg, {rating} av {count}",
+  "Unset": "Betyg har inte angetts",
+  "RoleDescription": "Skjutreglage för betyg"
+}

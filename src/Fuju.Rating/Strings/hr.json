@@ -1,0 +1,6 @@
+{
+  "Rating": "Ocjena, {rating} od {count}",
+  "Placeholder": "Ocjena zajednice, {rating} od {count}",
+  "Unset": "Ocjena nije postavljena",
+  "RoleDescription": "Klizač za ocjenu"
+}

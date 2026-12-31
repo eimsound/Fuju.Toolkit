@@ -1,0 +1,6 @@
+{
+  "Rating": "Оцінка, {rating} із {count}",
+  "Placeholder": "Оцінка спільноти, {rating} із {count}",
+  "Unset": "Оцінку не задано",
+  "RoleDescription": "Повзунок оцінки"
+}

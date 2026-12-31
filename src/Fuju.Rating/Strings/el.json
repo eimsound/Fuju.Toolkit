@@ -1,0 +1,6 @@
+{
+  "Rating": "Αξιολόγηση, {rating} από {count}",
+  "Placeholder": "Αξιολόγηση κοινότητας, {rating} από {count}",
+  "Unset": "Δεν έχει οριστεί αξιολόγηση",
+  "RoleDescription": "Ρυθμιστικό αξιολόγησης"
+}

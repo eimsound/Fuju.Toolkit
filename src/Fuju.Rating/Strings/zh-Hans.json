@@ -1,0 +1,6 @@
+{
+  "Rating": "评分，{rating} 分，满分 {count} 分",
+  "Placeholder": "社区评分，{rating} 分，满分 {count} 分",
+  "Unset": "未评分",
+  "RoleDescription": "评分滑块"
+}

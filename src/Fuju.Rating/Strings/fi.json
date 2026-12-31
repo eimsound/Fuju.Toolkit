@@ -1,0 +1,6 @@
+{
+  "Rating": "Arvio, {rating}/{count}",
+  "Placeholder": "Yhteisön arvio, {rating}/{count}",
+  "Unset": "Arviota ei ole annettu",
+  "RoleDescription": "Arvion liukusäädin"
+}
