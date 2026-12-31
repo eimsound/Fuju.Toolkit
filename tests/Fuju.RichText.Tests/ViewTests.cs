@@ -259,127 +259,16 @@ public sealed class ViewTests
     }
 
     [TestMethod]
-    public void ACancelledCompositionPutsBackTheObjectsItCoveredAndTheSelection()
+    public void UndoingTextTypedOverASelectionSelectsItAgain()
     {
-        var image = new InlineImage("pic.png", "pic", new Size(40, 30));
-        RichTextDocument document = Around("a", image, "b");
-        document.Insert(3, "c");
-        Assert.IsTrue(document.Undo());
+        var document = new RichTextDocument("one two three");
         Run(document, (ui, editor) =>
         {
-            editor.Select(3, 1); // Backwards.
-            ui.Window.CompositionStart();
-            ui.Window.CompositionUpdate("ni", 2, 0);
-            Assert.AreEqual("ani", document.Text);
-            ui.Window.CompositionEnd();
-            Assert.AreEqual("a\uFFFCb", document.Text);
-            Assert.AreSame(image, document.GetFormatAt(1).Object);
-            Assert.AreEqual((3, 1), (editor.Anchor, editor.Caret.Index));
-            Assert.IsFalse(document.CanUndo, "nothing was edited");
-            Assert.IsTrue(document.Redo(), "what was undone before can still be redone");
-            Assert.AreEqual("a\uFFFCbc", document.Text);
-            document.Verify();
-        });
-    }
-
-    [TestMethod]
-    public void AnAcceptedCompositionReplacesAnObjectInOneStep()
-    {
-        var image = new InlineImage("pic.png", "pic", new Size(40, 30));
-        RichTextDocument document = Around("a", image, "b");
-        Run(document, (ui, editor) =>
-        {
-            editor.Select(1, 2);
-            ui.Window.CompositionStart();
-            ui.Window.CompositionUpdate("ni", 2, 0);
-            ui.Window.Type("你");
-            ui.Window.CompositionEnd();
-            Assert.AreEqual("a你b", document.Text);
-            Assert.AreEqual(2, editor.Caret.Index);
+            editor.Select(4, 7);
+            ui.Type("x");
+            Assert.AreEqual("one x three", document.Text);
             Assert.IsTrue(editor.Undo());
-            Assert.AreEqual("a\uFFFCb", document.Text);
-            Assert.AreSame(image, document.GetFormatAt(1).Object);
-            Assert.IsFalse(document.CanUndo);
-        });
-    }
-
-    [TestMethod]
-    public void AcceptingTheCoveredTextUnchangedKeepsItsObject()
-    {
-        var image = new InlineImage("pic.png", "pic", new Size(40, 30));
-        RichTextDocument document = Around("a", image, "b");
-        Run(document, (ui, editor) =>
-        {
-            editor.Select(1, 3);
-            ui.Window.CompositionStart();
-            ui.Window.CompositionUpdate("\uFFFCb", 2, 0);
-            ui.Window.Type("\uFFFCb");
-            ui.Window.CompositionEnd();
-            Assert.AreEqual("a\uFFFCb", document.Text);
-            Assert.AreSame(image, document.GetFormatAt(1).Object);
-            Assert.AreEqual((3, 3), (editor.Anchor, editor.Caret.Index));
-            Assert.IsFalse(document.CanUndo);
-        });
-    }
-
-    [TestMethod]
-    public void AChangeFromElsewhereDuringACompositionLeavesTheCoveredObjectToUndo()
-    {
-        var image = new InlineImage("pic.png", "pic", new Size(40, 30));
-        RichTextDocument document = Around("ab", image, "c");
-        Run(document, (ui, editor) =>
-        {
-            // A format changed elsewhere keeps the composition; cancelling still brings the object back.
-            editor.Select(2, 3);
-            ui.Window.CompositionStart();
-            ui.Window.CompositionUpdate("ni", 2, 0);
-            document.ApplyCharacterFormat(0, 1, CharacterProperties.Bold, FormatEffect.On);
-            ui.Window.CompositionEnd();
-            Assert.AreEqual("ab\uFFFCc", document.Text);
-            Assert.AreSame(image, document.GetFormatAt(2).Object);
-            Assert.IsTrue(document.GetFormatAt(0).Bold);
-            Assert.IsTrue(document.Undo());
-            Assert.IsFalse(document.CanUndo);
-            Assert.AreEqual("ab\uFFFCc", document.Text);
-            Assert.AreSame(image, document.GetFormatAt(2).Object);
-            Assert.IsFalse(document.GetFormatAt(0).Bold);
-
-            // Text changed elsewhere ends it: what it showed is a step of its own, over the object, before the change.
-            editor.Select(2, 3);
-            ui.Window.CompositionStart();
-            ui.Window.CompositionUpdate("ni", 2, 0);
-            document.Insert(5, "y");
-            document.Insert(0, "x");
-            ui.Window.CompositionEnd();
-            Assert.AreEqual("xabnicy", document.Text);
-            Assert.IsTrue(document.Undo() && document.Undo());
-            Assert.AreEqual("abnic", document.Text);
-            Assert.IsTrue(document.Undo());
-            Assert.AreEqual("ab\uFFFCc", document.Text);
-            Assert.AreSame(image, document.GetFormatAt(2).Object);
-            Assert.IsFalse(document.CanUndo);
-            Assert.IsTrue(document.Redo() && document.Redo() && document.Redo());
-            Assert.IsFalse(document.CanRedo);
-            Assert.AreEqual("xabnicy", document.Text);
-            document.Verify();
-        });
-    }
-
-    [TestMethod]
-    public void ResettingTheDocumentDuringACompositionEndsIt()
-    {
-        var image = new InlineImage("pic.png", "pic", new Size(40, 30));
-        RichTextDocument document = Around("a", image, "b");
-        Run(document, (ui, editor) =>
-        {
-            editor.Select(1, 2);
-            ui.Window.CompositionStart();
-            ui.Window.CompositionUpdate("ni", 2, 0);
-            document.Load(RichTextFragment.FromText("new"));
-            Assert.IsNull(document.Composition);
-            ui.Window.CompositionEnd();
-            Assert.AreEqual("new", document.Text, "nothing covered before comes back");
-            Assert.IsFalse(document.CanUndo);
+            Assert.AreEqual((4, 7), (editor.Anchor, editor.Caret.Index));
         });
     }
 

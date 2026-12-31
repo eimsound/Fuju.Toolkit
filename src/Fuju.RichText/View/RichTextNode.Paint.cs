@@ -14,20 +14,21 @@ public sealed partial class RichTextNode
     /// <inheritdoc/>
     protected override void PaintContent(PaintContext context)
     {
-        if (_layout.ParagraphCount == 0 || _layout.ParagraphCount != _document.ParagraphCountUntracked)
+        if (_layout.ParagraphCount == 0 || _layout.ParagraphCount != _source.ParagraphCount)
             return;
         Theme theme = context.Theme;
         Point origin = Origin;
         int first = _layout.ParagraphAtY(_top);
         int last = _layout.ParagraphAtY(_top + _viewport.Height);
         int start = _layout.ParagraphStart(first);
-        int end = last + 1 < _layout.ParagraphCount ? _layout.ParagraphStart(last + 1) : _document.LengthUntracked;
+        int end = last + 1 < _layout.ParagraphCount ? _layout.ParagraphStart(last + 1) : _source.Length;
 
         PaintRuns(context, origin, first, last, decorations: false, theme);
-        if (HasSelection)
+        int selectionStart = Math.Min(ShownAnchor, ShownCaret.Index), selectionEnd = Math.Max(ShownAnchor, ShownCaret.Index);
+        if (ShowsSelection)
         {
-            int s = Math.Max(SelectionStartUntracked, start), e = Math.Min(SelectionEndUntracked, end);
-            if (s < e || (s == e && SelectionStartUntracked < SelectionEndUntracked))
+            int s = Math.Max(selectionStart, start), e = Math.Min(selectionEnd, end);
+            if (s <= e)
                 _layout.PaintSelectionBackground(context, origin, s, e, theme.Get(RichTextTokens.Selection), _top);
         }
 
@@ -35,14 +36,17 @@ public sealed partial class RichTextNode
         PaintRuns(context, origin, first, last, decorations: true, theme);
         PaintMarkers(context, origin, first, last, theme);
         PaintObjects(context, origin, first, last);
-        if (HasSelection)
-            _layout.PaintSelectedText(context, origin, SelectionStartUntracked, SelectionEndUntracked, theme.Get(RichTextTokens.SelectedText), _top);
-        if (IsComposing)
+        if (ShowsSelection)
+            _layout.PaintSelectedText(context, origin, selectionStart, selectionEnd, theme.Get(RichTextTokens.SelectedText), _top);
+        if (_composing)
         {
-            _layout.PaintComposition(context, origin, _composition!.Start, _composition.Length, _clauses.AsSpan(0, _clauseCount),
+            _layout.PaintComposition(context, origin, SelectionStartUntracked, _composed.Length, _clauses,
                 theme.Get(RichTextTokens.Foreground), _top);
         }
     }
+
+    /// <summary>Whether a selection shows: while composing, the input method's own.</summary>
+    private bool ShowsSelection => ShownAnchor != ShownCaret.Index;
 
     private int SelectionStartUntracked => Math.Min(_anchor, _caret.Index);
 
@@ -60,7 +64,7 @@ public sealed partial class RichTextNode
             int groupStart = at;
             Color group = default;
             bool open = false;
-            foreach (FormatRun run in _document.GetRuns(p))
+            foreach (FormatRun run in _source.Paragraph(p).RunSpan)
             {
                 Color color = ColorOf(run.Format, text, link, highContrast);
                 if (open && color != group)
@@ -150,7 +154,7 @@ public sealed partial class RichTextNode
         for (int p = first; p <= last; p++)
         {
             int at = _layout.ParagraphStart(p);
-            foreach (FormatRun run in _document.GetRuns(p))
+            foreach (FormatRun run in _source.Paragraph(p).RunSpan)
             {
                 if (run.Format.Object is { } obj)
                 {
@@ -183,7 +187,7 @@ public sealed partial class RichTextNode
         Color color = theme.Get(RichTextTokens.ListMarker);
         for (int p = first; p <= last; p++)
         {
-            ParagraphFormat format = _document.GetParagraphFormat(p);
+            ParagraphFormat format = _source.Paragraph(p).Format;
             if (format.List == ListKind.None)
                 continue;
             ParagraphLayout paragraph = _layout.Paragraph(p);
@@ -212,7 +216,6 @@ public sealed partial class RichTextNode
 
     private StyleEntry MarkerStyle(int paragraph)
     {
-        ReadOnlySpan<FormatRun> runs = _document.GetRuns(paragraph);
         ParagraphLayout laid = _layout.Paragraph(paragraph);
         if (laid.LineCount > 0)
         {
@@ -254,18 +257,18 @@ public sealed partial class RichTextNode
     /// </summary>
     private void EnsureNumbers()
     {
-        int version = _document.VersionUntracked;
-        if (version == _numbersVersion && _numbers.Length >= _document.ParagraphCountUntracked)
+        int version = _document.VersionUntracked + _source.CompositionVersion; // Each only grows.
+        if (version == _numbersVersion && _numbers.Length >= _source.ParagraphCount)
             return;
         _numbersVersion = version;
-        int count = _document.ParagraphCountUntracked;
+        int count = _source.ParagraphCount;
         if (_numbers.Length < count)
             _numbers = new int[Math.Max(count, _numbers.Length * 2)];
         Span<int> levels = stackalloc int[9];
         levels.Clear();
         for (int p = 0; p < count; p++)
         {
-            ParagraphFormat format = _document.GetParagraphFormat(p);
+            ParagraphFormat format = _source.Paragraph(p).Format;
             if (format.List == ListKind.None)
             {
                 levels.Clear();

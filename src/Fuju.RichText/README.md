@@ -47,8 +47,12 @@ public sealed class Notes
   parser and falls back to plain text when the HTML is missing or yields no text. RTF is not supported.
 - **Inline objects**: `InlineImage`, or your own `InlineObject`, drawn by the object, are one character that is
   selected and deleted as such, whatever combining mark or joiner is beside it, and that a screen reader reads as its
-  alternate text. An input method composing over a selected object puts the same object back when it is cancelled. The
-  clipboard carries an object's own HTML, Markdown and alternate text. Document fragments keep the object itself.
+  alternate text. The clipboard carries an object's
+  own HTML, Markdown and alternate text. Document fragments keep the object itself.
+- **Input methods**: what is being composed shows in its own editor alone, in the place of the selection and in the
+  format typing takes. The document, its undo history, its other editors and whatever follows its changes get the
+  accepted text, as one step. An edit made elsewhere moves the composition with the text; one that changes the text it
+  is to replace ends it.
 - **Accessibility**: a multiline text input with its text, lines and selection; the toolbar's buttons are named and show
   their state. `RichTextStrings.Current` translates what they say.
 - **Colours and sizes** follow Fluent's tokens (`RichTextTokens`), in light, dark and high contrast; text and layout

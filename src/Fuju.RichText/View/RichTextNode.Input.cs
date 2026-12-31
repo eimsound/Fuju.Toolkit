@@ -8,9 +8,6 @@ namespace Fuju.RichText;
 /// <summary>Keys, editing commands, input methods, the pointer and the clipboard.</summary>
 public sealed partial class RichTextNode
 {
-    private RichTextComposition? _composition; // This editor's; the document drops it when a change from elsewhere ends it.
-    private CompositionClause[] _clauses = [];
-    private int _clauseCount;
     private bool _lineBreakKey;
     private int _clickAnchorStart = -1, _clickAnchorEnd = -1;
     private int _clickUnit;
@@ -19,7 +16,7 @@ public sealed partial class RichTextNode
 
     private void OnKeyDown(KeyEventArgs e)
     {
-        if (e.Kind != KeyEventKind.Down || e.Handled || IsComposing)
+        if (e.Kind != KeyEventKind.Down || e.Handled || _composing)
             return;
         _blinker.Restart();
         if (FormattingShortcut(e))
@@ -107,8 +104,8 @@ public sealed partial class RichTextNode
     /// <returns>Whether it applied; one that did not leaves its key to go on up the tree.</returns>
     public bool OnTextCommand(TextCommand command, bool extendSelection)
     {
-        if (_layout.ParagraphCount != _document.ParagraphCountUntracked)
-            return false; // Not laid out yet.
+        if (_composing || _layout.ParagraphCount != _source.ParagraphCount)
+            return false; // The input method's, or not laid out yet.
         bool vertical = command is TextCommand.MoveUp or TextCommand.MoveDown or TextCommand.MovePageUp or TextCommand.MovePageDown;
         int i = _caret.Index;
         switch (command)
@@ -407,16 +404,12 @@ public sealed partial class RichTextNode
 
     // ---- Text input ----
 
-    TextInputPurpose ITextInputTarget.Purpose => TextInputPurpose.MultilineText;
-
-    Rect ITextInputTarget.CaretBounds => _layout.ParagraphCount == 0 ? default : CaretBox(_caret);
-
     void ITextInputTarget.OnTextInput(ReadOnlySpan<char> text)
     {
         if (IsReadOnly || !IsEffectivelyEnabled)
             return;
         string typed = RichTextDocument.Normalize(text);
-        if (IsComposing)
+        if (_composing)
         {
             AcceptComposition(typed);
             return;
@@ -427,132 +420,13 @@ public sealed partial class RichTextNode
         Type(typed, EditKind.Typing);
     }
 
-    void ITextInputTarget.OnCompositionStart()
-    {
-        if (IsReadOnly || IsComposing)
-            return;
-        BeginComposition();
-    }
-
-    void ITextInputTarget.OnCompositionUpdate(ReadOnlySpan<char> text, int selectionStart, int selectionLength) =>
-        UpdateComposition(text, selectionStart, selectionLength, default);
-
-    void ITextInputTarget.OnCompositionUpdate(ReadOnlySpan<char> text, int selectionStart, int selectionLength, ReadOnlySpan<CompositionClause> clauses) =>
-        UpdateComposition(text, selectionStart, selectionLength, clauses);
-
-    void ITextInputTarget.OnCompositionEnd()
-    {
-        // Ended without being accepted: the provisional text goes, and the selection it covered comes back.
-        if (IsComposing)
-            RemoveComposition();
-    }
-
     bool ITextInputTarget.OnTextCommand(TextCommand command, bool extendSelection) => OnTextCommand(command, extendSelection);
-
-    private bool IsComposing => _composition is not null && ReferenceEquals(_composition, _document.Composition);
-
-    /// <summary>The composition takes the selection's place, in the format typing over the selection takes.</summary>
-    private void BeginComposition()
-    {
-        CharacterFormat? format = HasSelection ? _document.TypingFormatAt(SelectionStartUntracked) : _typingFormat;
-        _editing = true;
-        try
-        {
-            _composition = _document.BeginComposition(_anchor, _caret);
-        }
-        finally
-        {
-            _editing = false;
-        }
-
-        _clauseCount = 0;
-        SetSelection(_composition.Start, new TextPosition(_composition.Start));
-        _typingFormat = format;
-    }
-
-    private void UpdateComposition(ReadOnlySpan<char> text, int selectionStart, int selectionLength, ReadOnlySpan<CompositionClause> clauses)
-    {
-        if (IsReadOnly)
-            return;
-        if (!IsComposing)
-            BeginComposition();
-        RichTextComposition composition = _composition!;
-
-        // Shown in the format typing takes, but not recorded: only what the input method accepts is an edit.
-        CharacterFormat format = _typingFormat ?? _document.TypingFormatAt(composition.Start);
-        _editing = true;
-        try
-        {
-            _document.Compose(RichTextDocument.Normalize(text, allowParagraphs: false), format);
-        }
-        finally
-        {
-            _editing = false;
-        }
-
-        if (_clauses.Length < clauses.Length)
-            _clauses = new CompositionClause[clauses.Length];
-        clauses.CopyTo(_clauses);
-        _clauseCount = clauses.Length;
-        CharacterFormat? typing = _typingFormat;
-        int anchor = composition.Start + Math.Clamp(selectionStart, 0, composition.Length);
-        SetSelection(anchor, new TextPosition(Math.Clamp(anchor + selectionLength, 0, composition.Start + composition.Length)));
-        _typingFormat = typing;
-    }
-
-    /// <summary>Takes the provisional text out and puts back the selection it covered, the same objects included.</summary>
-    private void RemoveComposition()
-    {
-        RichTextComposition composition = _composition!;
-        CharacterFormat? typing = _typingFormat;
-        _composition = null;
-        _clauseCount = 0;
-        _editing = true;
-        try
-        {
-            _document.CancelComposition();
-        }
-        finally
-        {
-            _editing = false;
-        }
-
-        SetSelection(composition.Anchor, composition.Caret);
-        _typingFormat = HasSelection ? null : typing;
-    }
-
-    /// <summary>Puts accepted text in the composition's place, over the selection it covered, as one undo step.</summary>
-    private void AcceptComposition(string text)
-    {
-        RichTextComposition composition = _composition!;
-        CharacterFormat? typing = _typingFormat;
-        RemoveComposition();
-        if (text.Length == 0)
-            return;
-        if (text == composition.CoveredText && Array.Exists(composition.CoveredRuns, run => run.Format.Object is not null))
-        {
-            // Accepted as it was: the text cannot say which objects it means, so the ones covered stay.
-            int end = SelectionEndUntracked;
-            SetSelection(end, new TextPosition(end));
-            return;
-        }
-
-        _typingFormat = typing; // The format the provisional text was shown in.
-        Type(text, EditKind.Typing);
-    }
-
-    /// <summary>Keeps the composition's text as it stands, as typed text: before a click, a command or losing focus.</summary>
-    private void CommitComposition()
-    {
-        if (IsComposing)
-            AcceptComposition(_document.GetText(_composition!.Start, _composition.Start + _composition.Length));
-    }
 
     // ---- The pointer ----
 
     private void OnPointerPressed(PointerEventArgs e)
     {
-        if (e.Button != PointerButton.Primary || !IsEffectivelyEnabled || _layout.ParagraphCount != _document.ParagraphCountUntracked)
+        if (e.Button != PointerButton.Primary || !IsEffectivelyEnabled || _layout.ParagraphCount != _source.ParagraphCount)
             return;
         // The press has focused the editor already, as the core focuses a focusable node on a press, without scrolling.
         CommitComposition();

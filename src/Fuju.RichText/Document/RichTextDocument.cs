@@ -27,6 +27,10 @@ namespace Fuju.RichText;
 /// <see cref="BeginUndoGroup"/> and <see cref="EndUndoGroup"/> make several edits one step, as WinUI's
 /// <c>ITextDocument</c> does.
 /// </para>
+/// <para>
+/// The document holds accepted text alone. What an input method composes shows in its own editor until it is entered,
+/// as one change and one undo step.
+/// </para>
 /// </remarks>
 public sealed partial class RichTextDocument : Observable
 {
@@ -54,7 +58,7 @@ public sealed partial class RichTextDocument : Observable
         LoadCore(content);
     }
 
-    /// <summary>Raised after each change, whoever made it (an editor, an input method's composition, an undo, or code).</summary>
+    /// <summary>Raised after each change, whoever made it (an editor, an undo, or code).</summary>
     public event Action<RichTextChange>? DocumentChanged;
 
     /// <summary>

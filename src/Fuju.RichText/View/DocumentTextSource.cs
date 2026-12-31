@@ -12,6 +12,11 @@ namespace Fuju.RichText;
 /// format the run was laid out with, for its colours and decorations when it is painted. Every distinct format gets one,
 /// so that a run's paint is read from its own format; a change of colour alone lays its paragraph out again, which costs
 /// a paragraph and keeps painting a table lookup.
+/// <para>
+/// The source shows what the editor's input method composes in the place of the range it is to replace
+/// (<see cref="Show"/>). The paragraphs that range is in are then one, held here; every other is read from the document,
+/// its number and offset moved by what the composition adds.
+/// </para>
 /// </remarks>
 internal sealed class DocumentTextSource : TextSource
 {
@@ -37,15 +42,125 @@ internal sealed class DocumentTextSource : TextSource
 
     public RichTextDocument Document => _document;
 
-    public override int ParagraphCount => _document.ParagraphCountUntracked;
+    // ---- The composition ----
 
-    public override int ParagraphStart(int paragraph) => _document.GetParagraphStart(paragraph);
+    private readonly List<FormatRun> _runs = [];
+    private ParagraphData? _composed;
+    private char[] _composedText = [];
+    private int _composedLength;
+    private int _composedStart; // Where the composed paragraph starts, the same in the document and here.
+    private int _added; // How much longer the text is than the document's.
 
-    public override ReadOnlySpan<char> ParagraphText(int paragraph) => _document.ParagraphSpan(paragraph);
+    /// <summary>The paragraph the composition is in, or -1 while there is none.</summary>
+    public int ComposedParagraph { get; private set; } = -1;
 
-    public override int SeparatorLength(int paragraph) => paragraph < _document.ParagraphCountUntracked - 1 ? 1 : 0;
+    /// <summary>How many of the document's paragraphs the composed one stands for.</summary>
+    public int CoveredParagraphs { get; private set; } = 1;
 
-    public override int ParagraphOf(int index) => _document.GetParagraphOf(index);
+    /// <summary>How many more paragraphs there are than in the document: none or fewer.</summary>
+    public int AddedParagraphs => 1 - CoveredParagraphs;
+
+    /// <summary>A number that increases when what is composed changes.</summary>
+    public int CompositionVersion { get; private set; }
+
+    /// <summary>The length of the text.</summary>
+    public int Length => _document.LengthUntracked + _added;
+
+    /// <summary>Shows a composition, read together with the document around it, or for null the document alone.</summary>
+    public void Show(Composition? composition)
+    {
+        if (composition is not { } shown)
+        {
+            if (_composed is null)
+                return;
+            _composed = null;
+            ComposedParagraph = -1;
+            CoveredParagraphs = 1;
+            _added = 0;
+            CompositionVersion++;
+            return;
+        }
+
+        CompositionVersion++;
+        int end = shown.Start + shown.Replaced;
+        int first = _document.GetParagraphOf(shown.Start), last = _document.GetParagraphOf(end);
+        _composedStart = _document.GetParagraphStart(first);
+        int before = shown.Start - _composedStart;
+        int endLocal = end - _document.GetParagraphStart(last), lastLength = _document.GetParagraphLength(last);
+        _composedLength = before + shown.Text.Length + lastLength - endLocal;
+        if (_composedText.Length < _composedLength)
+            _composedText = new char[Math.Max(_composedLength, _composedText.Length * 2)];
+        _document.Span(_composedStart, before).CopyTo(_composedText);
+        shown.Text.CopyTo(_composedText.AsSpan(before));
+        _document.Span(end, lastLength - endLocal).CopyTo(_composedText.AsSpan(before + shown.Text.Length));
+
+        ParagraphData firstData = _document.Paragraph(first), lastData = _document.Paragraph(last);
+        _runs.Clear();
+        firstData.CopyRuns(0, before, _runs);
+        ParagraphData.AddMerged(_runs, new FormatRun(shown.Text.Length, shown.Format));
+        lastData.CopyRuns(endLocal, lastLength, _runs);
+        _composed = new ParagraphData(firstData.Format, lastData.Mark, _runs.Count);
+        _composed.SetRuns(_runs);
+        ComposedParagraph = first;
+        CoveredParagraphs = last - first + 1;
+        _added = shown.Text.Length - shown.Replaced;
+    }
+
+    /// <summary>The paragraph that shows one of the document's.</summary>
+    public int ParagraphOfDocument(int paragraph) =>
+        _composed is null || paragraph <= ComposedParagraph ? paragraph : Math.Max(ComposedParagraph, paragraph + AddedParagraphs);
+
+    /// <summary>A paragraph's formats.</summary>
+    public ParagraphData Paragraph(int paragraph) =>
+        _composed is not null && paragraph == ComposedParagraph ? _composed : _document.Paragraph(DocumentParagraph(paragraph));
+
+    private bool IsAfterComposed(int paragraph) => _composed is not null && paragraph > ComposedParagraph;
+
+    private int DocumentParagraph(int paragraph) => IsAfterComposed(paragraph) ? paragraph - AddedParagraphs : paragraph;
+
+    /// <summary>The text of a range, clamped to the text.</summary>
+    public string GetText(int start, int length)
+    {
+        start = Math.Clamp(start, 0, Length);
+        int end = start + Math.Clamp(length, 0, Length - start);
+        if (_composed is null)
+            return _document.GetText(start, end);
+        var builder = new System.Text.StringBuilder(end - start);
+        for (int p = ParagraphOf(start); start < end; p++)
+        {
+            ReadOnlySpan<char> text = ParagraphText(p)[(start - ParagraphStart(p))..];
+            text = text[..Math.Min(text.Length, end - start)];
+            builder.Append(text);
+            start += text.Length;
+            if (start < end)
+            {
+                builder.Append('\n');
+                start++;
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    // ---- The text ----
+
+    public override int ParagraphCount => _document.ParagraphCountUntracked + AddedParagraphs;
+
+    public override int ParagraphStart(int paragraph) =>
+        _document.GetParagraphStart(DocumentParagraph(paragraph)) + (IsAfterComposed(paragraph) ? _added : 0);
+
+    public override ReadOnlySpan<char> ParagraphText(int paragraph) => _composed is not null && paragraph == ComposedParagraph
+        ? _composedText.AsSpan(0, _composedLength)
+        : _document.ParagraphSpan(DocumentParagraph(paragraph));
+
+    public override int SeparatorLength(int paragraph) => paragraph < ParagraphCount - 1 ? 1 : 0;
+
+    public override int ParagraphOf(int index)
+    {
+        if (_composed is null || index < _composedStart)
+            return _document.GetParagraphOf(index);
+        return index <= _composedStart + _composedLength ? ComposedParagraph : _document.GetParagraphOf(index - _added) + AddedParagraphs;
+    }
 
     /// <summary>
     /// Whether an object stands at an index: a U+FFFC whose format carries one, read from the document, so that it is
@@ -54,10 +169,22 @@ internal sealed class DocumentTextSource : TextSource
     protected override bool IsInlineObject(int index) => ObjectAt(index) is not null;
 
     /// <summary>The object at an index, or null for a character of the text and the text's end.</summary>
-    public InlineObject? ObjectAt(int index) =>
-        (uint)index < (uint)_document.LengthUntracked && _document.CharAt(index) == InlineObject.Character
-            ? _document.GetFormatAt(index).Object
-            : null;
+    public InlineObject? ObjectAt(int index)
+    {
+        if ((uint)index >= (uint)Length)
+            return null;
+        if (_composed is not null && index >= _composedStart)
+        {
+            int local = index - _composedStart;
+            if (local < _composedLength)
+                return _composedText[local] == InlineObject.Character ? _composed.FormatAt(local).Object : null;
+            if (local == _composedLength)
+                return null;
+            index -= _added;
+        }
+
+        return _document.CharAt(index) == InlineObject.Character ? _document.GetFormatAt(index).Object : null;
+    }
 
     /// <summary>The body text's style, as of the last <see cref="Prepare"/>.</summary>
     public TextStyle Body => _body;
@@ -116,7 +243,7 @@ internal sealed class DocumentTextSource : TextSource
     {
         if (_textSystem is null)
             return default;
-        ParagraphData data = _document.Paragraph(paragraph);
+        ParagraphData data = Paragraph(paragraph);
         int heading = Math.Clamp(data.Format.HeadingLevel, 0, 6);
         int count = 0;
         int at = 0;
@@ -152,7 +279,7 @@ internal sealed class DocumentTextSource : TextSource
     /// </summary>
     public override ParagraphOptions ParagraphOptions(int paragraph)
     {
-        ParagraphFormat format = _document.Paragraph(paragraph).Format;
+        ParagraphFormat format = Paragraph(paragraph).Format;
         return new ParagraphOptions
         {
             Alignment = format.Alignment switch
@@ -197,7 +324,7 @@ internal sealed class DocumentTextSource : TextSource
     /// <summary>The style an empty paragraph's line takes, and a list marker: its mark's.</summary>
     public StyleEntry MarkStyle(int paragraph)
     {
-        ParagraphData data = _document.Paragraph(paragraph);
+        ParagraphData data = Paragraph(paragraph);
         return _styles[StyleOf(data.Mark, Math.Clamp(data.Format.HeadingLevel, 0, 6))];
     }
 

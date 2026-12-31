@@ -59,7 +59,7 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
         _caretLayer = new CaretLayer(this);
         AddChild(_caretLayer);
         AddBars();
-        _blinker = new CaretBlinker(_caretLayer, () => IsFocused && !HasSelection);
+        _blinker = new CaretBlinker(_caretLayer, () => IsFocused && !ShowsSelection);
         _edge = new EdgeScroller(this, SelectTo);
         _onDocumentChanged = OnDocumentChanged;
         _onObjectChanged = OnObjectChanged;
@@ -72,7 +72,10 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
     /// <summary>The document edited.</summary>
     public RichTextDocument Document => _document;
 
-    /// <summary>The caret: where typing goes, and the selection's moving end.</summary>
+    /// <summary>
+    /// The caret: where typing goes, and the selection's moving end. It is an offset of the document: what an input method
+    /// is composing, shown in the selection's place, does not move it.
+    /// </summary>
     public TextPosition Caret
     {
         get
@@ -107,6 +110,8 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
         get => Get(ref _readOnly);
         set
         {
+            if (value)
+                EndComposition();
             Set(ref _readOnly, value);
             InvalidateSemantics();
         }
@@ -124,7 +129,7 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
             Get(ref _selectionVersion);
             _ = _document.Version;
             int start = SelectionStart, end = SelectionEnd;
-            if (start == end && _typingFormat is { } typing)
+            if ((start == end || _composing) && _typingFormat is { } typing)
                 return new CharacterFormatState(typing, CharacterProperties.None);
             return _document.GetCharacterFormatState(start, end);
         }
@@ -155,11 +160,21 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
 
     // ---- Selection ----
 
-    /// <summary>Selects a range: from the anchor to the caret, which may be before it.</summary>
+    /// <summary>
+    /// Selects a range: from the anchor to the caret, which may be before it. What an input method is composing is
+    /// entered as it stands first, and the offsets move with the text.
+    /// </summary>
     /// <param name="anchor">The fixed end.</param>
     /// <param name="caret">The moving end, where the caret is drawn.</param>
     public void Select(int anchor, int caret)
     {
+        if (_composing)
+        {
+            anchor = AfterCommit(anchor, shown: false);
+            caret = AfterCommit(caret, shown: false);
+            CommitComposition();
+        }
+
         int length = _document.LengthUntracked;
         SetSelection(Math.Clamp(anchor, 0, length), new TextPosition(Math.Clamp(caret, 0, length)));
     }
@@ -207,7 +222,7 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
     {
         if (IsReadOnly || effect == FormatEffect.Undefined)
             return;
-        if (!HasSelection)
+        if (!HasSelection || _composing)
         {
             CharacterFormatState state = SelectionFormatUntracked();
             bool on = RichTextDocument.ResolveEffect(state, property, effect);
@@ -225,7 +240,7 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
         ArgumentNullException.ThrowIfNull(change);
         if (IsReadOnly)
             return;
-        if (!HasSelection)
+        if (!HasSelection || _composing)
         {
             SetTypingFormat(change(SelectionFormatUntracked().Format));
             return;
@@ -241,6 +256,7 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
         ArgumentNullException.ThrowIfNull(change);
         if (IsReadOnly)
             return;
+        CommitComposition();
         int start = _anchor, end = _caret.Index;
         WithStep(() => _document.FormatParagraphs(Math.Min(start, end), Math.Max(start, end), change));
     }
@@ -289,6 +305,7 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
     {
         if (IsReadOnly)
             return;
+        CommitComposition();
         if (HasSelection)
         {
             FormatCharacters(f => f with { Link = url });
@@ -352,7 +369,13 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
 
     /// <summary>Redoes the last edit undone.</summary>
     /// <returns>Whether there was one.</returns>
-    public bool Redo() => !IsReadOnly && Step(undo: false);
+    public bool Redo()
+    {
+        if (IsReadOnly)
+            return false;
+        EndComposition(); // Entering it would leave nothing to redo.
+        return Step(undo: false);
+    }
 
     private bool Step(bool undo)
     {
@@ -387,12 +410,14 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
     {
         _typingFormat = format;
         Changed(ref _selectionVersion);
+        if (_composing)
+            OnCompositionChanged(); // It shows in the format typing takes.
     }
 
     private CharacterFormatState SelectionFormatUntracked()
     {
         int start = Math.Min(_anchor, _caret.Index), end = Math.Max(_anchor, _caret.Index);
-        if (start == end && _typingFormat is { } typing)
+        if ((start == end || _composing) && _typingFormat is { } typing)
             return new CharacterFormatState(typing, CharacterProperties.None);
         return _document.GetCharacterFormatState(start, end);
     }
@@ -433,17 +458,10 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
     /// <inheritdoc/>
     protected override void OnUnmount()
     {
+        EndComposition();
         _blinker.Stop();
         _edge.Stop();
         Follow(false);
-        if (IsComposing)
-        {
-            _anchor = _composition!.Anchor;
-            _caret = _composition.Caret;
-            _document.CancelComposition();
-        }
-
-        _composition = null;
         base.OnUnmount();
     }
 
@@ -470,32 +488,47 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
 
     private void OnDocumentChanged(RichTextChange change)
     {
-        if (!IsComposing)
-            _composition = null; // The change ended it.
+        int composed = _source.ComposedParagraph, covered = _source.CoveredParagraphs, added = _source.AddedParagraphs;
         switch (change.Kind)
         {
             case RichTextChangeKind.Text:
-                int local = change.Start - _document.GetParagraphStart(change.FirstParagraph);
-                _layout.EditParagraphs(change.FirstParagraph, change.RemovedBreaks + 1, change.InsertedBreaks + 1, Math.Max(0, local));
-                if (!_editing)
+                if (!_editing && !(_composing && TryMoveReplaced(change)))
                 {
                     // Someone else's edit: the selection keeps to the text it was on.
+                    ClearComposition();
                     _anchor = MapThrough(change, _anchor);
                     _caret = new TextPosition(MapThrough(change, _caret.Index), _caret.Affinity);
                 }
 
+                _source.Show(CurrentComposition);
+                int first = change.FirstParagraph, last = first + change.RemovedBreaks;
+                if (composed >= 0 && last >= composed && first < composed + covered)
+                {
+                    // In the paragraphs the composition is in: they are read from the document again.
+                    first = Math.Min(first, composed);
+                    int count = Math.Max(last, composed + covered - 1) - first + 1;
+                    _layout.EditParagraphs(first, count + added, count + change.InsertedBreaks - change.RemovedBreaks + _source.AddedParagraphs, 0);
+                    break;
+                }
+
+                int local = change.Start - _document.GetParagraphStart(first);
+                _layout.EditParagraphs(composed >= 0 && first > composed ? first + added : first, change.RemovedBreaks + 1, change.InsertedBreaks + 1, Math.Max(0, local));
                 break;
             case RichTextChangeKind.Characters or RichTextChangeKind.Paragraphs:
+                _source.Show(CurrentComposition);
                 for (int p = change.FirstParagraph; p <= change.FirstParagraph + change.RemovedBreaks; p++)
-                    _layout.InvalidateParagraph(p);
+                    _layout.InvalidateParagraph(_source.ParagraphOfDocument(p));
                 break;
             default:
+                ClearComposition();
+                _source.Show(null);
                 _source.Clear();
                 _layout.InvalidateAll();
                 ClampSelection();
                 break;
         }
 
+        _textInputVersion++;
         Changed(ref _selectionVersion);
         InvalidateLayout();
         InvalidatePaint();
@@ -639,7 +672,7 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
     {
         if (_layout.ParagraphCount == 0)
             return;
-        Rect caret = _layout.CaretRect(_caret);
+        Rect caret = _layout.CaretRect(ShownCaret);
         double top = _top;
         if (caret.Y < top)
             top = caret.Y;
@@ -653,11 +686,11 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
     /// <summary>Where layout coordinates start, in the editor's own: its padding's corner.</summary>
     private Point Origin => new(_padding.Left, _padding.Top);
 
-    /// <summary>The caret stop nearest a point in the editor's coordinates.</summary>
+    /// <summary>The caret stop of the text shown nearest a point in the editor's coordinates.</summary>
     private TextPosition HitTest(Point point) =>
         _layout.HitTest(new Point(point.X - _padding.Left, point.Y - _padding.Top), _top);
 
-    /// <summary>The caret's rectangle at a position, in the editor's coordinates.</summary>
+    /// <summary>The caret's rectangle at a position of the text shown, in the editor's coordinates.</summary>
     internal Rect CaretBox(TextPosition position)
     {
         Rect r = _layout.CaretRect(position, _top);
@@ -669,10 +702,10 @@ public sealed partial class RichTextNode : Scroller, ITextInputTarget
     {
         protected override void PaintContent(PaintContext context)
         {
-            if (!editor.IsFocused || editor.HasSelection || !editor._blinker.IsOn || editor._layout.ParagraphCount == 0)
+            if (!editor.IsFocused || editor.ShowsSelection || !editor._blinker.IsOn || editor._layout.ParagraphCount == 0)
                 return;
-            Rect caret = editor.CaretBox(editor._caret);
-            float x = editor.IsRightToLeftAt(editor._caret) ? caret.X - RichTextTokens.CaretWidth + 1 : caret.X;
+            Rect caret = editor.CaretBox(editor.ShownCaret);
+            float x = editor.IsRightToLeftAt(editor.ShownCaret) ? caret.X - RichTextTokens.CaretWidth + 1 : caret.X;
             context.FillRect(new Rect(x, caret.Y, RichTextTokens.CaretWidth, caret.Height), context.Theme.Get(RichTextTokens.Caret));
         }
     }

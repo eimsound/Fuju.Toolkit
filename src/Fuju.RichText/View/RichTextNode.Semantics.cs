@@ -15,7 +15,7 @@ public sealed partial class RichTextNode
     protected override void DescribeSemantics(SemanticsBuilder semantics)
     {
         base.DescribeSemantics(semantics);
-        semantics.RoleDescription(RichTextStrings.Current.RoleDescription).TextSelection(_anchor, _caret.Index).ReadOnly(_readOnly);
+        semantics.RoleDescription(RichTextStrings.Current.RoleDescription).TextSelection(ShownAnchor, ShownCaret.Index).ReadOnly(_readOnly);
         if (!_readOnly)
             semantics.Actions(SemanticActions.SetTextSelection | SemanticActions.ReplaceSelectedText);
         else
@@ -28,7 +28,7 @@ public sealed partial class RichTextNode
         switch (request.Action)
         {
             case SemanticAction.SetTextSelection: // whole-text indices, whatever line the screen reader named
-                Select(request.SelectionAnchor, request.SelectionFocus);
+                SelectShown(request.SelectionAnchor, request.SelectionFocus);
                 return true;
             case SemanticAction.ReplaceSelectedText when !_readOnly: // dictation, a correction
                 CommitComposition();
@@ -48,9 +48,9 @@ public sealed partial class RichTextNode
     {
         private TextLayout Layout => editor._layout;
 
-        // Nothing until every paragraph of the document is laid out (an edit not yet laid out).
+        // Nothing until every paragraph of the text is laid out (an edit not yet laid out).
         public override TextSource? Source =>
-            Layout.ParagraphCount > 0 && Layout.ParagraphCount == editor._document.ParagraphCountUntracked ? editor._source : null;
+            Layout.ParagraphCount > 0 && Layout.ParagraphCount == editor._source.ParagraphCount ? editor._source : null;
 
         protected override (int First, int Last) ExposedParagraphs
         {
