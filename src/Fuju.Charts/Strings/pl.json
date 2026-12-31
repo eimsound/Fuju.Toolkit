@@ -29,6 +29,5 @@
   "TitledValue": "{title} {value}",
   "ListSeparator": ", ",
   "XHeader": "X",
-  "YHeader": "Y",
-  "CompactUnits": "3: tys.|6: mln|9: mld|12: bln"
+  "YHeader": "Y"
 }

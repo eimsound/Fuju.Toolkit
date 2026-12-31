@@ -84,7 +84,7 @@ public sealed class ScaleTests
         Assert.AreEqual("2.5亿", Compact(250_000_000, "zh-CN"));
         Assert.AreEqual("2000 M", Compact(2_000_000_000, "es-ES").Replace('\u00a0', ' '));
         Assert.AreEqual("20 mil M", Compact(20_000_000_000, "es-ES").Replace('\u00a0', ' '));
-        Assert.AreEqual("١٠ آلاف", Compact(10_000, "ar-EG").Replace('\u00a0', ' '));
+        Assert.AreEqual("١٠ ألف", Compact(10_000, "ar-EG").Replace('\u00a0', ' '));
         Assert.AreEqual("٢٠ ألف", Compact(20_000, "ar-EG").Replace('\u00a0', ' '));
         Assert.AreEqual("%46", ChartScale.Share(0.46, new UiLocale("tr-TR")));
 

@@ -25,6 +25,5 @@
   "TitledValue": "{title} {value}",
   "ListSeparator": "، ",
   "XHeader": "X",
-  "YHeader": "Y",
-  "CompactUnits": "3: هزار|6: میلیون|9: میلیارد|12: تریلیون"
+  "YHeader": "Y"
 }

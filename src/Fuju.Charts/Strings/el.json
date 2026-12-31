@@ -27,6 +27,5 @@
   "TitledValue": "{title} {value}",
   "ListSeparator": ", ",
   "XHeader": "X",
-  "YHeader": "Y",
-  "CompactUnits": "3: χιλ.|6: εκ.|9: δισ.|12: τρισ."
+  "YHeader": "Y"
 }

@@ -29,6 +29,5 @@
   "TitledValue": "{title} {value}",
   "ListSeparator": ", ",
   "XHeader": "X",
-  "YHeader": "Y",
-  "CompactUnits": "3: K|6: mil.|9: mld.|12: tril."
+  "YHeader": "Y"
 }

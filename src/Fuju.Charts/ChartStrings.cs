@@ -19,8 +19,8 @@ public sealed class ChartStrings
     private readonly CompositeFormat? _share;
     private readonly CompositeFormat? _xy;
     private static readonly double[] s_thousands = [1e3, 1e6, 1e9, 1e12];
-    private IReadOnlyList<string>? _suffixes;
-    private CompactUnit[]? _units;
+    private CompactUnit[]? _suffixUnits;
+    private readonly CompactUnit[]? _units;
 
     private static readonly ComponentStrings<ChartStrings> s_strings = new(static locale => new ChartStrings(locale));
     private readonly ComponentText.Snapshot _text;
@@ -159,35 +159,34 @@ public sealed class ChartStrings
     public string SeriesHeader { get => field ?? _text.SeriesHeader; init; }
 
     /// <summary>
-    /// The suffixes of compact numbers: thousands, millions, billions, trillions (<c>"K"</c>, <c>"M"</c>, <c>"B"</c>,
-    /// <c>"T"</c>). Setting them replaces <see cref="CompactUnits"/>; read, a power the units leave out is empty.
+    /// The application's own suffixes of compact numbers: thousands, millions, billions, trillions (<c>"K"</c>,
+    /// <c>"M"</c>, <c>"B"</c>, <c>"T"</c>). They replace <see cref="CompactUnits"/>; <see langword="null"/>, the default,
+    /// leaves those.
     /// </summary>
-    public IReadOnlyList<string> CompactSuffixes
-    {
-        get => _suffixes ??= [.. s_thousands.Select(size => Array.Find(Units, unit => unit.Size == size).Suffix ?? "")];
-        init => _suffixes = value ?? throw new ArgumentNullException(nameof(value));
-    }
+    public IReadOnlyList<string>? CompactSuffixes { get; init; }
 
     /// <summary>
-    /// The units of compact numbers, from the smallest: each a power of ten, a colon and what follows the number,
-    /// separated by <c>|</c> (<c>"3:K|6:M|9:B|12:T"</c>). Chinese counts in <c>"4:万|8:亿|12:万亿"</c>. A power may be
-    /// written <c>10/9</c> for a unit of 10⁹ used from 10¹⁰, and with a plural category, <c>3few</c>, after its unit.
+    /// The application's own units of compact numbers, from the smallest: each a power of ten, a colon and what follows
+    /// the number, separated by <c>|</c> (<c>"3:K|6:M|9:B|12:T"</c>, or <c>"4:万|8:亿"</c>). A power may be written
+    /// <c>10/9</c> for a unit of 10⁹ used from 10¹⁰, and with a plural category, <c>3few</c>, after its unit.
+    /// <see langword="null"/>, the default, takes the interface language's units, as <see cref="UiLocale.FormatCompact"/>
+    /// does.
     /// </summary>
     /// <exception cref="FormatException">The value is not written so.</exception>
-    public string CompactUnits
+    public string? CompactUnits
     {
-        get => field ?? _text.CompactUnits;
+        get;
         init
         {
-            _units = CompactUnit.Parse(value);
+            _units = value is null ? null : CompactUnit.Parse(value);
             field = value;
         }
     }
 
-    /// <summary>The units numbers are compacted in, from the smallest.</summary>
-    internal CompactUnit[] Units => _units ??= _suffixes is { } suffixes
-        ? [.. suffixes.Take(s_thousands.Length).Select((suffix, i) => new CompactUnit(s_thousands[i], s_thousands[i], suffix, null))]
-        : CompactUnit.Parse(CompactUnits);
+    /// <summary>The application's units, from the smallest; null for the interface language's.</summary>
+    internal CompactUnit[]? Units => CompactSuffixes is { } suffixes
+        ? _suffixUnits ??= [.. suffixes.Take(s_thousands.Length).Select((suffix, i) => new CompactUnit(s_thousands[i], s_thousands[i], suffix, null))]
+        : _units;
 
     internal string RoleOf(ChartKind kind) => kind switch
     {

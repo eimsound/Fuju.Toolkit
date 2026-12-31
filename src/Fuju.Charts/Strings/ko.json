@@ -25,6 +25,5 @@
   "TitledValue": "{title} {value}",
   "ListSeparator": ", ",
   "XHeader": "X",
-  "YHeader": "Y",
-  "CompactUnits": "3:천|4:만|8:억|12:조"
+  "YHeader": "Y"
 }

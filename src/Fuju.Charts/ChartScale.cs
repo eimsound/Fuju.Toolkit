@@ -125,6 +125,14 @@ internal static class ChartScale
         foreach (double v in values)
             largest = Math.Max(largest, Math.Abs(v));
         string[] labels = new string[values.Length];
+        if (largest >= CompactFrom && strings.Units is null)
+        {
+            // A step of the axis is exact in six decimals of the unit, and zeros at the end are not written.
+            for (int i = 0; i < labels.Length; i++)
+                labels[i] = values[i] == 0 ? locale.FormatNumber(0, "N0") : locale.FormatCompactAs(values[i], largest, decimals: 6);
+            return labels;
+        }
+
         if (largest < CompactFrom || UnitOf(largest, strings) is not { } unit)
         {
             string format = "N" + Decimals(step).ToString(CultureInfo.InvariantCulture);
@@ -148,7 +156,11 @@ internal static class ChartScale
     public static string Compact(double value, ChartStrings strings, UiLocale locale)
     {
         double magnitude = Math.Abs(value);
-        if (double.IsNaN(value) || magnitude < CompactFrom || UnitOf(magnitude, strings) is not { } unit)
+        if (double.IsNaN(value) || magnitude < CompactFrom)
+            return Full(value, locale);
+        if (strings.Units is null)
+            return locale.FormatCompact(value);
+        if (UnitOf(magnitude, strings) is not { } unit)
             return Full(value, locale);
         double number = Math.Round(value / unit.Size, 1, MidpointRounding.AwayFromZero);
         if (UnitOf(Math.Abs(number) * unit.Size, strings) is { } reached && reached.Size > unit.Size)
@@ -163,10 +175,10 @@ internal static class ChartScale
     /// <summary>A share of a whole as a whole percentage (<c>46%</c>).</summary>
     public static string Share(double share, UiLocale locale) => locale.FormatNumber(share, "P0");
 
-    /// <summary>The largest unit a magnitude reaches, if any.</summary>
+    /// <summary>The largest of the application's units a magnitude reaches, if any.</summary>
     private static CompactUnit? UnitOf(double magnitude, ChartStrings strings)
     {
-        CompactUnit[] units = strings.Units;
+        CompactUnit[] units = strings.Units ?? [];
         for (int i = units.Length - 1; i >= 0; i--)
         {
             if (magnitude >= units[i].From)

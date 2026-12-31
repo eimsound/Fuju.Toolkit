@@ -25,6 +25,5 @@
   "TitledValue": "{title} {value}",
   "ListSeparator": "、",
   "XHeader": "X",
-  "YHeader": "Y",
-  "CompactUnits": "4:万|8:億|12:兆"
+  "YHeader": "Y"
 }

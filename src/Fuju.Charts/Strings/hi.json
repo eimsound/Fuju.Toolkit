@@ -25,6 +25,5 @@
   "TitledValue": "{title} {value}",
   "ListSeparator": ", ",
   "XHeader": "X",
-  "YHeader": "Y",
-  "CompactUnits": "3: हज़ार|5: लाख|7: क॰|9: अ॰|11: ख॰|13: नील"
+  "YHeader": "Y"
 }
