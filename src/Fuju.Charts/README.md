@@ -12,16 +12,20 @@ The charts follow a data-visualisation method by construction:
   reaches it. Gridlines and the baseline are hairlines, and category labels thin out rather than collide.
 - **Thin marks.** Lines are 2 px with round joins, bars at most 24 px with a 4 px rounded data end, 2 px of surface
   between touching marks, markers ringed by the surface.
+- **Reference lines** are dashed, and named with their value at their end.
 - **A legend for two or more series**, whose keys mirror the marks; clicking an entry hides or shows its series.
   Lines are also named at their ends where the ends sit apart.
 - **Reading values.** A line chart's crosshair snaps to the nearest position and lists every series; bars, blocks and
   points are read one at a time, with targets larger than the marks. With focus, the arrow keys move between positions
   and series, Home and End go to the ends, Escape clears.
-- **Accessible.** The chart reads as its kind with a summary, and the point under the pointer or keyboard as
-  "Series, Category: value". Every chart offers its values as a table, which its toggle controls and which is the
+- **Accessible.** The chart is a figure that reads as its kind with a summary, and the point under the pointer or
+  keyboard as "Series, Category: value". Each point is an element of its own with a name and a value, under its series
+  where there are several, and the arrow keys move the reader's focus among them. A series of more than a hundred
+  points is read as ranges, which list their points when opened or reached. Every chart offers its values as a table, which its toggle controls and which is the
   chart's details while it shows. Numbers that stand in a column (the axis, the readout, the table) are set in tabular
   figures. In high contrast the series take the system's
-  colours; lines and points are also told apart by a marker shape per series and the names at line ends.
+  colours, and from the fifth on, where these repeat, bars, blocks and areas have a pattern each, as their legend keys
+  do; lines and points are also told apart by a marker shape per series and the names at line ends.
 
 ## Installing
 

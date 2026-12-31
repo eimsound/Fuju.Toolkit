@@ -12,10 +12,13 @@ public sealed partial class ChartNode
     private const float SurfaceGap = 2;
     private const float BarRadius = 4;
     private const float ReferenceWidth = 1.5f;
+    private const float PatternAreaOpacity = 0.4f; // A pattern covers part of the area, and has to be seen to tell series apart.
     private const float AreaOpacity = 0.1f;
     private const float LabelClearance = 3; // Room left between a label's text and a line it interrupts.
     private const float HitSlop = 12; // Half of a 24 px target around a mark's edge.
     private const string Ellipsis = "…";
+
+    private static readonly DashPattern s_referenceDash = new([5, 4]);
 
     private float _w;
     private float _h;
@@ -460,8 +463,16 @@ public sealed partial class ChartNode
 
                 if (open)
                     area.LineTo(lastX, baseY).Close();
-                if (any)
+                if (any && ChartPatterns.Applies(c.Theme, slot))
+                {
+                    c.PushClip(area);
+                    c.FillRect(new Rect(0, 0, _w, _h), ChartPatterns.Brush(slot, color, PatternAreaOpacity));
+                    c.PopClip();
+                }
+                else if (any)
+                {
                     c.FillPath(area, color.WithAlpha(color.A * AreaOpacity));
+                }
             }
 
             PathBuilder line = c.NewPath();
@@ -543,13 +554,27 @@ public sealed partial class ChartNode
         ChartModel model = _model;
         for (int s = 0; s < model.SeriesCount; s++)
         {
-            Color color = c.Resolve(ChartTokens.Series(model.Slots[s]));
+            int slot = model.Slots[s];
+            Color color = c.Resolve(ChartTokens.Series(slot));
             for (int i = 0; i < model.Count; i++)
             {
                 if (TryBarRect(s, i, out Rect rect, out CornerRadii radii))
-                    c.FillRoundedRect(rect, radii, color);
+                    FillMark(c, slot, rect, radii, color);
             }
         }
+    }
+
+    /// <summary>Fills a bar or a block: in its colour, or where high contrast repeats that colour, in the slot's pattern and an outline.</summary>
+    private static void FillMark(CanvasContext c, int slot, Rect rect, CornerRadii radii, Color color)
+    {
+        if (!ChartPatterns.Applies(c.Theme, slot))
+        {
+            c.FillRoundedRect(rect, radii, color);
+            return;
+        }
+
+        c.FillRoundedRect(rect, radii, ChartPatterns.Brush(slot, color));
+        c.DrawRect(rect, Color.Transparent, color, 1, radii);
     }
 
     /// <summary>
@@ -732,7 +757,7 @@ public sealed partial class ChartNode
     /// Draws a horizontal or vertical line, left out where it would cross a value label's box: a gridline or a reference
     /// line passes behind the label's text without striking through it.
     /// </summary>
-    private void DrawLineAroundLabels(CanvasContext c, Point from, Point to, Color color, float width)
+    private void DrawLineAroundLabels(CanvasContext c, Point from, Point to, Color color, float width, DashPattern? dash = null)
     {
         bool horizontal = from.Y == to.Y;
         float across = horizontal ? from.Y : from.X;
@@ -761,8 +786,12 @@ public sealed partial class ChartNode
 
             if (gapStart > cursor)
             {
-                c.DrawLine(horizontal ? new Point(cursor, across) : new Point(across, cursor),
-                    horizontal ? new Point(gapStart, across) : new Point(across, gapStart), color, width);
+                Point a = horizontal ? new Point(cursor, across) : new Point(across, cursor);
+                Point b = horizontal ? new Point(gapStart, across) : new Point(across, gapStart);
+                if (dash is null)
+                    c.DrawLine(a, b, color, width);
+                else
+                    c.StrokePath(c.NewPath().MoveTo(a.X, a.Y).LineTo(b.X, b.Y), color, width, dash: dash);
             }
 
             cursor = Math.Max(gapEnd, gapStart);
@@ -772,8 +801,8 @@ public sealed partial class ChartNode
     }
 
     /// <summary>
-    /// The reference lines, 1.5 px in the secondary text colour across the plot. They are drawn solid: the canvas has
-    /// no dashed stroke.
+    /// The reference lines, 1.5 px dashed in the secondary text colour across the plot, which tells them from the solid
+    /// gridlines and series.
     /// </summary>
     private void PaintReferenceLines(CanvasContext c)
     {
@@ -785,12 +814,12 @@ public sealed partial class ChartNode
             if (_kind == ChartKind.Bar)
             {
                 float x = Phys(ValueToX(line.Value));
-                DrawLineAroundLabels(c, new Point(x, _py0), new Point(x, _py1), color, ReferenceWidth);
+                DrawLineAroundLabels(c, new Point(x, _py0), new Point(x, _py1), color, ReferenceWidth, s_referenceDash);
             }
             else
             {
                 float y = ValueToY(line.Value);
-                DrawLineAroundLabels(c, new Point(Phys(_px0), y), new Point(Phys(_px1), y), color, ReferenceWidth);
+                DrawLineAroundLabels(c, new Point(Phys(_px0), y), new Point(Phys(_px1), y), color, ReferenceWidth, s_referenceDash);
             }
         }
     }
@@ -1002,7 +1031,8 @@ public sealed partial class ChartNode
             if (!TrySegmentRect(s, out Rect rect, out CornerRadii radii))
                 continue;
             int slot = model.Slots[s];
-            c.FillRoundedRect(rect, radii, c.Resolve(ChartTokens.Series(slot)));
+            Color color = c.Resolve(ChartTokens.Series(slot));
+            FillMark(c, slot, rect, radii, color);
             if (!_tall)
                 continue;
 
@@ -1012,6 +1042,8 @@ public sealed partial class ChartNode
             if (width + 16 > rect.Width)
                 continue;
             float x = _rtl ? rect.Right - 8 - width : rect.X + 8;
+            if (ChartPatterns.Applies(c.Theme, slot))
+                c.FillRoundedRect(new Rect(x - 4, rect.Y + ((rect.Height - lh) / 2), width + 8, lh), new CornerRadii(2), color); // The text stands on the colour, not on the pattern.
             c.DrawText(share, new Point(x, rect.Y + ((rect.Height - lh) / 2)), c.Resolve(ChartTokens.OnSeries(slot)));
         }
     }
@@ -1339,9 +1371,53 @@ public sealed partial class ChartNode
     internal bool TryGetMarkBounds(int series, int index, out Rect bounds)
     {
         bounds = default;
+        if (!TryGetMarkRect(series, index, out Rect local))
+            return false;
+        Rect plot = _plot.BoundsInWindow;
+        bounds = new Rect(plot.X + local.X, plot.Y + local.Y, local.Width, local.Height);
+        return true;
+    }
+
+    /// <summary>A point's element, in the chart's coordinates: its mark, or its place on the baseline where it draws none.</summary>
+    internal Rect ItemBounds(int series, int index)
+    {
+        if (!_geometryValid || series >= _shown.Length)
+            return default;
+        const float r = MarkerRadius + RingWidth;
+        if (!TryGetMarkRect(series, index, out Rect mark))
+        {
+            if (_kind == ChartKind.SegmentedBar)
+                return default;
+            float x = _kind == ChartKind.Bar ? Phys(ValueToX(Math.Clamp(0, _shownMin, _shownMax))) : Phys(PositionX(series, index));
+            float y = _kind == ChartKind.Bar ? _py0 + ((index + 0.5f) * Band) : ValueToY(Math.Clamp(0, _shownMin, _shownMax));
+            mark = float.IsFinite(x) ? new Rect(x, y, 0, 0) : new Rect(Phys(_px0), y, 0, 0);
+        }
+
+        if (mark.Width == 0 && mark.Height == 0)
+            mark = new Rect(mark.X - r, mark.Y - r, 2 * r, 2 * r);
+        return new Rect(mark.X, mark.Y + _plotTop, mark.Width, mark.Height);
+    }
+
+    /// <summary>The part of the plot a run of points takes, from one place in reading order to another, in the chart's coordinates.</summary>
+    internal Rect ItemSpan(int series, int first, int last)
+    {
+        if (!_geometryValid || last < first)
+            return default;
+        float half = _kind is ChartKind.Column or ChartKind.Bar ? Band / 2 : MarkerRadius + RingWidth;
+        if (_kind == ChartKind.Bar)
+            return new Rect(PhysLeft(_px0, _px1 - _px0), _plotTop + _py0 + (first * Band), _px1 - _px0, (last - first + 1) * Band);
+        float a = PositionX(series, _model.IndexAt(series, first)) - half, b = PositionX(series, _model.IndexAt(series, last)) + half;
+        return float.IsFinite(a) && float.IsFinite(b)
+            ? new Rect(PhysLeft(a, b - a), _plotTop + _py0, b - a, _py1 - _py0)
+            : new Rect(PhysLeft(_px0, _px1 - _px0), _plotTop + _py0, _px1 - _px0, _py1 - _py0);
+    }
+
+    /// <summary>Where a mark is drawn now, in the plot's physical coordinates.</summary>
+    private bool TryGetMarkRect(int series, int index, out Rect local)
+    {
+        local = default;
         if (!_geometryValid || series < 0 || series >= _model.SeriesCount)
             return false;
-        Rect local;
         switch (_kind)
         {
             case ChartKind.Line:
@@ -1361,8 +1437,6 @@ public sealed partial class ChartNode
                 break;
         }
 
-        Rect plot = _plot.BoundsInWindow;
-        bounds = new Rect(plot.X + local.X, plot.Y + local.Y, local.Width, local.Height);
         return true;
     }
 

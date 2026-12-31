@@ -191,7 +191,7 @@ public static class ChartsUI
     }
 
     /// <summary>
-    /// Adds a reference line (a target, a limit, an average): 1.5 px in the secondary text colour across the plot, over
+    /// Adds a reference line (a target, a limit, an average): 1.5 px dashed in the secondary text colour across the plot, over
     /// bars and under lines, ending in its name and value, which the readout and the table carry too.
     /// </summary>
     public static ChartNode ReferenceLine(this ChartNode chart, string name, double value)

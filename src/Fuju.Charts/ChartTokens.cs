@@ -18,10 +18,10 @@ namespace Fuju.Charts;
 /// </para>
 /// <para>
 /// In high contrast a hue cannot carry a series: the slots take the system's colours in turn (Highlight, WindowText,
-/// GrayText, Hotlight, then again from Highlight), so fills repeat once a chart has more series than the theme has distinct
-/// colours. Lines and points keep their series apart by a marker shape per slot, on the marks and on their legend and
-/// tooltip keys, and by the names at line ends; bars and blocks are told apart by their order, the 2 px of surface between
-/// them, the legend and the readout, as no pattern fill is drawn.
+/// GrayText, Hotlight, then again from Highlight), so the slots from the fifth on repeat the colours of the first four.
+/// Bars, blocks and area washes of those slots are filled with a pattern of their own in the colour, inside an outline, and
+/// so are the legend and tooltip keys of bars and blocks. Lines and points keep their series apart by a marker shape per slot, on the marks and on their legend and
+/// tooltip keys, and by the names at line ends.
 /// </para>
 /// </remarks>
 public static class ChartTokens

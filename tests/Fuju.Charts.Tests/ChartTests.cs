@@ -49,7 +49,7 @@ public sealed class ChartTests
 
     private static bool IsNear(Pixel pixel, Color color) => Pixel.Distance(pixel, Pixel.Of(color)) <= 24;
 
-    private static AccessibleElement Element(UITest ui) => ui.FindAllAccessible(SemanticRole.Group).Single(e => e.Name == "Chart");
+    private static AccessibleElement Element(UITest ui) => ui.FindAllAccessible(SemanticRole.Figure).Single(e => e.Name == "Chart");
 
     // ---- Reading values ----
 
@@ -194,7 +194,11 @@ public sealed class ChartTests
         a = Mark(ui, 0, 0);
         Theme theme = chart.WindowHost!.Theme;
         Color line = theme.Get(ChartTokens.ReferenceLine);
-        Assert.IsTrue(IsNear(Sample(ui, image, new Point(x, a.Bottom + 3)), line), "The line is drawn between the bars.");
+        List<bool> between = [];
+        for (float y = a.Bottom + 1; y < box.Y - 1; y += 0.5f)
+            between.Add(IsNear(Sample(ui, image, new Point(x, y)), line));
+        Assert.IsTrue(between.Contains(true), "The line is drawn between the bars.");
+        Assert.IsTrue(between.Contains(false), "It is dashed.");
         Assert.IsFalse(IsNear(Sample(ui, image, new Point(x, box.Y + (box.Height / 2))), line), "It stops at the label's box.");
     }
 
@@ -310,6 +314,135 @@ public sealed class ChartTests
         AccessibleElement chart = Element(ui);
         Assert.AreEqual("Column chart", chart.RoleDescription);
         Assert.AreEqual("2 series: 2025, 2026. From North to West. Values from 290 to 580.", chart.Description);
+    }
+
+    [TestMethod]
+    public void EachPointIsAnElementWithItsNameAndValueUnderItsSeries()
+    {
+        using UITest ui = Mount(() => ColumnChart(Sales()));
+        AccessibleElement[] series = [.. Element(ui).Children.Where(e => e.Role == SemanticRole.GraphicsObject)];
+        CollectionAssert.AreEqual(new[] { "2025", "2026" }, series.Select(e => e.Name).ToArray());
+        CollectionAssert.AreEqual(new[] { "2026, North", "2026, South", "2026, East", "2026, West" }, series[1].Children.Select(e => e.Name).ToArray());
+        AccessibleElement east = series[1].Children[2];
+        Assert.AreEqual("580", east.Value);
+        AssertSame(Mark(ui, 1, 2), east.Bounds, "The element is where its bar is.");
+
+        Chart(ui).SetSeriesVisible("2025", false);
+        ui.RunAnimations();
+        Assert.AreEqual("2026", Element(ui).Children.Single(e => e.Role == SemanticRole.GraphicsObject).Name, "A hidden series has no points.");
+        AssertSame(Mark(ui, 1, 2), ui.FindAccessible(SemanticRole.GraphicsSymbol, "2026, East").Bounds, "The elements follow the marks to where they rest.");
+
+        ui.Click(ui.Within(Chart(ui)).FindByText("Table"));
+        Assert.AreEqual(0, ui.FindAllAccessible(SemanticRole.GraphicsSymbol).Count, "The table has the values then.");
+    }
+
+    private static void AssertSame(Rect expected, Rect actual, string message)
+    {
+        foreach ((float e, float a) in new[] { (expected.X, actual.X), (expected.Y, actual.Y), (expected.Right, actual.Right), (expected.Bottom, actual.Bottom) })
+            Assert.AreEqual(e, a, 0.01f, message);
+    }
+
+    [TestMethod]
+    public void ThePartsOfABarAndThePointsOfOneSeriesAreDirectlyInTheChart()
+    {
+        using (UITest parts = Mount(() => SegmentedBar(ChartData.Parts(["Desktop", "Mobile"], [600, 400]))))
+        {
+            AccessibleElement mobile = Element(parts).Children.Single(e => e is { Role: SemanticRole.GraphicsSymbol, Name: "Mobile" });
+            StringAssert.StartsWith(mobile.Value, "400 (");
+        }
+
+        using UITest points = Mount(() => ScatterChart(ChartData.Points(new ChartSeries("A", [3, 1, 2], [2, 4, 3]))).AxisTitles("Height", "Weight"));
+        CollectionAssert.AreEqual(new[] { "A, Height 1", "A, Height 2", "A, Height 3" },
+            Element(points).Children.Where(e => e.Role == SemanticRole.GraphicsSymbol).Select(e => e.Name).ToArray(), "In reading order, along x.");
+        Assert.AreEqual("Weight 4", points.FindAccessible(SemanticRole.GraphicsSymbol, "A, Height 1").Value);
+    }
+
+    [TestMethod]
+    public void TheArrowsMoveTheReadersFocusAndAReaderCanFocusAPoint()
+    {
+        using UITest ui = Mount(() => ColumnChart(Sales()));
+        ui.Tab();
+        ui.Press(Key.ArrowRight);
+        Assert.AreEqual("2025, South", Focused(ui).Name);
+
+        Assert.IsTrue(ui.PerformAccessibilityAction(ui.FindAccessible(SemanticRole.GraphicsSymbol, "2026, West"), SemanticAction.Focus));
+        Assert.AreEqual("2026, West: 340", Chart(ui).ActiveText);
+        Assert.AreEqual("2026, West", Focused(ui).Name);
+        ui.Press(Key.ArrowLeft);
+        Assert.AreEqual("2026, East", Focused(ui).Name);
+    }
+
+    private static AccessibleElement Focused(UITest ui) =>
+        ui.Accessibility.DescendantsAndSelf().Single(e => e.ItemOwner == Chart(ui) && e.ItemKey == Chart(ui).Items.FocusedItem);
+
+    [TestMethod]
+    public void ALongSeriesListsRangesAndThePointsOfTheOneBeingRead()
+    {
+        double[] x = [.. Enumerable.Range(0, 25000).Select(i => (double)i)];
+        using UITest ui = Mount(() => LineChart(ChartData.Numeric(x, new ChartSeries("v", x))));
+        AccessibleElement[] ranges = Ranges(ui);
+        Assert.AreEqual(3, ranges.Length);
+        Assert.AreEqual("From 20,000 to 24,999.", ranges[2].Name);
+        Assert.AreEqual(0, ui.FindAllAccessible(SemanticRole.GraphicsSymbol).Count, "No point is listed until one is read.");
+
+        Assert.IsTrue(ui.PerformAccessibilityAction(ranges[1], SemanticAction.Expand));
+        Assert.AreEqual(3 + 100, Ranges(ui).Length, "The range lists smaller ones, and the first of them its points.");
+        Assert.AreEqual(100, ui.FindAllAccessible(SemanticRole.GraphicsSymbol).Count);
+        Assert.IsTrue(ui.PerformAccessibilityAction(Ranges(ui).First(e => e.Name == "From 10,000 to 19,999."), SemanticAction.Collapse));
+        Assert.AreEqual(3, Ranges(ui).Length);
+
+        Assert.IsTrue(ui.PerformAccessibilityAction(Ranges(ui)[2], SemanticAction.Click));
+        AccessibleElement point = Focused(ui);
+        Assert.AreEqual("v, 20,000", point.Name);
+        Assert.AreEqual(20001, point.PositionInSet);
+        Assert.AreEqual(25000, point.SizeOfSet);
+        Assert.AreEqual(100, ui.FindAllAccessible(SemanticRole.GraphicsSymbol).Count);
+
+        static AccessibleElement[] Ranges(UITest ui) => [.. ui.FindAllAccessible(SemanticRole.GraphicsObject)];
+    }
+
+    // ---- High contrast ----
+
+    [TestMethod]
+    public void HighContrastFillsTheSlotsThatRepeatAColourWithPatternsAndSoDoTheirKeys()
+    {
+        using UITest ui = UITest.Mount(() => Column(SegmentedBar(ChartData.Parts(["a", "b", "c", "d", "e", "f"], [10, 10, 10, 10, 10, 10]))
+            .AccessibleName("Chart").TestId("chart")).Padding(20), new Size(620, 200));
+        ui.SetThemeMode(ThemeMode.HighContrast);
+        ui.RunAnimations();
+        Image image = ui.Capture();
+        Theme theme = Chart(ui).WindowHost!.Theme;
+        Assert.AreEqual(1.0, Share(Inside(Mark(ui, 0, 0)), 1), 0.01, "The first slot's fill is solid.");
+        foreach (int slot in new[] { 5, 6 })
+        {
+            Assert.IsTrue(Share(Inside(Mark(ui, slot - 1, 0)), slot) is > 0.15 and < 0.85, $"Slot {slot} is patterned: {Share(Inside(Mark(ui, slot - 1, 0)), slot)}.");
+        }
+
+        Rect key = Key("a");
+        Assert.AreEqual(1.0, Share(key, 1), 0.01);
+        Assert.IsTrue(Share(Key("e"), 5) is > 0.15 and < 0.85, $"The key has its blocks' pattern: {Share(Key("e"), 5)}.");
+
+        static Rect Inside(Rect r) => new(r.X + 6, r.Y + 2, r.Width - 12, r.Height - 4);
+
+        Rect Key(string name)
+        {
+            Node label = ui.Within(Chart(ui)).FindByText(name);
+            Rect bounds = UITest.BoundsOf(label.Parent!.Children[0]);
+            return new Rect(bounds.X + 5, bounds.Y + 5, 6, 6);
+        }
+
+        double Share(Rect r, int slot)
+        {
+            Color colour = theme.Get(ChartTokens.Series(slot));
+            int hits = 0, all = 0;
+            for (float y = r.Y; y < r.Bottom; y++)
+            {
+                for (float x = r.X; x < r.Right; x++, all++)
+                    hits += IsNear(Sample(ui, image, new Point(x, y)), colour) ? 1 : 0;
+            }
+
+            return (double)hits / all;
+        }
     }
 
     [TestMethod]

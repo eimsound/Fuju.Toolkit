@@ -74,6 +74,47 @@ internal sealed class ChartModel
     /// <summary>What each reference line reads at its end: its name and its value.</summary>
     public string[] ReferenceLabels { get; private init; } = [];
 
+    /// <summary>The index of the point at a place in reading order: along x for points, else as the data gives them.</summary>
+    public int IndexAt(int series, int place) => Order is { } order ? order[series][place] : place;
+
+    /// <summary>The place of a point in reading order.</summary>
+    public int PlaceOf(int series, int index) => Order is { } order ? Array.IndexOf(order[series], index) : index;
+
+    /// <summary>What a point's position reads as: its category, x or moment.</summary>
+    public string PositionName(int series, int index) => XTexts is { } x ? x[series][index] : PositionLabels[index];
+
+    /// <summary>A point's name for assistive technology: its series and position, or a part's name.</summary>
+    public string PointName(int series, int index) => XKind == ChartXKind.Parts
+        ? Names[series]
+        : Names[series] + ChartStrings.Current.ListSeparator + PositionName(series, index);
+
+    /// <summary>A point's value for assistive technology; a part's with its share.</summary>
+    public string PointValue(int series, int index) => XKind switch
+    {
+        ChartXKind.Parts => ChartStrings.Current.FormatAmountAndShare(ValueTexts[series][index], ShareTexts![series]),
+        ChartXKind.Points => ChartStrings.Current.FormatTitled(ValueTitle, ValueTexts[series][index]),
+        _ => ValueTexts[series][index],
+    };
+
+    /// <summary>The range of a series' values from one place in reading order up to another, in words; nothing where all are missing.</summary>
+    public string? DescribeValues(int series, int from, int to, Func<double, string> format)
+    {
+        double low = double.PositiveInfinity, high = double.NegativeInfinity;
+        for (int place = from; place < to; place++)
+        {
+            double v = Values[series][IndexAt(series, place)];
+            if (double.IsNaN(v))
+                continue;
+            low = Math.Min(low, v);
+            high = Math.Max(high, v);
+        }
+
+        return low <= high ? ChartStrings.Current.FormatValueRange(format(low), format(high)) : null;
+    }
+
+    /// <summary>The value axis's title, which points read their value with.</summary>
+    private string? ValueTitle { get; init; }
+
     /// <summary>Which kinds of data a chart takes, and how many series.</summary>
     public static void Validate(ChartKind kind, ChartData data)
     {
@@ -263,6 +304,7 @@ internal sealed class ChartModel
         return new ChartModel
         {
             Data = data,
+            ValueTitle = yTitle,
             Count = count,
             Names = names,
             Slots = slots,

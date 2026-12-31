@@ -12,8 +12,11 @@ namespace Fuju.Charts;
 /// the design.
 /// </summary>
 /// <remarks>
-/// The chart is one focusable element to assistive technology, described by its kind, its series and their ranges, with
-/// the point under the keyboard or the pointer as its value. Give it a name with <c>.AccessibleName(...)</c>.
+/// The chart is a figure to assistive technology, described by its kind, its series and their ranges, with the point
+/// under the keyboard or the pointer as its value. Its points are elements inside it, each with its name and value, under
+/// their series where there are several; the point the arrow keys are on has the focus. A series of more than a hundred
+/// points offers ranges of them, which list their points when opened or reached. Give the chart a name with
+/// <c>.AccessibleName(...)</c>.
 /// </remarks>
 public sealed partial class ChartNode : Layout
 {
@@ -41,6 +44,7 @@ public sealed partial class ChartNode : Layout
     private readonly Signal<string[]> _legendNames = new([]);
     private readonly Signal<int> _legendVersion = new(0);
     private readonly Animator _animator;
+    private readonly ChartItems _items;
     private readonly Dictionary<string, int> _slotMemory = new(StringComparer.Ordinal);
     private readonly HashSet<string> _hidden = new(StringComparer.Ordinal);
     private readonly List<ChartReferenceLine> _references = [];
@@ -84,6 +88,7 @@ public sealed partial class ChartNode : Layout
     {
         _kind = kind;
         _animator = new Animator(this);
+        _items = new ChartItems(this);
         _plot = new CanvasNode(PaintPlot);
         _overlay = new CanvasNode(PaintOverlay);
         // Tabular figures: the axis's numbers stand in a column and the labels at bar ends line up, as the method sets
@@ -428,6 +433,8 @@ public sealed partial class ChartNode : Layout
         _plot.Invalidate();
         _overlay.Invalidate();
         UpdateTooltipAnchor(); // The readout follows its mark.
+        if (!running)
+            InvalidateSemantics(); // The points' elements are where their marks came to rest.
         return running;
     }
 
@@ -961,6 +968,9 @@ public sealed partial class ChartNode : Layout
 
     internal ChartModel Model => _model;
 
+    /// <summary>The chart's points as elements for assistive technology.</summary>
+    internal ChartItems Items => _items;
+
     /// <summary>The canvas the axes, marks and labels are drawn on.</summary>
     internal CanvasNode Plot => _plot;
 
@@ -980,7 +990,14 @@ public sealed partial class ChartNode : Layout
         InvalidateSemantics();
     }
 
-    private void ClearActive()
+    /// <summary>Makes a point the active one and gives the chart the focus, as an assistive technology asks.</summary>
+    internal void ActivateForReader(int series, int index)
+    {
+        SetActive(series, index, fromPointer: false);
+        Focus();
+    }
+
+    internal void ClearActive()
     {
         _activeFromPointer = false;
         if (_activeSeries < 0)
@@ -996,7 +1013,10 @@ public sealed partial class ChartNode : Layout
     // ---- Accessibility ----
 
     /// <inheritdoc/>
-    protected override SemanticRole SemanticRoleHint => SemanticRole.Group;
+    protected override SemanticRole SemanticRoleHint => SemanticRole.Figure;
+
+    /// <inheritdoc/>
+    protected override SemanticItems? SemanticItems => _items;
 
     /// <inheritdoc/>
     protected override void DescribeSemantics(SemanticsBuilder semantics)

@@ -12,14 +12,14 @@ internal enum KeyShape
     /// <summary>A square, for bars and blocks.</summary>
     Swatch,
 
-    /// <summary>A short line in the reference lines' colour.</summary>
+    /// <summary>A short dashed line in the reference lines' colour.</summary>
     Reference,
 }
 
 /// <summary>
 /// The key beside a series' name in the legend and the tooltip, which mirrors the series' mark: a short line for lines,
 /// a marker for points, a square for bars and blocks. In high contrast, and wherever the chart draws markers, a line key
-/// carries the series' marker shape, and a point key is that shape. A hidden series' key is an outline.
+/// carries the series' marker shape, a point key is that shape, and a square has the pattern of the bars. A hidden series' key is an outline.
 /// </summary>
 internal sealed class ChartKey : Node
 {
@@ -82,7 +82,12 @@ internal sealed class ChartKey : Node
         {
             // A 2 px stroke, 14 px long, with round ends; a point's key is its marker alone.
             Rect line = new(cx - 7, cy - 1, 14, 2);
-            if (_shape != KeyShape.Point)
+            if (reference)
+            {
+                context.FillQuad(new Rect(line.X, line.Y, 5, 2), color, default, default, default);
+                context.FillQuad(new Rect(line.Right - 5, line.Y, 5, 2), color, default, default, default);
+            }
+            else if (_shape != KeyShape.Point)
             {
                 if (_hollow)
                     context.FillQuad(line, Color.Transparent, color, new Edges(1, 1, 1, 1), new CornerRadii(1));
@@ -108,6 +113,11 @@ internal sealed class ChartKey : Node
         Rect square = new(cx - 5, cy - 5, 10, 10);
         if (_hollow)
             context.FillQuad(square, Color.Transparent, color, new Edges(1.5f, 1.5f, 1.5f, 1.5f), new CornerRadii(2));
+        else if (ChartPatterns.Applies(theme, _slot))
+        {
+            context.FillRect(square, new CornerRadii(2), ChartPatterns.Brush(_slot, color));
+            context.FillQuad(square, Color.Transparent, color, new Edges(1, 1, 1, 1), new CornerRadii(2));
+        }
         else
             context.FillQuad(square, color, default, default, new CornerRadii(2));
     }
