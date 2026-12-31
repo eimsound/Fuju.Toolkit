@@ -1,0 +1,46 @@
+{
+  "RoleDescription": "Code editor",
+  "FindAndReplace": "Find and replace",
+  "Find": "Find",
+  "Replace": "Replace",
+  "ReplaceWith": "Replace with",
+  "MatchCase": "Match case",
+  "WholeWord": "Match whole word",
+  "UseRegularExpression": "Use regular expression",
+  "PreviousMatch": "Previous match",
+  "NextMatch": "Next match",
+  "ReplaceAll": "Replace all",
+  "NoResults": "No results",
+  "InvalidExpression": "Invalid expression",
+  "MatchOf": {
+    "text": "{index} of {count}",
+    "parameters": {
+      "index": "string",
+      "count": "string"
+    }
+  },
+  "MatchCount": {
+    "plural": "count",
+    "parameters": {
+      "count": "int",
+      "number": "string"
+    },
+    "one": "{number} result",
+    "other": "{number} results"
+  },
+  "GoToLine": "Go to line",
+  "GoToLineRange": {
+    "text": "Line number, {first} to {last}",
+    "parameters": {
+      "first": "string",
+      "last": "string"
+    }
+  },
+  "OriginalText": "Original text",
+  "ModifiedText": "Modified text",
+  "RemovedLine": "Removed line",
+  "AddedLine": "Added line",
+  "DiffKeys": "F6 switches sides. F7 moves to the next change, Shift+F7 to the previous one.",
+  "ReplaceOne": "Replace",
+  "Close": "Close"
+}

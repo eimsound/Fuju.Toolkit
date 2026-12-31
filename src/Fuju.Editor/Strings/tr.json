@@ -1,0 +1,28 @@
+{
+  "RoleDescription": "Kod düzenleyicisi",
+  "FindAndReplace": "Bul ve değiştir",
+  "Find": "Bul",
+  "Replace": "Değiştir",
+  "ReplaceWith": "Şununla değiştir",
+  "MatchCase": "Büyük/küçük harf eşleştir",
+  "WholeWord": "Tam sözcük eşleştir",
+  "UseRegularExpression": "Normal ifade kullan",
+  "PreviousMatch": "Önceki eşleşme",
+  "NextMatch": "Sonraki eşleşme",
+  "ReplaceAll": "Tümünü değiştir",
+  "NoResults": "Sonuç yok",
+  "InvalidExpression": "Geçersiz ifade",
+  "MatchOf": "{index} / {count}",
+  "MatchCount": {
+    "other": "{number} sonuç"
+  },
+  "GoToLine": "Satıra git",
+  "GoToLineRange": "Satır numarası, {first} - {last}",
+  "OriginalText": "Özgün metin",
+  "ModifiedText": "Değiştirilen metin",
+  "RemovedLine": "Kaldırılan satır",
+  "AddedLine": "Eklenen satır",
+  "DiffKeys": "F6 taraf değiştirir. F7 sonraki değişikliğe, Shift+F7 önceki değişikliğe gider.",
+  "ReplaceOne": "Değiştir",
+  "Close": "Kapat"
+}

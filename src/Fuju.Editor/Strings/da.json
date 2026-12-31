@@ -1,0 +1,29 @@
+{
+  "RoleDescription": "Kodeeditor",
+  "FindAndReplace": "Søg og erstat",
+  "Find": "Søg",
+  "Replace": "Erstat",
+  "ReplaceWith": "Erstat med",
+  "MatchCase": "Forskel på store og små bogstaver",
+  "WholeWord": "Hele ord",
+  "UseRegularExpression": "Brug regulært udtryk",
+  "PreviousMatch": "Forrige forekomst",
+  "NextMatch": "Næste forekomst",
+  "ReplaceAll": "Erstat alle",
+  "NoResults": "Ingen resultater",
+  "InvalidExpression": "Ugyldigt udtryk",
+  "MatchOf": "{index} af {count}",
+  "MatchCount": {
+    "one": "{number} resultat",
+    "other": "{number} resultater"
+  },
+  "GoToLine": "Gå til linje",
+  "GoToLineRange": "Linjenummer, {first} til {last}",
+  "OriginalText": "Oprindelig tekst",
+  "ModifiedText": "Ændret tekst",
+  "RemovedLine": "Fjernet linje",
+  "AddedLine": "Tilføjet linje",
+  "DiffKeys": "F6 skifter side. F7 går til næste ændring, Shift+F7 til den forrige.",
+  "ReplaceOne": "Erstat",
+  "Close": "Luk"
+}

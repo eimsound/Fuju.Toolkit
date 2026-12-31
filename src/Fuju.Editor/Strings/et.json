@@ -1,0 +1,29 @@
+{
+  "RoleDescription": "Koodiredaktor",
+  "FindAndReplace": "Otsi ja asenda",
+  "Find": "Otsi",
+  "Replace": "Asenda",
+  "ReplaceWith": "Asenda tekstiga",
+  "MatchCase": "Erista suur- ja väiketähti",
+  "WholeWord": "Ainult terved sõnad",
+  "UseRegularExpression": "Kasuta regulaaravaldist",
+  "PreviousMatch": "Eelmine vaste",
+  "NextMatch": "Järgmine vaste",
+  "ReplaceAll": "Asenda kõik",
+  "NoResults": "Tulemusi pole",
+  "InvalidExpression": "Vigane avaldis",
+  "MatchOf": "{index}/{count}",
+  "MatchCount": {
+    "one": "{number} tulemus",
+    "other": "{number} tulemust"
+  },
+  "GoToLine": "Mine reale",
+  "GoToLineRange": "Reanumber, {first} kuni {last}",
+  "OriginalText": "Algtekst",
+  "ModifiedText": "Muudetud tekst",
+  "RemovedLine": "Eemaldatud rida",
+  "AddedLine": "Lisatud rida",
+  "DiffKeys": "F6 vahetab poolt. F7 liigub järgmise muudatuse juurde, Shift+F7 eelmise juurde.",
+  "ReplaceOne": "Asenda",
+  "Close": "Sulge"
+}

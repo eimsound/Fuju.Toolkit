@@ -1,0 +1,30 @@
+{
+  "RoleDescription": "Editor de cod",
+  "FindAndReplace": "Găsire și înlocuire",
+  "Find": "Găsire",
+  "Replace": "Înlocuire",
+  "ReplaceWith": "Înlocuire cu",
+  "MatchCase": "Potrivire litere mari și mici",
+  "WholeWord": "Potrivire cuvânt întreg",
+  "UseRegularExpression": "Utilizare expresie regulată",
+  "PreviousMatch": "Potrivirea anterioară",
+  "NextMatch": "Potrivirea următoare",
+  "ReplaceAll": "Înlocuire peste tot",
+  "NoResults": "Niciun rezultat",
+  "InvalidExpression": "Expresie nevalidă",
+  "MatchOf": "{index} din {count}",
+  "MatchCount": {
+    "one": "{number} rezultat",
+    "few": "{number} rezultate",
+    "other": "{number} de rezultate"
+  },
+  "GoToLine": "Salt la linie",
+  "GoToLineRange": "Numărul liniei, de la {first} la {last}",
+  "OriginalText": "Text original",
+  "ModifiedText": "Text modificat",
+  "RemovedLine": "Linie eliminată",
+  "AddedLine": "Linie adăugată",
+  "DiffKeys": "F6 comută între părți. F7 trece la modificarea următoare, iar Shift+F7 la cea anterioară.",
+  "ReplaceOne": "Înlocuire",
+  "Close": "Închideți"
+}

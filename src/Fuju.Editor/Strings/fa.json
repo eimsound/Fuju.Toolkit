@@ -1,0 +1,28 @@
+{
+  "RoleDescription": "ویرایشگر کد",
+  "FindAndReplace": "یافتن و جایگزینی",
+  "Find": "یافتن",
+  "Replace": "جایگزینی",
+  "ReplaceWith": "جایگزینی با",
+  "MatchCase": "تطابق حروف بزرگ و کوچک",
+  "WholeWord": "تطابق کل واژه",
+  "UseRegularExpression": "استفاده از عبارت باقاعده",
+  "PreviousMatch": "مورد قبلی",
+  "NextMatch": "مورد بعدی",
+  "ReplaceAll": "جایگزینی همه",
+  "NoResults": "نتیجه‌ای یافت نشد",
+  "InvalidExpression": "عبارت نامعتبر",
+  "MatchOf": "{index} از {count}",
+  "MatchCount": {
+    "other": "{number} نتیجه"
+  },
+  "GoToLine": "رفتن به خط",
+  "GoToLineRange": "شماره خط، {first} تا {last}",
+  "OriginalText": "متن اصلی",
+  "ModifiedText": "متن تغییریافته",
+  "RemovedLine": "خط حذف‌شده",
+  "AddedLine": "خط افزوده‌شده",
+  "DiffKeys": "F6 بین دو سمت جابه‌جا می‌شود. F7 به تغییر بعدی و Shift+F7 به تغییر قبلی می‌رود.",
+  "ReplaceOne": "جایگزینی",
+  "Close": "بستن"
+}

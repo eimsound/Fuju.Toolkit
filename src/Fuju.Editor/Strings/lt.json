@@ -1,0 +1,30 @@
+{
+  "RoleDescription": "Kodo rengyklė",
+  "FindAndReplace": "Rasti ir pakeisti",
+  "Find": "Rasti",
+  "Replace": "Pakeisti",
+  "ReplaceWith": "Pakeisti į",
+  "MatchCase": "Skirti didžiąsias ir mažąsias raides",
+  "WholeWord": "Tik visas žodis",
+  "UseRegularExpression": "Naudoti reguliarųjį reiškinį",
+  "PreviousMatch": "Ankstesnis atitikmuo",
+  "NextMatch": "Kitas atitikmuo",
+  "ReplaceAll": "Pakeisti viską",
+  "NoResults": "Rezultatų nėra",
+  "InvalidExpression": "Neleistinas reiškinys",
+  "MatchOf": "{index} iš {count}",
+  "MatchCount": {
+    "one": "{number} rezultatas",
+    "few": "{number} rezultatai",
+    "other": "{number} rezultatų"
+  },
+  "GoToLine": "Eiti į eilutę",
+  "GoToLineRange": "Eilutės numeris, nuo {first} iki {last}",
+  "OriginalText": "Pradinis tekstas",
+  "ModifiedText": "Pakeistas tekstas",
+  "RemovedLine": "Pašalinta eilutė",
+  "AddedLine": "Pridėta eilutė",
+  "DiffKeys": "F6 perjungia puses. F7 pereina prie kito pakeitimo, Shift+F7 – prie ankstesnio.",
+  "ReplaceOne": "Pakeisti",
+  "Close": "Uždaryti"
+}

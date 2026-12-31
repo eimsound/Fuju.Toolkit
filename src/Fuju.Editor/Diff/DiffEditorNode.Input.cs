@@ -59,8 +59,8 @@ public sealed partial class DiffEditorNode : ITextInputTarget
         _surface.Cursor(CursorShape.Text).OnPointerPressed(OnPress)
             .Draggable(OnDrag, pointers: DragPointers.Mouse | DragPointers.Pen);
         this.ContextMenu([
-            UI.MenuFlyoutItem(ControlStrings.Current.Copy, () => Copy()),
-            UI.MenuFlyoutItem(ControlStrings.Current.SelectAll, () => Select(IsOriginal, 0, _active.Document.Length)),
+            UI.MenuFlyoutItem(static () => ControlStrings.Current.Copy, () => Copy()),
+            UI.MenuFlyoutItem(static () => ControlStrings.Current.SelectAll, () => Select(IsOriginal, 0, _active.Document.Length)),
         ]);
     }
 

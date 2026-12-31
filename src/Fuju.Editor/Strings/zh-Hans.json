@@ -1,0 +1,28 @@
+{
+  "RoleDescription": "代码编辑器",
+  "FindAndReplace": "查找和替换",
+  "Find": "查找",
+  "Replace": "替换",
+  "ReplaceWith": "替换为",
+  "MatchCase": "区分大小写",
+  "WholeWord": "全字匹配",
+  "UseRegularExpression": "使用正则表达式",
+  "PreviousMatch": "上一个匹配项",
+  "NextMatch": "下一个匹配项",
+  "ReplaceAll": "全部替换",
+  "NoResults": "无结果",
+  "InvalidExpression": "表达式无效",
+  "MatchOf": "第 {index} 项，共 {count} 项",
+  "MatchCount": {
+    "other": "{number} 个结果"
+  },
+  "GoToLine": "转到行",
+  "GoToLineRange": "行号，{first} 到 {last}",
+  "OriginalText": "原始文本",
+  "ModifiedText": "修改后的文本",
+  "RemovedLine": "已删除的行",
+  "AddedLine": "已添加的行",
+  "DiffKeys": "F6 切换左右两侧。F7 转到下一处更改，Shift+F7 转到上一处更改。",
+  "ReplaceOne": "替换",
+  "Close": "关闭"
+}

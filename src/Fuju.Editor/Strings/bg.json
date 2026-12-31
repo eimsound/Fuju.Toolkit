@@ -1,0 +1,29 @@
+{
+  "RoleDescription": "Редактор на код",
+  "FindAndReplace": "Търсене и замяна",
+  "Find": "Търсене",
+  "Replace": "Замяна",
+  "ReplaceWith": "Замяна с",
+  "MatchCase": "Съвпадение на регистъра",
+  "WholeWord": "Само цели думи",
+  "UseRegularExpression": "Използване на регулярен израз",
+  "PreviousMatch": "Предишно съвпадение",
+  "NextMatch": "Следващо съвпадение",
+  "ReplaceAll": "Замяна на всички",
+  "NoResults": "Няма резултати",
+  "InvalidExpression": "Невалиден израз",
+  "MatchOf": "{index} от {count}",
+  "MatchCount": {
+    "one": "{number} резултат",
+    "other": "{number} резултата"
+  },
+  "GoToLine": "Отиване на ред",
+  "GoToLineRange": "Номер на ред, от {first} до {last}",
+  "OriginalText": "Първоначален текст",
+  "ModifiedText": "Променен текст",
+  "RemovedLine": "Премахнат ред",
+  "AddedLine": "Добавен ред",
+  "DiffKeys": "F6 превключва между страните. F7 преминава към следващата промяна, а Shift+F7 – към предишната.",
+  "ReplaceOne": "Замяна",
+  "Close": "Затваряне"
+}

@@ -1,0 +1,30 @@
+{
+  "RoleDescription": "Editor kódu",
+  "FindAndReplace": "Hľadať a nahradiť",
+  "Find": "Hľadať",
+  "Replace": "Nahradiť",
+  "ReplaceWith": "Nahradiť čím",
+  "MatchCase": "Rozlišovať malé a veľké písmená",
+  "WholeWord": "Iba celé slová",
+  "UseRegularExpression": "Použiť regulárny výraz",
+  "PreviousMatch": "Predchádzajúca zhoda",
+  "NextMatch": "Nasledujúca zhoda",
+  "ReplaceAll": "Nahradiť všetko",
+  "NoResults": "Žiadne výsledky",
+  "InvalidExpression": "Neplatný výraz",
+  "MatchOf": "{index} z {count}",
+  "MatchCount": {
+    "one": "{number} výsledok",
+    "few": "{number} výsledky",
+    "other": "{number} výsledkov"
+  },
+  "GoToLine": "Prejsť na riadok",
+  "GoToLineRange": "Číslo riadka, {first} až {last}",
+  "OriginalText": "Pôvodný text",
+  "ModifiedText": "Zmenený text",
+  "RemovedLine": "Odstránený riadok",
+  "AddedLine": "Pridaný riadok",
+  "DiffKeys": "Kláves F6 prepína strany. F7 prejde na nasledujúcu zmenu, Shift+F7 na predchádzajúcu.",
+  "ReplaceOne": "Nahradiť",
+  "Close": "Zavrieť"
+}

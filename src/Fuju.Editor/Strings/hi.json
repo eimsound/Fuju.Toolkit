@@ -1,0 +1,28 @@
+{
+  "RoleDescription": "कोड संपादक",
+  "FindAndReplace": "ढूँढें और बदलें",
+  "Find": "ढूँढें",
+  "Replace": "बदलें",
+  "ReplaceWith": "इससे बदलें",
+  "MatchCase": "केस का मिलान करें",
+  "WholeWord": "पूरे शब्द का मिलान करें",
+  "UseRegularExpression": "रेगुलर एक्सप्रेशन का उपयोग करें",
+  "PreviousMatch": "पिछला मिलान",
+  "NextMatch": "अगला मिलान",
+  "ReplaceAll": "सभी बदलें",
+  "NoResults": "कोई परिणाम नहीं",
+  "InvalidExpression": "अमान्य एक्सप्रेशन",
+  "MatchOf": "{count} में से {index}",
+  "MatchCount": {
+    "other": "{number} परिणाम"
+  },
+  "GoToLine": "पंक्ति पर जाएँ",
+  "GoToLineRange": "पंक्ति संख्या, {first} से {last}",
+  "OriginalText": "मूल पाठ",
+  "ModifiedText": "संशोधित पाठ",
+  "RemovedLine": "हटाई गई पंक्ति",
+  "AddedLine": "जोड़ी गई पंक्ति",
+  "DiffKeys": "F6 पक्ष बदलता है। F7 अगले परिवर्तन पर और Shift+F7 पिछले परिवर्तन पर ले जाता है।",
+  "ReplaceOne": "बदलें",
+  "Close": "बंद करें"
+}

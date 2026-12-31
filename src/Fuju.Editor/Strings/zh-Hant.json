@@ -1,0 +1,28 @@
+{
+  "RoleDescription": "程式碼編輯器",
+  "FindAndReplace": "尋找和取代",
+  "Find": "尋找",
+  "Replace": "取代",
+  "ReplaceWith": "取代為",
+  "MatchCase": "大小寫須相符",
+  "WholeWord": "全字拼寫須相符",
+  "UseRegularExpression": "使用規則運算式",
+  "PreviousMatch": "上一個相符項目",
+  "NextMatch": "下一個相符項目",
+  "ReplaceAll": "全部取代",
+  "NoResults": "沒有結果",
+  "InvalidExpression": "運算式無效",
+  "MatchOf": "第 {index} 項，共 {count} 項",
+  "MatchCount": {
+    "other": "{number} 個結果"
+  },
+  "GoToLine": "移至行",
+  "GoToLineRange": "行號，{first} 到 {last}",
+  "OriginalText": "原始文字",
+  "ModifiedText": "修改後的文字",
+  "RemovedLine": "已移除的行",
+  "AddedLine": "已新增的行",
+  "DiffKeys": "F6 可切換左右兩側。F7 移至下一個變更，Shift+F7 移至上一個變更。",
+  "ReplaceOne": "取代",
+  "Close": "關閉"
+}

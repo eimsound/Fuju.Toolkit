@@ -1,0 +1,29 @@
+{
+  "RoleDescription": "Kodredigerare",
+  "FindAndReplace": "Sök och ersätt",
+  "Find": "Sök",
+  "Replace": "Ersätt",
+  "ReplaceWith": "Ersätt med",
+  "MatchCase": "Matcha skiftläge",
+  "WholeWord": "Matcha hela ord",
+  "UseRegularExpression": "Använd reguljärt uttryck",
+  "PreviousMatch": "Föregående matchning",
+  "NextMatch": "Nästa matchning",
+  "ReplaceAll": "Ersätt alla",
+  "NoResults": "Inga resultat",
+  "InvalidExpression": "Ogiltigt uttryck",
+  "MatchOf": "{index} av {count}",
+  "MatchCount": {
+    "one": "{number} resultat",
+    "other": "{number} resultat"
+  },
+  "GoToLine": "Gå till rad",
+  "GoToLineRange": "Radnummer, {first} till {last}",
+  "OriginalText": "Ursprunglig text",
+  "ModifiedText": "Ändrad text",
+  "RemovedLine": "Borttagen rad",
+  "AddedLine": "Tillagd rad",
+  "DiffKeys": "F6 byter sida. F7 går till nästa ändring, Skift+F7 till föregående.",
+  "ReplaceOne": "Ersätt",
+  "Close": "Stäng"
+}

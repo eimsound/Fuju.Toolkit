@@ -34,12 +34,11 @@ internal sealed class FindBar
     public FindBar(CodeEditorNode editor)
     {
         _editor = editor;
-        EditorStrings strings = EditorStrings.Current;
         FindModel find = editor.Find;
 
         _queryField = UI.TextField(() => _query.Value, OnQueryChanged)
-            .Placeholder(strings.Find)
-            .AccessibleName(strings.Find)
+            .Placeholder(static () => EditorStrings.Current.Find)
+            .AccessibleName(static () => EditorStrings.Current.Find)
             .Width(200)
             .OnControlKeyDown(OnQueryKey, true);
         TextEditorNode replaceField = UI.TextField(() => _replacement.Value, value =>
@@ -47,37 +46,37 @@ internal sealed class FindBar
                 _replacement.Value = value;
                 find.Replacement = value;
             })
-            .Placeholder(strings.Replace)
-            .AccessibleName(strings.ReplaceWith)
+            .Placeholder(static () => EditorStrings.Current.Replace)
+            .AccessibleName(static () => EditorStrings.Current.ReplaceWith)
             .Width(200)
             .OnControlKeyDown(OnReplaceKey, true);
         _lineField = UI.TextField(() => _line.Value, value => _line.Value = value)
-            .Placeholder(() => string.Format(CultureInfo.CurrentCulture, EditorStrings.Current.GoToLineRange, editor.Document.LineCount))
-            .AccessibleName(strings.GoToLine)
+            .Placeholder(() => EditorStrings.Current.FormatGoToLineRange(editor.Document.LineCount, UiLocale.Current))
+            .AccessibleName(static () => EditorStrings.Current.GoToLine)
             .Width(200)
             .OnControlKeyDown(OnLineKey, true);
 
         Node findRow = UI.Row(
                 _queryField,
-                Toggle(FluentIcons.TextCaseTitle16Regular, strings.MatchCase, _matchCase, value => find.MatchCase = value),
-                Toggle(FluentIcons.TextWholeWord16Regular, strings.WholeWord, _wholeWord, value => find.WholeWord = value),
-                Toggle(FluentIcons.CodeText16Regular, strings.UseRegularExpression, _regex, value => find.UseRegex = value),
-                UI.Text(() => _status.Value).TextStyle(FluentTextStyles.Caption).Width(72),
-                IconButton(FluentIcons.ArrowUp16Regular, strings.PreviousMatch, () => Step(forward: false)),
-                IconButton(FluentIcons.ArrowDown16Regular, strings.NextMatch, () => Step(forward: true)),
-                IconButton(FluentIcons.Dismiss16Regular, strings.Close, editor.CloseFindBar))
+                Toggle(FluentIcons.TextCaseTitle16Regular, static () => EditorStrings.Current.MatchCase, _matchCase, value => find.MatchCase = value),
+                Toggle(FluentIcons.TextWholeWord16Regular, static () => EditorStrings.Current.WholeWord, _wholeWord, value => find.WholeWord = value),
+                Toggle(FluentIcons.CodeText16Regular, static () => EditorStrings.Current.UseRegularExpression, _regex, value => find.UseRegex = value),
+                UI.Text(() => _status.Value).TextStyle(FluentTextStyles.Caption).MinWidth(72),
+                IconButton(FluentIcons.ArrowUp16Regular, static () => EditorStrings.Current.PreviousMatch, () => Step(forward: false)),
+                IconButton(FluentIcons.ArrowDown16Regular, static () => EditorStrings.Current.NextMatch, () => Step(forward: true)),
+                IconButton(FluentIcons.Dismiss16Regular, static () => EditorStrings.Current.Close, editor.CloseFindBar))
             .Gap(4)
             .AlignItems(Align.Center);
         Node replaceRow = UI.Row(
                 replaceField,
                 UI.Show(() => !_readOnly.Value, () => UI.Row(
-                    FluentUI.SubtleButton(strings.ReplaceOne, () => Replace(all: false)),
-                    FluentUI.SubtleButton(strings.ReplaceAll, () => Replace(all: true))).Gap(4)))
+                    FluentUI.SubtleButton(static () => EditorStrings.Current.ReplaceOne, () => Replace(all: false)),
+                    FluentUI.SubtleButton(static () => EditorStrings.Current.ReplaceAll, () => Replace(all: true))).Gap(4)))
             .Gap(4)
             .AlignItems(Align.Center);
         Node lineRow = UI.Row(
                 _lineField,
-                IconButton(FluentIcons.Dismiss16Regular, strings.Close, editor.CloseFindBar))
+                IconButton(FluentIcons.Dismiss16Regular, static () => EditorStrings.Current.Close, editor.CloseFindBar))
             .Gap(4)
             .AlignItems(Align.Center);
 
@@ -88,7 +87,8 @@ internal sealed class FindBar
             .Gap(4)
             .Padding(6)
             .Style(FlyoutStyles.Presenter)
-            .AccessibleName(strings.FindAndReplace);
+            .AccessibleName(static () => EditorStrings.Current.FindAndReplace);
+        Binding<Wording<EditorStrings>>.Start(Root, static () => new(EditorStrings.Current, UiLocale.Current), (_, _) => UpdateStatus());
     }
 
     private readonly Node _findRow, _replaceRow, _lineRow;
@@ -139,7 +139,7 @@ internal sealed class FindBar
         if (!Root.IsVisible)
             return; // Closed, the bar counts nothing: the matches are not looked for.
         FindModel find = _editor.Find;
-        EditorStrings strings = EditorStrings.Current;
+        EditorStrings strings = EditorStrings.At(_editor);
         string status;
         if (find.Query.Length == 0)
             status = "";
@@ -150,10 +150,10 @@ internal sealed class FindBar
         else
         {
             int current = find.Current;
-            string total = find.IsCapped ? find.Count.ToString(CultureInfo.CurrentCulture) + "+" : find.Count.ToString(CultureInfo.CurrentCulture);
+            UiLocale locale = _editor.CurrentLocale;
             status = current >= 0
-                ? string.Format(CultureInfo.CurrentCulture, strings.MatchOf, current + 1, total)
-                : string.Format(CultureInfo.CurrentCulture, strings.MatchCount, total);
+                ? strings.FormatMatchOf(current + 1, find.Count, find.IsCapped, locale)
+                : strings.FormatMatchCount(find.Count, find.IsCapped, locale);
         }
 
         if (_status.Peek() != status)
@@ -223,7 +223,7 @@ internal sealed class FindBar
     {
         if (e.Key.Named == NamedKey.Enter)
         {
-            if (int.TryParse(_line.Peek().Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out int number))
+            if (int.TryParse(AsciiDigits(_line.Peek().Trim()), NumberStyles.Integer, CultureInfo.InvariantCulture, out int number))
             {
                 _editor.CloseFindBar();
                 _editor.GoToLine(number);
@@ -238,7 +238,14 @@ internal sealed class FindBar
         }
     }
 
-    private static Node Toggle(VectorPath icon, string name, Signal<bool> state, Action<bool> apply) =>
+    /// <summary>The digits of any script as ASCII ones: the placeholder shows the region's, and a keyboard types its own.</summary>
+    private static string AsciiDigits(string text) => string.Create(text.Length, text, static (digits, source) =>
+    {
+        for (int i = 0; i < digits.Length; i++)
+            digits[i] = char.IsDigit(source[i]) ? (char)('0' + CharUnicodeInfo.GetDecimalDigitValue(source[i])) : source[i];
+    });
+
+    private static Node Toggle(VectorPath icon, Func<string> name, Signal<bool> state, Action<bool> apply) =>
         UI.Row(UI.Icon(icon))
             .Style(() => state.Value ? ToggleButtonStyles.Checked : ButtonStyles.Subtle)
             .Padding(6)
@@ -250,7 +257,7 @@ internal sealed class FindBar
             .AccessibleName(name)
             .ToolTip(name);
 
-    private static Node IconButton(VectorPath icon, string name, Action onClick) =>
+    private static Node IconButton(VectorPath icon, Func<string> name, Action onClick) =>
         UI.Row(UI.Icon(icon))
             .Style(ButtonStyles.Subtle)
             .Padding(6)

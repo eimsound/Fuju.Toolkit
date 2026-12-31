@@ -222,15 +222,14 @@ public sealed partial class CodeEditorNode : ITextInputTarget
 
     private MenuEntry[] ContextMenuEntries()
     {
-        ControlStrings strings = ControlStrings.Current;
         return
         [
-            UI.MenuFlyoutItem(strings.Cut, () => Cut(), isEnabled: () => !IsReadOnly),
-            UI.MenuFlyoutItem(strings.Copy, () => Copy()),
-            UI.MenuFlyoutItem(strings.Paste, () => Paste(), isEnabled: () => !IsReadOnly),
+            UI.MenuFlyoutItem(static () => ControlStrings.Current.Cut, () => Cut(), isEnabled: () => !IsReadOnly),
+            UI.MenuFlyoutItem(static () => ControlStrings.Current.Copy, () => Copy()),
+            UI.MenuFlyoutItem(static () => ControlStrings.Current.Paste, () => Paste(), isEnabled: () => !IsReadOnly),
             UI.MenuFlyoutSeparator(),
-            UI.MenuFlyoutItem(strings.Undo, () => _model.Undo(), isEnabled: () => !IsReadOnly && _model.Document.CanUndo),
-            UI.MenuFlyoutItem(strings.SelectAll, () => _model.Execute(TextCommand.SelectAll, false)),
+            UI.MenuFlyoutItem(static () => ControlStrings.Current.Undo, () => _model.Undo(), isEnabled: () => !IsReadOnly && _model.Document.CanUndo),
+            UI.MenuFlyoutItem(static () => ControlStrings.Current.SelectAll, () => _model.Execute(TextCommand.SelectAll, false)),
         ];
     }
 

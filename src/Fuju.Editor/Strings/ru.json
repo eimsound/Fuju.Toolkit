@@ -1,0 +1,30 @@
+{
+  "RoleDescription": "Редактор кода",
+  "FindAndReplace": "Найти и заменить",
+  "Find": "Найти",
+  "Replace": "Заменить",
+  "ReplaceWith": "Заменить на",
+  "MatchCase": "С учетом регистра",
+  "WholeWord": "Слово целиком",
+  "UseRegularExpression": "Использовать регулярное выражение",
+  "PreviousMatch": "Предыдущее совпадение",
+  "NextMatch": "Следующее совпадение",
+  "ReplaceAll": "Заменить все",
+  "NoResults": "Нет результатов",
+  "InvalidExpression": "Недопустимое выражение",
+  "MatchOf": "{index} из {count}",
+  "MatchCount": {
+    "one": "{number} результат",
+    "few": "{number} результата",
+    "other": "{number} результатов"
+  },
+  "GoToLine": "Перейти к строке",
+  "GoToLineRange": "Номер строки, от {first} до {last}",
+  "OriginalText": "Исходный текст",
+  "ModifiedText": "Измененный текст",
+  "RemovedLine": "Удаленная строка",
+  "AddedLine": "Добавленная строка",
+  "DiffKeys": "F6 переключает стороны. F7 переходит к следующему изменению, Shift+F7 — к предыдущему.",
+  "ReplaceOne": "Заменить",
+  "Close": "Закрыть"
+}

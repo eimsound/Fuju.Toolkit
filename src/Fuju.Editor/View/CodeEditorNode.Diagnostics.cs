@@ -60,19 +60,19 @@ public sealed partial class CodeEditorNode
         CloseFindBar();
         _model.SetSelection(item.End, item.Start);
         _shownDiagnostic = (item, index, index - first);
-        ControlStrings strings = ControlStrings.Current;
-        string severity = item.Kind switch
-        {
-            TextAnnotationKind.Error => strings.AnnotationError,
-            TextAnnotationKind.Warning => strings.AnnotationWarning,
-            _ => strings.AnnotationInformation,
-        };
-        string message = $"{severity} — {item.Note}";
+        string message = Describe(item, IsMounted ? ControlStrings.At(this) : ControlStrings.Current);
         if (_diagnosticBar is null)
         {
             _diagnosticMessage = UI.Text("").Wrap().TextStyle(FluentTextStyles.Body).Padding(TextPadding, TopPadding);
             _diagnosticBar = UI.ScrollView(_diagnosticMessage, ScrollAxes.Vertical).Focusable(false);
             InsertChild(0, _diagnosticBar); // Measure the message before giving the remaining height to the text.
+            Binding<ControlStrings>.Start(_diagnosticMessage, static () => ControlStrings.Current, (_, strings) =>
+            {
+                if (_shownDiagnostic is not { } shown)
+                    return;
+                _diagnosticMessage.Content = Describe(shown.Item, strings);
+                InvalidateSemantics();
+            });
         }
 
         _diagnosticMessage!.Content = message;
@@ -82,6 +82,17 @@ public sealed partial class CodeEditorNode
         InvalidateSemantics();
         WindowHost?.Announce(message);
         return true;
+    }
+
+    private static string Describe(TextAnnotation item, ControlStrings strings)
+    {
+        string severity = item.Kind switch
+        {
+            TextAnnotationKind.Error => strings.AnnotationError,
+            TextAnnotationKind.Warning => strings.AnnotationWarning,
+            _ => strings.AnnotationInformation,
+        };
+        return $"{severity} — {item.Note}";
     }
 
     private void DismissDiagnostic()

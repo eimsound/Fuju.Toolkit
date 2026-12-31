@@ -1,0 +1,30 @@
+{
+  "RoleDescription": "Редактор коду",
+  "FindAndReplace": "Знайти й замінити",
+  "Find": "Знайти",
+  "Replace": "Замінити",
+  "ReplaceWith": "Замінити на",
+  "MatchCase": "Враховувати регістр",
+  "WholeWord": "Слово повністю",
+  "UseRegularExpression": "Використовувати регулярний вираз",
+  "PreviousMatch": "Попередній збіг",
+  "NextMatch": "Наступний збіг",
+  "ReplaceAll": "Замінити все",
+  "NoResults": "Немає результатів",
+  "InvalidExpression": "Неприпустимий вираз",
+  "MatchOf": "{index} із {count}",
+  "MatchCount": {
+    "one": "{number} результат",
+    "few": "{number} результати",
+    "other": "{number} результатів"
+  },
+  "GoToLine": "Перейти до рядка",
+  "GoToLineRange": "Номер рядка, від {first} до {last}",
+  "OriginalText": "Вихідний текст",
+  "ModifiedText": "Змінений текст",
+  "RemovedLine": "Видалений рядок",
+  "AddedLine": "Доданий рядок",
+  "DiffKeys": "F6 перемикає сторони. F7 переходить до наступної зміни, Shift+F7 — до попередньої.",
+  "ReplaceOne": "Замінити",
+  "Close": "Закрити"
+}

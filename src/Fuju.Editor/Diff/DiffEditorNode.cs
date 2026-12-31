@@ -59,6 +59,7 @@ public sealed partial class DiffEditorNode : Layout
             .Padding(1).Clip().Focusable().OnControlKeyDown(OnKey)
             .OnFocusChanged(_ => _surface.InvalidatePaint());
         AttachPointer();
+        Binding<EditorStrings>.Start(this, static () => EditorStrings.Current, static (node, _) => ((DiffEditorNode)node)._semanticText?.Invalidate());
         Binding<Point>.Start(this, () => _scroll.ScrollOffset, static (node, _) => ((DiffEditorNode)node).Refresh());
         Binding<Size>.Start(this, () => _scroll.ViewportSize, static (node, _) => ((DiffEditorNode)node).Refresh());
     }

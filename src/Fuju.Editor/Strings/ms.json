@@ -1,0 +1,28 @@
+{
+  "RoleDescription": "Editor kod",
+  "FindAndReplace": "Cari dan gantikan",
+  "Find": "Cari",
+  "Replace": "Gantikan",
+  "ReplaceWith": "Gantikan dengan",
+  "MatchCase": "Padankan huruf besar/kecil",
+  "WholeWord": "Padankan keseluruhan perkataan",
+  "UseRegularExpression": "Gunakan ungkapan nalar",
+  "PreviousMatch": "Padanan sebelumnya",
+  "NextMatch": "Padanan seterusnya",
+  "ReplaceAll": "Gantikan semua",
+  "NoResults": "Tiada hasil",
+  "InvalidExpression": "Ungkapan tidak sah",
+  "MatchOf": "{index} daripada {count}",
+  "MatchCount": {
+    "other": "{number} hasil"
+  },
+  "GoToLine": "Pergi ke baris",
+  "GoToLineRange": "Nombor baris, {first} hingga {last}",
+  "OriginalText": "Teks asal",
+  "ModifiedText": "Teks yang diubah suai",
+  "RemovedLine": "Baris yang dialih keluar",
+  "AddedLine": "Baris yang ditambah",
+  "DiffKeys": "F6 menukar bahagian. F7 beralih ke perubahan seterusnya, Shift+F7 ke perubahan sebelumnya.",
+  "ReplaceOne": "Gantikan",
+  "Close": "Tutup"
+}

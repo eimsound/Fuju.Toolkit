@@ -730,4 +730,48 @@ public sealed class EditorTests
             Assert.AreEqual(target.CaretBounds, lines[0]);
         }, e => e.WordWrap());
     }
+
+    [TestMethod]
+    public void TheOpenFindBarFollowsTheLanguageAndTheRegion()
+    {
+        var locale = new Signal<UiLocale>(new UiLocale("en"));
+        CodeEditorNode editor = null!;
+        using UITest ui = UITest.Mount(() => UI.Column((editor = EditorUI.CodeEditor(new CodeDocument("a a a"))).Height(200)).Provide(UiLocale.Key, locale), new Size(800, 300));
+        editor.Select(0, 1);
+        editor.OpenFind();
+        ui.RunUntilIdle();
+        ui.FindByText("1 of 3");
+        ui.FindAccessible(SemanticRole.TextInput, "Find");
+
+        locale.Value = new UiLocale("ru", "ar-EG");
+        ui.RunUntilIdle();
+        ui.FindByText("١ из ٣");
+        ui.FindAccessible(SemanticRole.TextInput, "Найти");
+        Assert.AreEqual("Редактор кода", ui.FindAllAccessible(SemanticRole.MultilineTextInput).Single().RoleDescription);
+
+        editor.Document.Replace(0, 5, "1\n2\n3");
+        editor.OpenGoToLine();
+        ui.RunUntilIdle();
+        ui.Type("٣");
+        ui.Press(Key.Enter);
+        Assert.AreEqual(4, editor.Selection.Caret, "A line number is read in the region's digits too.");
+    }
+
+    [TestMethod]
+    public void AShownDiagnosticAndAComparisonFollowTheLanguage()
+    {
+        var locale = new Signal<UiLocale>(new UiLocale("en"));
+        CodeEditorNode editor = null!;
+        using UITest ui = UITest.Mount(() => UI.Column(
+            (editor = EditorUI.CodeEditor(new CodeDocument("abc"))).Height(150),
+            EditorUI.DiffEditor("a", "b").Height(150)).Provide(UiLocale.Key, locale));
+        editor.Document.TrySetDiagnostics("compiler", editor.Document.Version, [new(0, 1, TextAnnotationKind.Error, "CS1")]);
+        editor.GoToDiagnostic(0);
+        ui.RunUntilIdle();
+        ui.FindByText("Error — CS1");
+        locale.Value = new UiLocale("de");
+        ui.RunUntilIdle();
+        ui.FindByText("Fehler — CS1");
+        Assert.IsTrue(ui.FindAllAccessible(SemanticRole.MultilineTextInput).Any(e => e.RoleDescription == "Originaltext"));
+    }
 }

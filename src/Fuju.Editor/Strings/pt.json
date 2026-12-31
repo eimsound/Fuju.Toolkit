@@ -1,0 +1,29 @@
+{
+  "RoleDescription": "Editor de código",
+  "FindAndReplace": "Localizar e substituir",
+  "Find": "Localizar",
+  "Replace": "Substituir",
+  "ReplaceWith": "Substituir por",
+  "MatchCase": "Diferenciar maiúsculas de minúsculas",
+  "WholeWord": "Coincidir palavra inteira",
+  "UseRegularExpression": "Usar expressão regular",
+  "PreviousMatch": "Correspondência anterior",
+  "NextMatch": "Próxima correspondência",
+  "ReplaceAll": "Substituir tudo",
+  "NoResults": "Nenhum resultado",
+  "InvalidExpression": "Expressão inválida",
+  "MatchOf": "{index} de {count}",
+  "MatchCount": {
+    "one": "{number} resultado",
+    "other": "{number} resultados"
+  },
+  "GoToLine": "Ir para a linha",
+  "GoToLineRange": "Número da linha, de {first} a {last}",
+  "OriginalText": "Texto original",
+  "ModifiedText": "Texto modificado",
+  "RemovedLine": "Linha removida",
+  "AddedLine": "Linha adicionada",
+  "DiffKeys": "F6 alterna o lado. F7 vai para a próxima alteração e Shift+F7 para a anterior.",
+  "ReplaceOne": "Substituir",
+  "Close": "Fechar"
+}

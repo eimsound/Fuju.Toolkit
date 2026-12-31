@@ -1,0 +1,31 @@
+{
+  "RoleDescription": "Urejevalnik kode",
+  "FindAndReplace": "Najdi in zamenjaj",
+  "Find": "Najdi",
+  "Replace": "Zamenjaj",
+  "ReplaceWith": "Zamenjaj z",
+  "MatchCase": "Razlikuj velike in male črke",
+  "WholeWord": "Samo cele besede",
+  "UseRegularExpression": "Uporabi regularni izraz",
+  "PreviousMatch": "Prejšnji zadetek",
+  "NextMatch": "Naslednji zadetek",
+  "ReplaceAll": "Zamenjaj vse",
+  "NoResults": "Ni rezultatov",
+  "InvalidExpression": "Neveljaven izraz",
+  "MatchOf": "{index} od {count}",
+  "MatchCount": {
+    "one": "{number} rezultat",
+    "two": "{number} rezultata",
+    "few": "{number} rezultati",
+    "other": "{number} rezultatov"
+  },
+  "GoToLine": "Pojdi na vrstico",
+  "GoToLineRange": "Številka vrstice, od {first} do {last}",
+  "OriginalText": "Izvirno besedilo",
+  "ModifiedText": "Spremenjeno besedilo",
+  "RemovedLine": "Odstranjena vrstica",
+  "AddedLine": "Dodana vrstica",
+  "DiffKeys": "F6 preklopi stran. F7 se premakne na naslednjo spremembo, Shift+F7 na prejšnjo.",
+  "ReplaceOne": "Zamenjaj",
+  "Close": "Zapri"
+}

@@ -1,0 +1,30 @@
+{
+  "RoleDescription": "Uređivač koda",
+  "FindAndReplace": "Traži i zamijeni",
+  "Find": "Traži",
+  "Replace": "Zamijeni",
+  "ReplaceWith": "Zamijeni s",
+  "MatchCase": "Razlikuj velika i mala slova",
+  "WholeWord": "Samo cijele riječi",
+  "UseRegularExpression": "Koristi regularni izraz",
+  "PreviousMatch": "Prethodno podudaranje",
+  "NextMatch": "Sljedeće podudaranje",
+  "ReplaceAll": "Zamijeni sve",
+  "NoResults": "Nema rezultata",
+  "InvalidExpression": "Nevaljan izraz",
+  "MatchOf": "{index} od {count}",
+  "MatchCount": {
+    "one": "{number} rezultat",
+    "few": "{number} rezultata",
+    "other": "{number} rezultata"
+  },
+  "GoToLine": "Idi na redak",
+  "GoToLineRange": "Broj retka, od {first} do {last}",
+  "OriginalText": "Izvorni tekst",
+  "ModifiedText": "Izmijenjeni tekst",
+  "RemovedLine": "Uklonjeni redak",
+  "AddedLine": "Dodani redak",
+  "DiffKeys": "F6 mijenja stranu. F7 prelazi na sljedeću promjenu, a Shift+F7 na prethodnu.",
+  "ReplaceOne": "Zamijeni",
+  "Close": "Zatvori"
+}

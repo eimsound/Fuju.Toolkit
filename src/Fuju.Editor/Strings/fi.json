@@ -1,0 +1,29 @@
+{
+  "RoleDescription": "Koodieditori",
+  "FindAndReplace": "Etsi ja korvaa",
+  "Find": "Etsi",
+  "Replace": "Korvaa",
+  "ReplaceWith": "Korvaava teksti",
+  "MatchCase": "Sama kirjainkoko",
+  "WholeWord": "Vain kokonaiset sanat",
+  "UseRegularExpression": "Käytä säännöllistä lauseketta",
+  "PreviousMatch": "Edellinen osuma",
+  "NextMatch": "Seuraava osuma",
+  "ReplaceAll": "Korvaa kaikki",
+  "NoResults": "Ei tuloksia",
+  "InvalidExpression": "Virheellinen lauseke",
+  "MatchOf": "{index}/{count}",
+  "MatchCount": {
+    "one": "{number} tulos",
+    "other": "{number} tulosta"
+  },
+  "GoToLine": "Siirry riville",
+  "GoToLineRange": "Rivinumero, {first}–{last}",
+  "OriginalText": "Alkuperäinen teksti",
+  "ModifiedText": "Muokattu teksti",
+  "RemovedLine": "Poistettu rivi",
+  "AddedLine": "Lisätty rivi",
+  "DiffKeys": "F6 vaihtaa puolta. F7 siirtyy seuraavaan muutokseen, Vaihto+F7 edelliseen.",
+  "ReplaceOne": "Korvaa",
+  "Close": "Sulje"
+}

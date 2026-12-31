@@ -1,0 +1,28 @@
+{
+  "RoleDescription": "Kódszerkesztő",
+  "FindAndReplace": "Keresés és csere",
+  "Find": "Keresés",
+  "Replace": "Csere",
+  "ReplaceWith": "Csere erre",
+  "MatchCase": "Kis- és nagybetűk megkülönböztetése",
+  "WholeWord": "Csak teljes szavak",
+  "UseRegularExpression": "Reguláris kifejezés használata",
+  "PreviousMatch": "Előző találat",
+  "NextMatch": "Következő találat",
+  "ReplaceAll": "Összes cseréje",
+  "NoResults": "Nincs találat",
+  "InvalidExpression": "Érvénytelen kifejezés",
+  "MatchOf": "{index} / {count}",
+  "MatchCount": {
+    "other": "{number} találat"
+  },
+  "GoToLine": "Ugrás sorra",
+  "GoToLineRange": "Sorszám, {first} és {last} között",
+  "OriginalText": "Eredeti szöveg",
+  "ModifiedText": "Módosított szöveg",
+  "RemovedLine": "Eltávolított sor",
+  "AddedLine": "Hozzáadott sor",
+  "DiffKeys": "Az F6 oldalt vált. Az F7 a következő, a Shift+F7 az előző módosításra ugrik.",
+  "ReplaceOne": "Csere",
+  "Close": "Bezárás"
+}

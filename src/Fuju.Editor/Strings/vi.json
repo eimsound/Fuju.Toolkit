@@ -1,0 +1,28 @@
+{
+  "RoleDescription": "Trình soạn thảo mã",
+  "FindAndReplace": "Tìm và thay thế",
+  "Find": "Tìm",
+  "Replace": "Thay thế",
+  "ReplaceWith": "Thay thế bằng",
+  "MatchCase": "Khớp chữ hoa/thường",
+  "WholeWord": "Khớp toàn bộ từ",
+  "UseRegularExpression": "Dùng biểu thức chính quy",
+  "PreviousMatch": "Kết quả khớp trước",
+  "NextMatch": "Kết quả khớp tiếp theo",
+  "ReplaceAll": "Thay thế tất cả",
+  "NoResults": "Không có kết quả",
+  "InvalidExpression": "Biểu thức không hợp lệ",
+  "MatchOf": "{index} trên {count}",
+  "MatchCount": {
+    "other": "{number} kết quả"
+  },
+  "GoToLine": "Đi tới dòng",
+  "GoToLineRange": "Số dòng, từ {first} đến {last}",
+  "OriginalText": "Văn bản gốc",
+  "ModifiedText": "Văn bản đã sửa đổi",
+  "RemovedLine": "Dòng đã xóa",
+  "AddedLine": "Dòng đã thêm",
+  "DiffKeys": "F6 chuyển bên. F7 đến thay đổi tiếp theo, Shift+F7 đến thay đổi trước đó.",
+  "ReplaceOne": "Thay thế",
+  "Close": "Đóng"
+}

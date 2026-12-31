@@ -1,0 +1,28 @@
+{
+  "RoleDescription": "محرر التعليمات البرمجية",
+  "FindAndReplace": "بحث واستبدال",
+  "Find": "بحث",
+  "Replace": "استبدال",
+  "ReplaceWith": "استبدال بـ",
+  "MatchCase": "مطابقة حالة الأحرف",
+  "WholeWord": "مطابقة الكلمة بأكملها",
+  "UseRegularExpression": "استخدام تعبير عادي",
+  "PreviousMatch": "التطابق السابق",
+  "NextMatch": "التطابق التالي",
+  "ReplaceAll": "استبدال الكل",
+  "NoResults": "لا توجد نتائج",
+  "InvalidExpression": "تعبير غير صالح",
+  "MatchOf": "{index} من {count}",
+  "MatchCount": {
+    "other": "النتائج: {number}"
+  },
+  "GoToLine": "الانتقال إلى السطر",
+  "GoToLineRange": "رقم السطر، من {first} إلى {last}",
+  "OriginalText": "النص الأصلي",
+  "ModifiedText": "النص المعدَّل",
+  "RemovedLine": "سطر محذوف",
+  "AddedLine": "سطر مضاف",
+  "DiffKeys": "يبدّل F6 بين الجانبين. ينتقل F7 إلى التغيير التالي، وShift+F7 إلى التغيير السابق.",
+  "ReplaceOne": "استبدال",
+  "Close": "إغلاق"
+}

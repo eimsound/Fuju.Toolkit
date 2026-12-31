@@ -1,0 +1,30 @@
+{
+  "RoleDescription": "Koda redaktors",
+  "FindAndReplace": "Atrast un aizstāt",
+  "Find": "Atrast",
+  "Replace": "Aizstāt",
+  "ReplaceWith": "Aizstāt ar",
+  "MatchCase": "Atbilstošs reģistrs",
+  "WholeWord": "Tikai veseli vārdi",
+  "UseRegularExpression": "Izmantot regulāro izteiksmi",
+  "PreviousMatch": "Iepriekšējā atbilstība",
+  "NextMatch": "Nākamā atbilstība",
+  "ReplaceAll": "Aizstāt visu",
+  "NoResults": "Nav rezultātu",
+  "InvalidExpression": "Nederīga izteiksme",
+  "MatchOf": "{index} no {count}",
+  "MatchCount": {
+    "zero": "{number} rezultātu",
+    "one": "{number} rezultāts",
+    "other": "{number} rezultāti"
+  },
+  "GoToLine": "Pāriet uz rindu",
+  "GoToLineRange": "Rindas numurs, no {first} līdz {last}",
+  "OriginalText": "Sākotnējais teksts",
+  "ModifiedText": "Mainītais teksts",
+  "RemovedLine": "Noņemta rinda",
+  "AddedLine": "Pievienota rinda",
+  "DiffKeys": "F6 pārslēdz puses. F7 pāriet uz nākamajām izmaiņām, Shift+F7 — uz iepriekšējām.",
+  "ReplaceOne": "Aizstāt",
+  "Close": "Aizvērt"
+}

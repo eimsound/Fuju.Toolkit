@@ -1,0 +1,28 @@
+{
+  "RoleDescription": "ตัวแก้ไขโค้ด",
+  "FindAndReplace": "ค้นหาและแทนที่",
+  "Find": "ค้นหา",
+  "Replace": "แทนที่",
+  "ReplaceWith": "แทนที่ด้วย",
+  "MatchCase": "ตรงตามตัวพิมพ์ใหญ่-เล็ก",
+  "WholeWord": "ตรงกันทั้งคำ",
+  "UseRegularExpression": "ใช้นิพจน์ทั่วไป",
+  "PreviousMatch": "รายการที่ตรงกันก่อนหน้า",
+  "NextMatch": "รายการที่ตรงกันถัดไป",
+  "ReplaceAll": "แทนที่ทั้งหมด",
+  "NoResults": "ไม่มีผลลัพธ์",
+  "InvalidExpression": "นิพจน์ไม่ถูกต้อง",
+  "MatchOf": "{index} จาก {count}",
+  "MatchCount": {
+    "other": "{number} ผลลัพธ์"
+  },
+  "GoToLine": "ไปที่บรรทัด",
+  "GoToLineRange": "หมายเลขบรรทัด {first} ถึง {last}",
+  "OriginalText": "ข้อความต้นฉบับ",
+  "ModifiedText": "ข้อความที่แก้ไข",
+  "RemovedLine": "บรรทัดที่ลบออก",
+  "AddedLine": "บรรทัดที่เพิ่ม",
+  "DiffKeys": "F6 สลับฝั่ง F7 ไปยังการเปลี่ยนแปลงถัดไป Shift+F7 ไปยังการเปลี่ยนแปลงก่อนหน้า",
+  "ReplaceOne": "แทนที่",
+  "Close": "ปิด"
+}

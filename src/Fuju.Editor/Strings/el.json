@@ -1,0 +1,29 @@
+{
+  "RoleDescription": "Πρόγραμμα επεξεργασίας κώδικα",
+  "FindAndReplace": "Εύρεση και αντικατάσταση",
+  "Find": "Εύρεση",
+  "Replace": "Αντικατάσταση",
+  "ReplaceWith": "Αντικατάσταση με",
+  "MatchCase": "Ταίριασμα πεζών-κεφαλαίων",
+  "WholeWord": "Ταίριασμα ολόκληρης λέξης",
+  "UseRegularExpression": "Χρήση κανονικής έκφρασης",
+  "PreviousMatch": "Προηγούμενη αντιστοιχία",
+  "NextMatch": "Επόμενη αντιστοιχία",
+  "ReplaceAll": "Αντικατάσταση όλων",
+  "NoResults": "Κανένα αποτέλεσμα",
+  "InvalidExpression": "Μη έγκυρη έκφραση",
+  "MatchOf": "{index} από {count}",
+  "MatchCount": {
+    "one": "{number} αποτέλεσμα",
+    "other": "{number} αποτελέσματα"
+  },
+  "GoToLine": "Μετάβαση στη γραμμή",
+  "GoToLineRange": "Αριθμός γραμμής, {first} έως {last}",
+  "OriginalText": "Αρχικό κείμενο",
+  "ModifiedText": "Τροποποιημένο κείμενο",
+  "RemovedLine": "Γραμμή που καταργήθηκε",
+  "AddedLine": "Γραμμή που προστέθηκε",
+  "DiffKeys": "Το F6 αλλάζει πλευρά. Το F7 μεταβαίνει στην επόμενη αλλαγή και το Shift+F7 στην προηγούμενη.",
+  "ReplaceOne": "Αντικατάσταση",
+  "Close": "Κλείσιμο"
+}

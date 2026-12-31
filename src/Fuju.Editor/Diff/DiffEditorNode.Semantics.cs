@@ -6,19 +6,19 @@ namespace Fuju.Editor;
 public sealed partial class EditorStrings
 {
     /// <summary>The original side of a comparison.</summary>
-    public string OriginalText { get; init; } = "Original text";
+    public string OriginalText { get => field ?? _text.OriginalText; init; }
 
     /// <summary>The modified side of a comparison.</summary>
-    public string ModifiedText { get; init; } = "Modified text";
+    public string ModifiedText { get => field ?? _text.ModifiedText; init; }
 
     /// <summary>The annotation on a removed line.</summary>
-    public string RemovedLine { get; init; } = "Removed line";
+    public string RemovedLine { get => field ?? _text.RemovedLine; init; }
 
     /// <summary>The annotation on an added line.</summary>
-    public string AddedLine { get; init; } = "Added line";
+    public string AddedLine { get => field ?? _text.AddedLine; init; }
 
     /// <summary>Keyboard instructions for a comparison.</summary>
-    public string DiffKeys { get; init; } = "F6 switches sides. F7 moves to the next change, Shift+F7 to the previous one.";
+    public string DiffKeys { get => field ?? _text.DiffKeys; init; }
 }
 
 public sealed partial class DiffEditorNode
@@ -96,7 +96,7 @@ public sealed partial class DiffEditorNode
                 return 0;
             if (!annotations.IsEmpty)
                 annotations[0] = new TextAnnotation(start, end, TextAnnotationKind.Information,
-                    view.IsOriginal ? EditorStrings.Current.RemovedLine : EditorStrings.Current.AddedLine);
+                    view.IsOriginal ? EditorStrings.At(view).RemovedLine : EditorStrings.At(view).AddedLine);
             return 1;
         }
     }

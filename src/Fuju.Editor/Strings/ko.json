@@ -1,0 +1,28 @@
+{
+  "RoleDescription": "코드 편집기",
+  "FindAndReplace": "찾기 및 바꾸기",
+  "Find": "찾기",
+  "Replace": "바꾸기",
+  "ReplaceWith": "바꿀 내용",
+  "MatchCase": "대/소문자 구분",
+  "WholeWord": "단어 단위로",
+  "UseRegularExpression": "정규식 사용",
+  "PreviousMatch": "이전 일치 항목",
+  "NextMatch": "다음 일치 항목",
+  "ReplaceAll": "모두 바꾸기",
+  "NoResults": "결과 없음",
+  "InvalidExpression": "잘못된 식",
+  "MatchOf": "{index}/{count}",
+  "MatchCount": {
+    "other": "결과 {number}개"
+  },
+  "GoToLine": "줄로 이동",
+  "GoToLineRange": "줄 번호, {first}~{last}",
+  "OriginalText": "원본 텍스트",
+  "ModifiedText": "수정된 텍스트",
+  "RemovedLine": "제거된 줄",
+  "AddedLine": "추가된 줄",
+  "DiffKeys": "F6 키로 양쪽을 전환합니다. F7 키는 다음 변경 내용으로, Shift+F7 키는 이전 변경 내용으로 이동합니다.",
+  "ReplaceOne": "바꾸기",
+  "Close": "닫기"
+}

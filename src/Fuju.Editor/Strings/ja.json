@@ -1,0 +1,28 @@
+{
+  "RoleDescription": "コード エディター",
+  "FindAndReplace": "検索と置換",
+  "Find": "検索",
+  "Replace": "置換",
+  "ReplaceWith": "置換後の文字列",
+  "MatchCase": "大文字と小文字を区別する",
+  "WholeWord": "単語単位で検索する",
+  "UseRegularExpression": "正規表現を使用する",
+  "PreviousMatch": "前の一致項目",
+  "NextMatch": "次の一致項目",
+  "ReplaceAll": "すべて置換",
+  "NoResults": "結果はありません",
+  "InvalidExpression": "無効な式です",
+  "MatchOf": "{index}/{count} 件",
+  "MatchCount": {
+    "other": "{number} 件の結果"
+  },
+  "GoToLine": "行へ移動",
+  "GoToLineRange": "行番号 ({first} ～ {last})",
+  "OriginalText": "元のテキスト",
+  "ModifiedText": "変更後のテキスト",
+  "RemovedLine": "削除された行",
+  "AddedLine": "追加された行",
+  "DiffKeys": "F6 キーで左右を切り替えます。F7 キーで次の変更へ、Shift+F7 キーで前の変更へ移動します。",
+  "ReplaceOne": "置換",
+  "Close": "閉じる"
+}

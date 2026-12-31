@@ -1,0 +1,30 @@
+{
+  "RoleDescription": "Edytor kodu",
+  "FindAndReplace": "Znajdź i zamień",
+  "Find": "Znajdź",
+  "Replace": "Zamień",
+  "ReplaceWith": "Zamień na",
+  "MatchCase": "Uwzględnij wielkość liter",
+  "WholeWord": "Uwzględnij całe wyrazy",
+  "UseRegularExpression": "Użyj wyrażenia regularnego",
+  "PreviousMatch": "Poprzednie dopasowanie",
+  "NextMatch": "Następne dopasowanie",
+  "ReplaceAll": "Zamień wszystko",
+  "NoResults": "Brak wyników",
+  "InvalidExpression": "Nieprawidłowe wyrażenie",
+  "MatchOf": "{index} z {count}",
+  "MatchCount": {
+    "one": "{number} wynik",
+    "few": "{number} wyniki",
+    "other": "{number} wyników"
+  },
+  "GoToLine": "Przejdź do wiersza",
+  "GoToLineRange": "Numer wiersza, od {first} do {last}",
+  "OriginalText": "Tekst oryginalny",
+  "ModifiedText": "Tekst zmodyfikowany",
+  "RemovedLine": "Usunięty wiersz",
+  "AddedLine": "Dodany wiersz",
+  "DiffKeys": "Klawisz F6 przełącza strony. Klawisz F7 przechodzi do następnej zmiany, a Shift+F7 do poprzedniej.",
+  "ReplaceOne": "Zamień",
+  "Close": "Zamknij"
+}

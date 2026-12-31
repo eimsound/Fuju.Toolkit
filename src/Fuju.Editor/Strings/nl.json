@@ -1,0 +1,29 @@
+{
+  "RoleDescription": "Code-editor",
+  "FindAndReplace": "Zoeken en vervangen",
+  "Find": "Zoeken",
+  "Replace": "Vervangen",
+  "ReplaceWith": "Vervangen door",
+  "MatchCase": "Hoofdlettergevoelig",
+  "WholeWord": "Hele woorden",
+  "UseRegularExpression": "Reguliere expressie gebruiken",
+  "PreviousMatch": "Vorige overeenkomst",
+  "NextMatch": "Volgende overeenkomst",
+  "ReplaceAll": "Alles vervangen",
+  "NoResults": "Geen resultaten",
+  "InvalidExpression": "Ongeldige expressie",
+  "MatchOf": "{index} van {count}",
+  "MatchCount": {
+    "one": "{number} resultaat",
+    "other": "{number} resultaten"
+  },
+  "GoToLine": "Naar regel gaan",
+  "GoToLineRange": "Regelnummer, {first} tot en met {last}",
+  "OriginalText": "Oorspronkelijke tekst",
+  "ModifiedText": "Gewijzigde tekst",
+  "RemovedLine": "Verwijderde regel",
+  "AddedLine": "Toegevoegde regel",
+  "DiffKeys": "F6 wisselt van kant. F7 gaat naar de volgende wijziging, Shift+F7 naar de vorige.",
+  "ReplaceOne": "Vervangen",
+  "Close": "Sluiten"
+}

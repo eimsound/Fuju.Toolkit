@@ -1,0 +1,28 @@
+{
+  "RoleDescription": "עורך קוד",
+  "FindAndReplace": "חיפוש והחלפה",
+  "Find": "חיפוש",
+  "Replace": "החלפה",
+  "ReplaceWith": "החלף ב",
+  "MatchCase": "התאם אותיות רישיות",
+  "WholeWord": "התאם מילה שלמה",
+  "UseRegularExpression": "השתמש בביטוי רגולרי",
+  "PreviousMatch": "ההתאמה הקודמת",
+  "NextMatch": "ההתאמה הבאה",
+  "ReplaceAll": "החלף הכל",
+  "NoResults": "אין תוצאות",
+  "InvalidExpression": "ביטוי לא חוקי",
+  "MatchOf": "{index} מתוך {count}",
+  "MatchCount": {
+    "other": "תוצאות: {number}"
+  },
+  "GoToLine": "מעבר לשורה",
+  "GoToLineRange": "מספר שורה, {first} עד {last}",
+  "OriginalText": "הטקסט המקורי",
+  "ModifiedText": "הטקסט ששונה",
+  "RemovedLine": "שורה שהוסרה",
+  "AddedLine": "שורה שנוספה",
+  "DiffKeys": "F6 מחליף צד. F7 עובר לשינוי הבא, ו-Shift+F7 לשינוי הקודם.",
+  "ReplaceOne": "החלפה",
+  "Close": "סגור"
+}

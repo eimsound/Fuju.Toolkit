@@ -1,0 +1,29 @@
+{
+  "RoleDescription": "Editor de codi",
+  "FindAndReplace": "Cerca i substitueix",
+  "Find": "Cerca",
+  "Replace": "Substitueix",
+  "ReplaceWith": "Substitueix per",
+  "MatchCase": "Distingeix entre majúscules i minúscules",
+  "WholeWord": "Només paraules senceres",
+  "UseRegularExpression": "Utilitza una expressió regular",
+  "PreviousMatch": "Coincidència anterior",
+  "NextMatch": "Coincidència següent",
+  "ReplaceAll": "Substitueix-ho tot",
+  "NoResults": "Cap resultat",
+  "InvalidExpression": "L'expressió no és vàlida",
+  "MatchOf": "{index} de {count}",
+  "MatchCount": {
+    "one": "{number} resultat",
+    "other": "{number} resultats"
+  },
+  "GoToLine": "Ves a la línia",
+  "GoToLineRange": "Número de línia, d'{first} a {last}",
+  "OriginalText": "Text original",
+  "ModifiedText": "Text modificat",
+  "RemovedLine": "Línia suprimida",
+  "AddedLine": "Línia afegida",
+  "DiffKeys": "F6 canvia de costat. F7 va al canvi següent i Maj+F7 a l'anterior.",
+  "ReplaceOne": "Substitueix",
+  "Close": "Tanca"
+}

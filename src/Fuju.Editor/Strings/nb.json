@@ -1,0 +1,29 @@
+{
+  "RoleDescription": "Koderedigering",
+  "FindAndReplace": "Søk og erstatt",
+  "Find": "Søk",
+  "Replace": "Erstatt",
+  "ReplaceWith": "Erstatt med",
+  "MatchCase": "Skill mellom store og små bokstaver",
+  "WholeWord": "Bare hele ord",
+  "UseRegularExpression": "Bruk regulært uttrykk",
+  "PreviousMatch": "Forrige treff",
+  "NextMatch": "Neste treff",
+  "ReplaceAll": "Erstatt alle",
+  "NoResults": "Ingen resultater",
+  "InvalidExpression": "Ugyldig uttrykk",
+  "MatchOf": "{index} av {count}",
+  "MatchCount": {
+    "one": "{number} resultat",
+    "other": "{number} resultater"
+  },
+  "GoToLine": "Gå til linje",
+  "GoToLineRange": "Linjenummer, {first} til {last}",
+  "OriginalText": "Opprinnelig tekst",
+  "ModifiedText": "Endret tekst",
+  "RemovedLine": "Fjernet linje",
+  "AddedLine": "Lagt til linje",
+  "DiffKeys": "F6 bytter side. F7 går til neste endring, Skift+F7 til forrige.",
+  "ReplaceOne": "Erstatt",
+  "Close": "Lukk"
+}
