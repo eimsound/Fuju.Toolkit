@@ -54,6 +54,8 @@ public sealed class Notes
   accepted text, as one step. An edit made elsewhere moves the composition with the text; one that changes the text it
   is to replace ends it.
 - **Accessibility**: a multiline text input with its text, lines and selection; the toolbar's buttons are named and show
-  their state. `RichTextStrings.Current` translates what they say.
+  their state. What they say follows the interface language; a message such as `Fuju.RichText.Bold` in the
+  application's string table changes one of the texts and `RichTextStrings.Current` all of them
+  ([localisation](https://github.com/eimsound/Fuju/blob/main/docs/guide/localisation.md)).
 - **Colours and sizes** follow Fluent's tokens (`RichTextTokens`), in light, dark and high contrast; text and layout
   mirror in right-to-left interfaces and each paragraph takes the direction of its text.

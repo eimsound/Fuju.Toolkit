@@ -24,7 +24,9 @@ provider, no key and no network code of its own. It is Native AOT and trim safe.
 - **Markers** are Fuju nodes at geographic positions, in the Tab order. `QueryFeatures` returns the features under a
   point.
 - **Accessible.** The map is a region with zoom and reset-bearing actions, and announces where it settled, politely, after
-  the user moves it.
+  the user moves it. What it says follows the interface language and its numbers the region; a message such as
+  `Fuju.Maps.ZoomIn` in the application's string table changes one of its texts and `MapStrings.Current` all of them
+  ([localisation](https://github.com/eimsound/Fuju/blob/main/docs/guide/localisation.md)).
 
 ## Installing
 

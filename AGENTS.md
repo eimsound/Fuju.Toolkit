@@ -52,6 +52,12 @@ For a component `Fuju.<X>` (here `Fuju.Charts`, namespace `Fuju.Charts`):
    example. Links in it are absolute (nuget.org does not resolve relative ones). The package cannot be made without it.
 3. **The code** in `src/Fuju.Charts/`, under namespace `Fuju.Charts`, following the rules above and Fuju's
    `docs/skills/fuju-ui/`. Public members have documentation comments (a missing one is an error).
+   A component's own words, shown or read by a screen reader, are messages in `src/Fuju.Charts/Strings/en.json` with a
+   file for each language of Fuju's controls beside it. `src/Directory.Build.props` generates the internal
+   `ComponentText` from them, and `src/Shared/ComponentStrings.cs` gives the public `ChartStrings` its `Current` and
+   `UseLocale()`. A word Fuju's `ControlStrings` has is read from there. Text is read inside a binding or a semantic
+   description so that it follows a change of language, and numbers and dates are written with `UiLocale`, not the
+   thread's culture. A test switches the language and sees the text follow.
 4. **The tests**: `tests/Fuju.Charts.Tests/Fuju.Charts.Tests.csproj` is one line, `<Project Sdk="MSTest.Sdk" />`;
    the tests mount the component with `UITest.Mount(() => new Chart(...))` (see [Testing](#testing)).
 5. **The gallery page**: `samples/Gallery/Pages/ChartsPage.cs`, a `static Node Content()` showing the component in the

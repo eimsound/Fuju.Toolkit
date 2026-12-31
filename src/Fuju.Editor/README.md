@@ -104,7 +104,8 @@ public sealed partial class Scratch : Component
   comparison below takes both, its switch as the property `FontLigatures`.
 - **Accessibility**: a multi-line text input with its selection, read-only when it is, and its text line by line as
   it is shown (the lines near the view and the caret's, in a document of any length), which screen readers read by
-  character, word and line; give it a name with `.AccessibleName(...)`. `EditorStrings.Current` translates what it says.
+  character, word and line; give it a name with `.AccessibleName(...)`. See
+  [Localisation](#localisation) for the words it uses.
 - **Look**: the text is laid out as Fuju's text boxes lay theirs out (font fallback, grapheme clusters, right-to-left
   runs kept in order inside a line), in the system's monospaced family (`EditorTokens.Text`, the core's code style),
   with full-width punctuation at its full width so that columns line up, and every colour is a token (`EditorTokens`): Fluent's text box for the surface and Visual Studio Code's light and
@@ -142,7 +143,7 @@ comparison.GoToChange(0);
   other revision stay out of the clipboard. **Ctrl+A** (**Cmd+A**) selects the active revision.
 - `IsOriginal` identifies the active side. `Selection` and `Select(original, anchor, caret)` use UTF-16 offsets in
   that side's text with line endings normalised to `\n`. Assistive technology reads the active revision and its
-  change annotations. Set the wording through `EditorStrings.Current`.
+  change annotations.
 
 To use a comparison computed elsewhere, supply the complete list of changes in order. Each `DiffHunk` gives the
 original start and count, then the modified start and count. The example below groups the replacement and addition
@@ -159,3 +160,13 @@ one side. Lines outside the ranges must match, or the factory throws `ArgumentEx
 the comparison is a patience diff: lines that occur once in both texts anchor it, and repeated lines such as blank
 lines and braces are matched only between neighbouring anchors. The resulting edits may differ from a shortest edit
 script.
+
+## Localisation
+
+The find bar, the menus, the messages and what a screen reader says come in 40 languages and follow the interface
+language, in an editor already on screen too; the counts are in the region's digits. To change one text, name it
+`Fuju.Editor.` and its `EditorStrings` property in the application's string table, for example
+`{ "Fuju.Editor.RoleDescription": "Query editor" }`. To replace all of them, in every language, set
+`EditorStrings.Current`; `EditorStrings.UseLocale()` goes back to the translations. The menus' usual commands and the
+severity of a diagnostic are Fuju's own words (`Controls.Copy`). See
+[Fuju's localisation guide](https://github.com/eimsound/Fuju/blob/main/docs/guide/localisation.md).

@@ -52,6 +52,7 @@ public sealed partial class Inbox : Component
   sideways; the sideways directions follow right-to-left layout.
 - **The state**: `State` (tracked) and `.OnRefreshStateChanged(...)`: `Idle`, `Peeking`, `Interacting`, `Pending`,
   `Refreshing`, as WinUI's.
-- **Accessibility**: a group that offers a "Refresh" action and is busy while it refreshes; `PullToRefreshStrings.Current`
-  translates the action's name.
+- **Accessibility**: a group that offers a "Refresh" action and is busy while it refreshes. The
+  action's name follows the interface language; `Fuju.PullToRefresh.Refresh` in the application's string table, or
+  `PullToRefreshStrings.Current`, changes it ([localisation](https://github.com/eimsound/Fuju/blob/main/docs/guide/localisation.md)).
 - **Colours** follow `PullToRefreshTokens`, in light, dark and high contrast.

@@ -80,7 +80,7 @@ Each method returns the view, and is called before the view is shown:
 | `Images(Func<string, string, Node?>)` | Makes the node for an image, given its address and description, for example `Image(ImageSource.FromUri(new Uri(url))).Width(320)`. Returning `null` shows the description. Without it, every image is shown as its description. |
 | `Render<TBlock>(Func<TBlock, Node?>)` | Shows blocks of one kind (`CodeBlock`, `Table`, `Paragraph`...) with a node of your own, such as a chart for a code block that describes one; returning `null` shows the block as the view would. |
 | `HighlightCode(ICodeHighlighter)` | Colours the code in code blocks. See [Highlighting code](#highlighting-code). |
-| `CopyLabel(string)` | The label of a code block's copy button; "Copy" by default. |
+| `CopyLabel(string)` | The label of a code block's copy button. By default it is Fuju's own "Copy", in the interface language. |
 | `Reveal(TextEffect)`, `Pacing(MarkdownPacing)` | See [Streaming an answer](#streaming-an-answer). |
 
 Toggling a task in the text:

@@ -75,8 +75,27 @@ their new values (at once where the system asks for reduced motion). Give each c
 | `DataTable` | A chart's data as a table, standing on its own. |
 
 Modifiers: `.Stacked()`, `.Area()`, `.Markers()`, `.ValueLabels()`, `.EndLabels()`, `.Legend()`, `.TableToggle()`,
-`.Format(...)`, `.AxisTitles(x, value)`, `.ReferenceLine(name, value)`. The words charts show and read out are in
-`ChartStrings.Current`, which an application replaces to translate them; the colours are `ChartTokens`.
+`.Format(...)`, `.AxisTitles(x, value)`, `.ReferenceLine(name, value)`. The colours are `ChartTokens`.
+
+## Localisation
+
+The words charts show and read out come in 40 languages and follow the interface language, in charts already on
+screen too. The numbers and dates they write follow the region: 12,900 is `12.9K` on an American axis and `1.3万` on a
+Chinese one, and a table in Germany reads `2.500,5`. A chart with a format of its own can take the locale to do the same:
+
+```csharp
+ColumnChart(sales).Format((value, locale) => value.ToString("N1", locale.Numbers) + " t")
+```
+
+To change one of the words, name it `Fuju.Charts.` and its `ChartStrings` property in the application's string table:
+
+```json
+{ "Fuju.Charts.Table": "Figures" }
+```
+
+To replace all of them, in every language, set `ChartStrings.Current`; `ChartStrings.UseLocale()` goes back to the
+translations. `FujuControlLanguages` in the application's project says which languages a trimmed publication keeps. See
+[Fuju's localisation guide](https://github.com/eimsound/Fuju/blob/main/docs/guide/localisation.md).
 
 The source, and the other components for Fuju, are in
 [eimsound/Fuju.Toolkit](https://github.com/eimsound/Fuju.Toolkit).

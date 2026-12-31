@@ -46,6 +46,15 @@ components it uses. The components are:
 
 **Status:** All listed components are in the Gallery.
 
+## Languages
+
+The components that have words of their own, shown or read by a screen reader, come with them in the 40 languages of
+Fuju's controls. They follow the language and region of the application, the window or the part of it they are in, and
+change with it. An application rewords one with a message named after the component, such as `Fuju.Charts.Table`,
+in its own string table, and keeps only the languages it needs with `FujuControlLanguages`, as for Fuju's controls: see
+[Fuju's localisation guide](https://github.com/eimsound/Fuju/blob/main/docs/guide/localisation.md). The Gallery has a choice of
+language and region above its list of pages.
+
 ## Building and testing
 
 With the .NET SDK of `global.json`, on macOS, Windows or Linux:

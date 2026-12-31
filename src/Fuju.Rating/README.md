@@ -35,6 +35,8 @@ public sealed partial class Review : Component
   is set, the first key sets `.InitialSetValue(...)` (1 by default).
 - **Read-only**: `.ReadOnly()`, or `Rating(value)` for a rating that is only shown.
 - **Accessibility**: a slider described as "Rating Slider", read as "Rating, 3 of 5"; give it a name with
-  `.AccessibleName(...)`. `RatingStrings.Current` translates what it reads.
+  `.AccessibleName(...)`. What it reads follows the interface language, its numbers the region; a
+  message such as `Fuju.Rating.RoleDescription` in the application's string table changes one of its texts and
+  `RatingStrings.Current` all of them ([localisation](https://github.com/eimsound/Fuju/blob/main/docs/guide/localisation.md)).
 - **Colours** follow Fluent's tokens (`RatingTokens`), in light, dark and high contrast, and it mirrors in right-to-left
   layout.

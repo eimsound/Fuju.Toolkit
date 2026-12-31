@@ -46,6 +46,7 @@ public sealed partial class Album : Component
 - **Orientation and direction**: `FlipView(..., Orientation.Vertical)` stacks the items; in right-to-left layout the
   horizontal one mirrors, its left and right arrows included.
 - **Accessibility**: a list box described as "flip view" whose one option is the item shown, with its position among
-  the items; the buttons are "Previous" and "Next". Give it a name with `.AccessibleName(...)`; `FlipViewStrings.Current`
-  and Fuju's `ControlStrings.Current` translate what it reads.
+  the items; the buttons are "Previous" and "Next". Give it a name with `.AccessibleName(...)`; What
+  it reads follows the interface language; `Fuju.FlipView.RoleDescription` in the application's string table, or
+  `FlipViewStrings.Current`, changes it ([localisation](https://github.com/eimsound/Fuju/blob/main/docs/guide/localisation.md)).
 - **Colours** follow Fluent's tokens (`FlipViewTokens`), in light, dark and high contrast.
