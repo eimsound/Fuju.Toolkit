@@ -181,6 +181,49 @@ public sealed class FlipViewTests
     }
 
     [TestMethod]
+    public void LettingGoSelectsTheItemInTheReleaseItselfWithoutAFrameBetween()
+    {
+        Signal<int> index = new(0);
+        using UITest ui = MountFlipView(index);
+
+        ui.Window.Move(Centre);
+        ui.Window.Down(Centre);
+        ui.Window.Move(new Point(Centre.X - 60, Centre.Y));
+        ui.Window.Move(new Point(Centre.X - 150, Centre.Y));
+        ui.Window.Up(new Point(Centre.X - 150, Centre.Y));
+        Assert.AreEqual(1, index.Value, "A drag.");
+        Assert.AreEqual(1, Flip(ui).SelectedIndex);
+        ui.RunAnimations();
+        Assert.AreEqual(new Point(0, 0), ItemPosition(ui, 1));
+
+        Swipe(ui, 0);
+        Assert.AreEqual(2, index.Value, "A trackpad's swipe.");
+        ui.RunAnimations();
+        Assert.AreEqual(new Point(0, 0), ItemPosition(ui, 2));
+    }
+
+    [TestMethod]
+    public void AFlipViewRemovedDuringADragSelectsNothing()
+    {
+        Signal<int> index = new(0);
+        Signal<bool> shown = new(true);
+        using UITest ui = UITest.Mount(() => Column(Show(() => shown.Value, () => FlipViewUI.FlipView(
+                () => new[] { 0, 1, 2 }, () => index.Value, i => index.Value = i, static n => Text($"Item {n}"))
+            .Width(Width).Height(Height).TestId("flip"))).Padding(Inset), new Size(300, 200));
+
+        ui.Window.Move(Centre);
+        ui.Window.Down(Centre);
+        ui.Window.Move(new Point(Centre.X - 60, Centre.Y));
+        ui.Window.Move(new Point(Centre.X - 150, Centre.Y));
+        ui.RunUntilIdle();
+        shown.Value = false;
+        ui.RunUntilIdle();
+        ui.Window.Up(new Point(Centre.X - 150, Centre.Y));
+        ui.RunUntilIdle();
+        Assert.AreEqual(0, index.Value);
+    }
+
+    [TestMethod]
     public void AFingerSwipesAndHidesTheButtons()
     {
         Signal<int> index = new(0);

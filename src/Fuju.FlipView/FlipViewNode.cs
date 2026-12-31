@@ -65,7 +65,7 @@ public sealed class FlipViewNode : Layout, IAnimator
     private float _gestureOffset;
     private float _gestureDistance; // Towards the next item, in logical pixels.
     private float _velocity; // Along the axis towards the next item, a second: the drag's own (DragEventArgs.Velocity).
-    private bool _releasePending;
+    private bool _dragCancelled; // Settled at the next frame, if the flip view is still there: a node that is removed cancels its drag too.
     private ScrollClaim _scrollClaim;
 
     private int _wheelPending;
@@ -200,7 +200,7 @@ public sealed class FlipViewNode : Layout, IAnimator
         }
 
         int index = Coerce(Reactive.Untracked(_selectedIndex));
-        bool inGesture = _gesture != Gesture.None || _releasePending;
+        bool inGesture = _gesture != Gesture.None || _dragCancelled;
         EndGestureNow(); // A drag or swipe over items that changed ends where it is: the items settle on the index.
         if (index != _selected || _hosts.Count == 0 || inGesture)
         {
@@ -381,11 +381,8 @@ public sealed class FlipViewNode : Layout, IAnimator
     /// <inheritdoc/>
     bool IAnimator.Tick(TimeSpan now, bool reduceMotion)
     {
-        if (_releasePending)
-        {
-            _releasePending = false;
-            FinishGesture(now);
-        }
+        if (_dragCancelled)
+            EndGesture();
 
         if (_wheelPending != 0)
             Wheel(now);
@@ -422,7 +419,7 @@ public sealed class FlipViewNode : Layout, IAnimator
     {
         WindowHost?.Clock.Remove(this);
         WindowHost?.CancelWake(this);
-        _releasePending = _tweenPending = _restartButtonsTimer = false;
+        _dragCancelled = _tweenPending = _restartButtonsTimer = false;
         _wheelPending = 0;
         _gesture = Gesture.None;
         _track.SnapTo(new Vector4(Math.Max(_selected, 0), 0, 0, 0));
@@ -625,7 +622,9 @@ public sealed class FlipViewNode : Layout, IAnimator
                 break;
             case DragPhase.Cancelled when _gesture == Gesture.Drag:
                 _velocity = 0;
-                EndGesture();
+                _gesture = Gesture.None;
+                _dragCancelled = true;
+                WindowHost?.Clock.Add(this);
                 break;
         }
     }
@@ -726,9 +725,8 @@ public sealed class FlipViewNode : Layout, IAnimator
         if (_count < 2 || _selected < 0 || _gesture != Gesture.None)
             return false;
         _gesture = gesture;
-        _tweenPending = false;
+        _dragCancelled = _tweenPending = false;
         _track.Stop();
-        _releasePending = false;
         _gestureIndex = _selected;
         _gestureOffset = _offset;
         _gestureDistance = 0;
@@ -748,22 +746,17 @@ public sealed class FlipViewNode : Layout, IAnimator
         SetOffset(Math.Clamp(_gestureOffset + (distance / _extent), low, high));
     }
 
-    private void EndGesture()
-    {
-        _gesture = Gesture.None;
-        _releasePending = true; // Settled at the next frame, whose time says whether the pointer was still moving.
-        WindowHost?.Clock.Add(this);
-    }
-
     /// <summary>A gesture was taken over by a change of the selected index from outside.</summary>
     private void EndGestureNow()
     {
         _gesture = Gesture.None;
-        _releasePending = false;
+        _dragCancelled = false;
     }
 
-    private void FinishGesture(TimeSpan now)
+    /// <summary>The pointer or the fingers let go: selects the item the gesture's speed or position asks for, and settles on it.</summary>
+    private void EndGesture()
     {
+        EndGestureNow();
         float velocity = _velocity;
         int target = MathF.Abs(velocity) >= FlickVelocity
             ? (int)(velocity > 0 ? MathF.Ceiling(_offset) : MathF.Floor(_offset))
