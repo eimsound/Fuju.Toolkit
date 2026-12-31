@@ -35,6 +35,7 @@ public sealed partial class DiffEditorNode : Layout
     private Side _active;
     private DiffRows _rows;
     private bool _inline;
+    private bool _fontLigatures;
     private RevealTarget _reveal;
     private float _height = 20;
     private float _width;
@@ -78,6 +79,23 @@ public sealed partial class DiffEditorNode : Layout
             _inline = value;
             _rows = BuildRows();
             Reveal();
+        }
+    }
+
+    /// <summary>
+    /// Whether the font's ligatures and contextual alternates show, such as an arrow for <c>=></c> in a font made for code;
+    /// off by default, so that every character keeps its own shape. The core's <c>.FontFeatures(...)</c> on the editor sets
+    /// single features, these among them, and wins over this.
+    /// </summary>
+    public bool FontLigatures
+    {
+        get => _fontLigatures;
+        set
+        {
+            if (_fontLigatures == value)
+                return;
+            _fontLigatures = value;
+            OnInheritedTextChanged();
         }
     }
 
@@ -159,6 +177,15 @@ public sealed partial class DiffEditorNode : Layout
     }
 
     /// <inheritdoc/>
+    protected override void OnInheritedTextChanged()
+    {
+        base.OnInheritedTextChanged();
+        _style = null; // The features it was resolved with may have changed.
+        _surface.Relayout();
+        _surface.InvalidatePaint();
+    }
+
+    /// <inheritdoc/>
     protected override Size Arrange(LayoutChildren children, Constraints constraints)
     {
         Size size = constraints.Constrain(new Size(
@@ -215,7 +242,7 @@ public sealed partial class DiffEditorNode : Layout
             if (_style != style)
             {
                 _style = style;
-                EditorMetrics.Apply(system, style, _original.Text, _modified.Text);
+                EditorMetrics.Apply(system, style, EditorMetrics.Features(this, system, style, _fontLigatures), _original.Text, _modified.Text);
                 _height = _original.Text.LineHeight;
                 _original.Text.Clear();
                 _modified.Text.Clear();

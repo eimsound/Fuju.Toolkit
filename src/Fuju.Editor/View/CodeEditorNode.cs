@@ -32,6 +32,7 @@ public sealed partial class CodeEditorNode : Layout
     private Action<string>? _setBoundText;
     private string? _pushedText;
     private bool _wordWrap;
+    private bool _fontLigatures;
     private bool _lineNumbers = true;
     private bool _highlightCurrentLine = true;
     private TextStyle? _style;
@@ -146,6 +147,23 @@ public sealed partial class CodeEditorNode : Layout
             if (value)
                 _scroll.ScrollTo(0, _scroll.ScrollOffset.Y);
             InvalidateText();
+        }
+    }
+
+    /// <summary>
+    /// Whether the font's ligatures and contextual alternates show, such as an arrow for <c>=></c> in a font made for code;
+    /// off by default, so that every character keeps its own shape. The core's <c>.FontFeatures(...)</c> on the editor sets
+    /// single features, these among them, and wins over this.
+    /// </summary>
+    public bool FontLigatures
+    {
+        get => _fontLigatures;
+        set
+        {
+            if (_fontLigatures == value)
+                return;
+            _fontLigatures = value;
+            OnInheritedTextChanged();
         }
     }
 
@@ -373,12 +391,24 @@ public sealed partial class CodeEditorNode : Layout
         if (_style is { } current && current == style)
             return false;
         _style = style;
-        (_ascent, _descent) = EditorMetrics.Apply(host.TextSystem, style, _text);
+        FontFeatures? features = host.TextSystem is { } shaping ? EditorMetrics.Features(this, shaping, style, _fontLigatures) : null;
+        (_ascent, _descent) = EditorMetrics.Apply(host.TextSystem, style, features, _text);
         _lineHeight = _text.LineHeight;
         if (_text.TextSystem is { } system)
             _gutter.ShapeDigits(system, _text.Font, _text.Size);
         InvalidateText();
         return true;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnInheritedTextChanged()
+    {
+        base.OnInheritedTextChanged();
+        if (!IsMounted)
+            return;
+        _style = null; // The features it was resolved with may have changed.
+        UpdateMetrics();
+        InvalidateLayout();
     }
 
     /// <summary>Called by the surface as it paints in a theme: a new text style (the theme changed) lays the text out again.</summary>

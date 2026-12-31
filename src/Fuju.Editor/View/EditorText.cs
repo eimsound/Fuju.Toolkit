@@ -34,6 +34,9 @@ internal sealed class EditorText
 
     public float Size { get; set; } = 14;
 
+    /// <summary>The OpenType features the text is shaped with.</summary>
+    public FontFeatures? Features { get; set; }
+
     /// <summary>A space's advance: the unit of tab stops and of the room kept after the widest line.</summary>
     public float SpaceAdvance { get; set; } = 7;
 
@@ -126,6 +129,7 @@ internal sealed class EditorText
         bool wrap = float.IsFinite(WrapWidth);
         var options = new TextLayoutOptions(Font, Size)
         {
+            Features = Features,
             Direction = TextDirection.LeftToRight, // Code reads left to right; a line of right-to-left text keeps its runs' order inside.
             MaxWidth = wrap ? WrapWidth : float.PositiveInfinity,
             Wrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,

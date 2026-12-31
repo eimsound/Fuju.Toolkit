@@ -36,6 +36,7 @@ internal sealed partial class EditorDemo : Component
     [State] public partial bool WrapLines { get; set; }
     [State] public partial bool LineNumbers { get; set; } = true;
     [State] public partial bool Spaces { get; set; } = true;
+    [State] public partial bool Ligatures { get; set; }
     [State] public partial bool ReadOnly { get; set; }
 
     private CodeDocument DocumentFor(string choice)
@@ -66,6 +67,7 @@ internal sealed partial class EditorDemo : Component
                 ToggleSwitch("Word wrap", () => WrapLines, v => WrapLines = v),
                 ToggleSwitch("Line numbers", () => LineNumbers, v => LineNumbers = v),
                 ToggleSwitch("Indent with spaces", () => Spaces, v => Spaces = v),
+                ToggleSwitch("Font ligatures", () => Ligatures, v => Ligatures = v),
                 ToggleSwitch("Read-only", () => ReadOnly, v => ReadOnly = v)
             ).Gap(24, 12),
             EditorUI.CodeEditor(DocumentFor("C#"))
@@ -75,6 +77,7 @@ internal sealed partial class EditorDemo : Component
                 .InsertSpaces(() => Spaces)
                 .WordWrap(() => WrapLines)
                 .LineNumbers(() => LineNumbers)
+                .FontLigatures(() => Ligatures)
                 .ReadOnly(() => ReadOnly)
                 .AccessibleName("Code")
                 .TestId("editor")

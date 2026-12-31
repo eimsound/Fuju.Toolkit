@@ -93,7 +93,11 @@ public sealed partial class Scratch : Component
   `Page Down` and their word and selection forms do as in Windows' text boxes. The pointer selects (a click, a double
   click for a word, a triple click for a line, `Shift+click` to extend, a drag).
 - **Options**: `.Language(...)`, `.TabSize(...)`, `.InsertSpaces(...)`, `.WordWrap()`, `.LineNumbers(...)`,
-  `.HighlightCurrentLine(...)`, `.ReadOnly()`, each also taking a function to follow.
+  `.FontLigatures()`, `.ReadOnly()`, each also taking a function to follow, and `.HighlightCurrentLine(...)`.
+- **Font features**: a font's ligatures and contextual alternates (an arrow for `=>`) are off, as in Visual Studio Code,
+  until `.FontLigatures()` shows them. Any other OpenType feature is set with Fuju's own modifier on the editor or
+  around it, and wins over the switch: `.FontFeatures(FontFeatures.SlashedZero + FontFeatures.StylisticSet(2))`. The
+  comparison below takes both, its switch as the property `FontLigatures`.
 - **Accessibility**: a multi-line text input with its selection, read-only when it is, and its text line by line as
   it is shown (the lines near the view and the caret's, in a document of any length), which screen readers read by
   character, word and line; give it a name with `.AccessibleName(...)`. `EditorStrings.Current` translates what it says.

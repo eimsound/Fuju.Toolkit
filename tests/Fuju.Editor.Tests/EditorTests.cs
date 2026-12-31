@@ -5,6 +5,7 @@ using Fuju.Input;
 using Fuju.Platform;
 using Fuju.Testing;
 using Fuju.Theming;
+using Fuju.Typography;
 using static Fuju.Editor.EditorUI;
 
 namespace Fuju.Editor.Tests;
@@ -34,6 +35,58 @@ public sealed class EditorTests
             ui.Focus(editor!);
             script(ui, editor!);
         }, options: options);
+    }
+
+    [TestMethod]
+    public void LigaturesAreOffUnlessAskedForAndOtherFeaturesReachTheText()
+    {
+        var system = new TestTextSystem { Runs = [] };
+        var ligatures = new Signal<bool>(false);
+        DiffEditorNode? diff = null;
+        TestApp.Run(() => UI.Column(
+            CodeEditor(new CodeDocument("a => b")).FontLigatures(() => ligatures.Value).Height(100),
+            (diff = DiffEditor("a => b", "a => c")).Height(100)).FontFeatures(FontFeatures.StylisticSet(2)), ui =>
+        {
+            Check(liga: 0, calt: 0, ss02: 1);
+            system.Runs.Clear();
+            ligatures.Value = true;
+            diff!.FontLigatures = true;
+            ui.RunUntilIdle();
+            Check(liga: -1, calt: -1, ss02: 1);
+        }, options: new TestOptions { TextSystem = system });
+
+        void Check(int liga, int calt, int ss02)
+        {
+            // The texts' runs: the gutter shapes its ten digits in features of their own.
+            int runs = 0;
+            foreach (ShapingRun run in system.Runs)
+            {
+                if (run.Length is < 3 or 10)
+                    continue;
+                runs++;
+                FontFeatures features = run.Features ?? FontFeatures.Empty;
+                Assert.AreEqual((liga, calt, ss02), (features.ValueOf("liga"), features.ValueOf("calt"), features.ValueOf("ss02")));
+            }
+
+            Assert.IsGreaterThanOrEqualTo(2, runs);
+        }
+    }
+
+    [TestMethod]
+    public void FeaturesOnTheEditorWinOverItsSwitchOneByOne()
+    {
+        var system = new TestTextSystem { Runs = [] };
+        CodeEditorNode? editor = null;
+        TestApp.Run(() => editor = CodeEditor(new CodeDocument("a => b")).FontFeatures(FontFeatures.Of("calt")), ui =>
+        {
+            ShapingRun run = system.Runs.Last(r => r.Length is >= 3 and not 10);
+            Assert.AreEqual((0, 1), (run.Features!.ValueOf("liga"), run.Features.ValueOf("calt")));
+            system.Runs.Clear();
+            editor!.FontFeatures(FontFeatures.SlashedZero);
+            ui.RunUntilIdle();
+            run = system.Runs.Last(r => r.Length is >= 3 and not 10);
+            Assert.AreEqual((0, 1), (run.Features!.ValueOf("liga"), run.Features.ValueOf("zero")));
+        }, options: new TestOptions { TextSystem = system });
     }
 
     [TestMethod]

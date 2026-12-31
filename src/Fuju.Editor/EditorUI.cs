@@ -110,6 +110,26 @@ public static partial class EditorUI
         return editor;
     }
 
+    /// <summary>
+    /// Sets whether the font's ligatures and contextual alternates show (off by default). Single OpenType features, a
+    /// stylistic set or a slashed zero, are set with the core's <c>.FontFeatures(...)</c> on the editor or around it.
+    /// </summary>
+    public static CodeEditorNode FontLigatures(this CodeEditorNode editor, bool show = true)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        editor.FontLigatures = show;
+        return editor;
+    }
+
+    /// <summary>Sets whether the font's ligatures and contextual alternates show from a function, following it.</summary>
+    public static CodeEditorNode FontLigatures(this CodeEditorNode editor, Func<bool> show)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        ArgumentNullException.ThrowIfNull(show);
+        Binding<bool>.Start(editor, show, static (node, value) => ((CodeEditorNode)node).FontLigatures = value);
+        return editor;
+    }
+
     /// <summary>Sets whether the gutter shows line numbers (on by default).</summary>
     public static CodeEditorNode LineNumbers(this CodeEditorNode editor, bool show = true)
     {

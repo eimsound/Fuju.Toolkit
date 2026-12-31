@@ -2,10 +2,23 @@ using Fuju.Typography;
 
 namespace Fuju.Editor;
 
-/// <summary>Resolves the code font once for the documents sharing an editor's rows.</summary>
+/// <summary>Resolves the code font and its features once for the documents sharing an editor's rows.</summary>
 internal static class EditorMetrics
 {
-    public static (float Ascent, float Descent) Apply(ITextSystem? system, TextStyle style, EditorText text, EditorText? other = null)
+    /// <summary>
+    /// The OpenType features the text of an editor is shaped with: no ligatures unless the editor shows them, then the
+    /// text style's settings, then those of the editor's own <c>.FontFeatures(...)</c> and of the nodes around it, a later
+    /// setting of a feature winning.
+    /// </summary>
+    /// <remarks>
+    /// Source: Visual Studio Code's <c>editor.fontLigatures</c>, false by default, which shapes with <c>"liga" off, "calt"
+    /// off</c>, and takes any <c>font-feature-settings</c> value as well (FontLigatures in
+    /// https://github.com/microsoft/vscode/blob/main/src/vs/editor/common/config/editorOptions.ts).
+    /// </remarks>
+    public static FontFeatures Features(Node editor, ITextSystem system, TextStyle style, bool ligatures) =>
+        (ligatures ? FontFeatures.Empty : FontFeatures.NoLigatures).With(style.Features).With(editor.ResolveInheritedFont(system).Features);
+
+    public static (float Ascent, float Descent) Apply(ITextSystem? system, TextStyle style, FontFeatures? features, EditorText text, EditorText? other = null)
     {
         float size = style.Size > 0 ? style.Size : 14;
         // Ours: approximate a monospaced cell and baseline until the window has a text system.
@@ -45,6 +58,7 @@ internal static class EditorMetrics
             target.TextSystem = system;
             target.Font = font;
             target.Size = size;
+            target.Features = features;
             target.SpaceAdvance = space;
             target.LineHeight = height;
         }
