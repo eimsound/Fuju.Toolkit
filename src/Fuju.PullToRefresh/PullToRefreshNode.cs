@@ -87,7 +87,7 @@ public sealed class PullToRefreshNode : Layout, IAnimator
         ApplyDrag();
         Effect.Start(SyncPeek); // The list's own pull past its start, which shows Peeking.
 
-        this.OnKeyDown(OnKey).AccessibleAction(PullToRefreshStrings.Current.Refresh, RequestRefresh);
+        this.OnKeyDown(OnKey).AccessibleAction(static () => PullToRefreshStrings.Current.Refresh, RequestRefresh);
     }
 
     private enum Gesture : byte

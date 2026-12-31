@@ -575,4 +575,17 @@ public sealed class PullToRefreshTests
 
         return false;
     }
+
+    [TestMethod]
+    public void TheRefreshActionFollowsTheLanguage()
+    {
+        var locale = new Signal<UiLocale>(new UiLocale("en"));
+        int refreshes = 0;
+        using UITest ui = UITest.Mount(() => Column(PullToRefreshUI.PullToRefresh(ScrollView(Text("Mail")), _ => refreshes++)
+            .AccessibleName("Messages")).Provide(UiLocale.Key, locale));
+        locale.Value = new UiLocale("ja");
+        ui.RunUntilIdle();
+        Assert.IsTrue(ui.PerformAccessibilityAction(ui.FindAccessible(SemanticRole.Group, "Messages"), "更新"));
+        Assert.AreEqual(1, refreshes);
+    }
 }
