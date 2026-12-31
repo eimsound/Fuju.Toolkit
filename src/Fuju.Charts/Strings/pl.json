@@ -1,0 +1,35 @@
+{
+  "LineChart": "Wykres liniowy",
+  "ColumnChart": "Wykres kolumnowy",
+  "BarChart": "Wykres słupkowy",
+  "ScatterChart": "Wykres punktowy",
+  "SegmentedBar": "Pasek podzielony na segmenty",
+  "Sparkline": "Wykres przebiegu w czasie",
+  "Summary": {
+    "one": "{number} seria: {names}.",
+    "few": "{number} serie: {names}.",
+    "other": "{number} serii: {names}."
+  },
+  "PartsSummary": {
+    "one": "{number} część: {names}. Razem {total}.",
+    "few": "{number} części: {names}. Razem {total}.",
+    "other": "{number} części: {names}. Razem {total}."
+  },
+  "Range": "Od {first} do {last}.",
+  "ValueRange": "Wartości od {least} do {greatest}.",
+  "Missing": "Brak wartości",
+  "Table": "Tabela",
+  "CategoryHeader": "Kategoria",
+  "AmountHeader": "Ilość",
+  "ShareHeader": "Udział",
+  "SeriesHeader": "Seria",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number}%",
+  "CompactUnits": "3: tys.|6: mln|9: mld|12: bln"
+}

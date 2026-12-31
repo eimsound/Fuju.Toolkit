@@ -45,14 +45,14 @@ internal static class ChartScale
     /// Ticks at round steps (1, 2 or 5 times a power of ten) covering <paramref name="low"/> to <paramref name="high"/>
     /// in at most <paramref name="maxIntervals"/> intervals; the axis spans from the first tick to the last.
     /// </summary>
-    public static AxisTicks Linear(double low, double high, int maxIntervals, ChartStrings strings)
+    public static AxisTicks Linear(double low, double high, int maxIntervals, ChartStrings strings, UiLocale locale)
     {
         (double min, double max, double step) = Nice(low, high, maxIntervals);
         int count = (int)Math.Round((max - min) / step) + 1;
         double[] values = new double[count];
         for (int i = 0; i < count; i++)
             values[i] = Clean(min + (i * step), step);
-        return new AxisTicks(values[0], values[^1], values, Labels(values, step, strings));
+        return new AxisTicks(values[0], values[^1], values, Labels(values, step, strings, locale));
     }
 
     /// <summary>The round range and step that hold a range in at most a number of intervals.</summary>
@@ -115,55 +115,60 @@ internal static class ChartScale
     }
 
     /// <summary>
-    /// The labels of ticks a step apart: in full with digit grouping while every tick is under 10,000; otherwise every
-    /// one compact in the unit of the largest (10K, 20K; 1.5M, 2M), so that the axis reads in one style.
+    /// The labels of ticks a step apart: in full with digit grouping while every tick is under 10,000, or the language
+    /// has no unit for the largest; otherwise every one compact in the unit of the largest (10K, 20K; 1.5M, 2M), so that
+    /// the axis reads in one style.
     /// </summary>
-    public static string[] Labels(ReadOnlySpan<double> values, double step, ChartStrings strings)
+    public static string[] Labels(ReadOnlySpan<double> values, double step, ChartStrings strings, UiLocale locale)
     {
         double largest = 0;
         foreach (double v in values)
             largest = Math.Max(largest, Math.Abs(v));
         string[] labels = new string[values.Length];
-        CultureInfo culture = CultureInfo.CurrentCulture;
-        if (largest < CompactFrom)
+        if (largest < CompactFrom || UnitOf(largest, strings) is not { } unit)
         {
             string format = "N" + Decimals(step).ToString(CultureInfo.InvariantCulture);
             for (int i = 0; i < labels.Length; i++)
-                labels[i] = values[i].ToString(format, culture);
+                labels[i] = locale.Number(values[i], format);
             return labels;
         }
 
-        int unit = CompactUnit(largest);
-        double divisor = Math.Pow(1000, unit + 1);
-        string compactFormat = "N" + Decimals(step / divisor).ToString(CultureInfo.InvariantCulture);
-        string suffix = Suffix(strings, unit);
+        string compactFormat = "N" + Decimals(step / unit.Size).ToString(CultureInfo.InvariantCulture);
         for (int i = 0; i < labels.Length; i++)
-            labels[i] = values[i] == 0 ? 0.0.ToString("N0", culture) : (values[i] / divisor).ToString(compactFormat, culture) + suffix;
+            labels[i] = values[i] == 0 ? locale.Number(0, "N0") : locale.Number(values[i] / unit.Size, compactFormat) + unit.SuffixOf(values[i] / unit.Size, locale);
         return labels;
     }
 
     /// <summary>A value in full (<c>1,284</c>, <c>3.25</c>): digit grouping and at most two decimals.</summary>
-    public static string Full(double value) =>
-        double.IsNaN(value) ? "" : value.ToString("#,0.##", CultureInfo.CurrentCulture);
+    public static string Full(double value, UiLocale locale) =>
+        double.IsNaN(value) ? "" : locale.Number(value, "#,0.##");
 
     /// <summary>A value as the method's figures read it: in full under 10,000, compact above (<c>12.9K</c>, <c>4.2M</c>).</summary>
-    public static string Compact(double value, ChartStrings strings)
+    public static string Compact(double value, ChartStrings strings, UiLocale locale)
     {
         double magnitude = Math.Abs(value);
-        if (double.IsNaN(value) || magnitude < CompactFrom)
-            return Full(value);
-        int unit = CompactUnit(magnitude);
-        return (value / Math.Pow(1000, unit + 1)).ToString("#,0.#", CultureInfo.CurrentCulture) + Suffix(strings, unit);
+        if (double.IsNaN(value) || magnitude < CompactFrom || UnitOf(magnitude, strings) is not { } unit)
+            return Full(value, locale);
+        double number = Math.Round(value / unit.Size, 1, MidpointRounding.AwayFromZero);
+        return locale.Number(number, "#,0.#") + unit.SuffixOf(number, locale);
     }
 
     /// <summary>A share of a whole as a whole percentage (<c>46%</c>).</summary>
-    public static string Share(double share) => share.ToString("P0", CultureInfo.CurrentCulture);
+    public static string Share(double share, ChartStrings strings, UiLocale locale) =>
+        strings.FormatPercent(locale.Number(share * 100, "0"));
 
-    private static int CompactUnit(double magnitude) =>
-        magnitude >= 1e12 ? 3 : magnitude >= 1e9 ? 2 : magnitude >= 1e6 ? 1 : 0;
+    /// <summary>The largest unit a magnitude reaches, if any.</summary>
+    private static CompactUnit? UnitOf(double magnitude, ChartStrings strings)
+    {
+        CompactUnit[] units = strings.Units;
+        for (int i = units.Length - 1; i >= 0; i--)
+        {
+            if (magnitude >= units[i].From)
+                return units[i];
+        }
 
-    private static string Suffix(ChartStrings strings, int unit) =>
-        unit < strings.CompactSuffixes.Count ? strings.CompactSuffixes[unit] : "";
+        return null;
+    }
 
     /// <summary>How many decimals show a step exactly: none for 5, one for 0.5, two for 0.25.</summary>
     private static int Decimals(double step)
@@ -205,7 +210,7 @@ internal static class ChartScale
     /// Ticks on whole seconds, minutes, hours, days, months or years inside a range of days (as <see cref="ChartData.X"/>
     /// holds time), at most <paramref name="maxIntervals"/> + 1 of them; the axis spans the range itself.
     /// </summary>
-    public static AxisTicks Time(double low, double high, int maxIntervals)
+    public static AxisTicks Time(double low, double high, int maxIntervals, UiLocale locale)
     {
         if (!(high > low))
         {
@@ -226,7 +231,8 @@ internal static class ChartScale
         List<double> values = [];
         DateTime start = ToDate(low);
         DateTime end = ToDate(high);
-        DateTime t = Floor(start, unit, count);
+        DateTimeFormatInfo info = locale.Dates.Format;
+        DateTime t = Floor(start, unit, count, info.FirstDayOfWeek);
         while (t <= end && values.Count < 1000)
         {
             if (t >= start)
@@ -234,31 +240,29 @@ internal static class ChartScale
             t = Add(t, unit, count);
         }
 
-        string format = TimeFormat(unit);
+        string format = TimeFormat(unit, locale.Dates);
         string[] labels = new string[values.Count];
         for (int i = 0; i < labels.Length; i++)
-            labels[i] = ToDate(values[i]).ToString(format, CultureInfo.CurrentCulture);
+            labels[i] = locale.Dates.LocalizeDigits(ToDate(values[i]).ToString(format, info));
         return new AxisTicks(low, high, [.. values], labels);
     }
 
     /// <summary>A moment as the tooltip and the table read it: the short date, with the short time when it has one.</summary>
-    public static string TimeLabel(double days)
+    public static string TimeLabel(double days, UiLocale locale)
     {
         DateTime t = ToDate(days);
-        return t.TimeOfDay == TimeSpan.Zero
-            ? t.ToString("d", CultureInfo.CurrentCulture)
-            : t.ToString("g", CultureInfo.CurrentCulture);
+        return locale.Dates.LocalizeDigits(t.ToString(t.TimeOfDay == TimeSpan.Zero ? "d" : "g", locale.Dates.Format));
     }
 
     private static DateTime ToDate(double days) =>
         new((long)Math.Clamp(Math.Round(days * TimeSpan.TicksPerDay), DateTime.MinValue.Ticks, DateTime.MaxValue.Ticks));
 
-    private static DateTime Floor(DateTime t, TimeUnit unit, int count) => unit switch
+    private static DateTime Floor(DateTime t, TimeUnit unit, int count, DayOfWeek weekStart) => unit switch
     {
         TimeUnit.Second => new DateTime(t.Year, t.Month, t.Day, t.Hour, t.Minute, t.Second - (t.Second % count)),
         TimeUnit.Minute => new DateTime(t.Year, t.Month, t.Day, t.Hour, t.Minute - (t.Minute % count), 0),
         TimeUnit.Hour => new DateTime(t.Year, t.Month, t.Day, t.Hour - (t.Hour % count), 0, 0),
-        TimeUnit.Day => count == 7 ? t.Date.AddDays(-(((int)t.DayOfWeek - (int)CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek + 7) % 7)) : t.Date,
+        TimeUnit.Day => count == 7 ? t.Date.AddDays(-(((int)t.DayOfWeek - (int)weekStart + 7) % 7)) : t.Date,
         TimeUnit.Month => new DateTime(t.Year, t.Month - ((t.Month - 1) % count), 1),
         _ => new DateTime(Math.Max(1, t.Year - (t.Year % count)), 1, 1),
     };
@@ -283,14 +287,14 @@ internal static class ChartScale
         }
     }
 
-    private static string TimeFormat(TimeUnit unit)
+    private static string TimeFormat(TimeUnit unit, UiDateFormats dates)
     {
-        DateTimeFormatInfo info = CultureInfo.CurrentCulture.DateTimeFormat;
+        DateTimeFormatInfo info = dates.Format;
         return unit switch
         {
             TimeUnit.Second => info.LongTimePattern,
             TimeUnit.Minute or TimeUnit.Hour => info.ShortTimePattern,
-            TimeUnit.Day => info.MonthDayPattern.Replace("MMMM", "MMM", StringComparison.Ordinal),
+            TimeUnit.Day => dates.AbbreviatedDatePattern,
             TimeUnit.Month => info.YearMonthPattern.Replace("MMMM", "MMM", StringComparison.Ordinal),
             _ => "yyyy",
         };

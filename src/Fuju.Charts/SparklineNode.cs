@@ -34,6 +34,12 @@ public sealed class SparklineNode : Node
     internal SparklineNode(Func<IReadOnlyList<double>> values)
     {
         _animator = new Animator(this);
+        Binding<Wording<ChartStrings>>.Start(this, static () => new(ChartStrings.Current, UiLocale.Current), static (node, words) =>
+        {
+            var sparkline = (SparklineNode)node;
+            sparkline._summary = Describe(sparkline._target, words.Strings, words.Locale);
+            sparkline.InvalidateSemantics();
+        });
         Binding<IReadOnlyList<double>>.Start(this, values, static (node, v) => ((SparklineNode)node).SetValues(v));
     }
 
@@ -72,7 +78,7 @@ public sealed class SparklineNode : Node
         _fromHigh = animate ? oldHigh : double.NaN;
         _low = low;
         _high = high;
-        _summary = Describe(target, low, high);
+        _summary = Describe(target, ChartStrings.At(this), this.CurrentLocale);
         if (animate)
         {
             _track.SnapTo(Vector4.Zero);
@@ -90,10 +96,9 @@ public sealed class SparklineNode : Node
         InvalidateSemantics();
     }
 
-    private static string Describe(double[] values, double low, double high)
+    private static string Describe(double[] values, ChartStrings strings, UiLocale locale)
     {
-        ChartStrings strings = ChartStrings.Current;
-        double first = double.NaN, last = double.NaN;
+        double first = double.NaN, last = double.NaN, low = double.PositiveInfinity, high = double.NegativeInfinity;
         foreach (double v in values)
         {
             if (double.IsNaN(v))
@@ -101,12 +106,14 @@ public sealed class SparklineNode : Node
             if (double.IsNaN(first))
                 first = v;
             last = v;
+            low = Math.Min(low, v);
+            high = Math.Max(high, v);
         }
 
         if (double.IsNaN(first))
             return "";
-        return strings.FormatRange(ChartScale.Full(first), ChartScale.Full(last)) + " "
-            + strings.FormatValueRange(ChartScale.Full(low), ChartScale.Full(high));
+        return ChartStrings.Sentences(strings.FormatRange(ChartScale.Full(first, locale), ChartScale.Full(last, locale)),
+            strings.FormatValueRange(ChartScale.Full(low, locale), ChartScale.Full(high, locale)));
     }
 
     private bool Tick(TimeSpan now, bool reduceMotion)

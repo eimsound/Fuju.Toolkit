@@ -1,7 +1,7 @@
 namespace Fuju.Charts;
 
 /// <summary>
-/// What a chart shows, worked out once per change of its data: the series with their slots, their values, and every
+/// What a chart shows, worked out once per change of its data or its language: the series with their slots, their values, and every
 /// string the chart draws or reads out (labels, values, the readout of each point, the description). Nothing is
 /// formatted while painting.
 /// </summary>
@@ -80,19 +80,21 @@ internal sealed class ChartModel
     /// <summary>The place of a point in reading order.</summary>
     public int PlaceOf(int series, int index) => Order is { } order ? Array.IndexOf(order[series], index) : index;
 
+    private ChartStrings Strings { get; init; } = new();
+
     /// <summary>What a point's position reads as: its category, x or moment.</summary>
     public string PositionName(int series, int index) => XTexts is { } x ? x[series][index] : PositionLabels[index];
 
     /// <summary>A point's name for assistive technology: its series and position, or a part's name.</summary>
     public string PointName(int series, int index) => XKind == ChartXKind.Parts
         ? Names[series]
-        : Names[series] + ChartStrings.Current.ListSeparator + PositionName(series, index);
+        : Names[series] + Strings.ListSeparator + PositionName(series, index);
 
     /// <summary>A point's value for assistive technology; a part's with its share.</summary>
     public string PointValue(int series, int index) => XKind switch
     {
-        ChartXKind.Parts => ChartStrings.Current.FormatAmountAndShare(ValueTexts[series][index], ShareTexts![series]),
-        ChartXKind.Points => ChartStrings.Current.FormatTitled(ValueTitle, ValueTexts[series][index]),
+        ChartXKind.Parts => Strings.FormatAmountAndShare(ValueTexts[series][index], ShareTexts![series]),
+        ChartXKind.Points => Strings.FormatTitled(ValueTitle, ValueTexts[series][index]),
         _ => ValueTexts[series][index],
     };
 
@@ -109,7 +111,7 @@ internal sealed class ChartModel
             high = Math.Max(high, v);
         }
 
-        return low <= high ? ChartStrings.Current.FormatValueRange(format(low), format(high)) : null;
+        return low <= high ? Strings.FormatValueRange(format(low), format(high)) : null;
     }
 
     /// <summary>The value axis's title, which points read their value with.</summary>
@@ -191,10 +193,9 @@ internal sealed class ChartModel
     }
 
     public static ChartModel Build(ChartKind kind, ChartData data, Dictionary<string, int> slotMemory, Func<double, string> format,
-        IReadOnlyList<ChartReferenceLine> references, string? xTitle, string? yTitle)
+        IReadOnlyList<ChartReferenceLine> references, string? xTitle, string? yTitle, ChartStrings strings, UiLocale locale)
     {
         Validate(kind, data);
-        ChartStrings strings = ChartStrings.Current;
         int seriesCount = data.Series.Count;
         int[] slots = AssignSlots(data.Series, slotMemory);
         string[] names = new string[seriesCount];
@@ -244,7 +245,7 @@ internal sealed class ChartModel
                 for (int i = 0; i < count; i++)
                 {
                     x[i] = data.X[i];
-                    positions[i] = data.Kind == ChartXKind.Time ? ChartScale.TimeLabel(x[i]) : format(x[i]);
+                    positions[i] = data.Kind == ChartXKind.Time ? ChartScale.TimeLabel(x[i], locale) : format(x[i]);
                 }
 
                 xs = new double[seriesCount][];
@@ -281,8 +282,8 @@ internal sealed class ChartModel
                 compact = new string[seriesCount];
                 for (int s = 0; s < seriesCount; s++)
                 {
-                    shares[s] = ChartScale.Share(total > 0 ? values[s][0] / total : 0);
-                    compact[s] = ChartScale.Compact(values[s][0], strings);
+                    shares[s] = ChartScale.Share(total > 0 ? values[s][0] / total : 0, strings, locale);
+                    compact[s] = ChartScale.Compact(values[s][0], strings, locale);
                 }
 
                 break;
@@ -304,6 +305,7 @@ internal sealed class ChartModel
         return new ChartModel
         {
             Data = data,
+            Strings = strings,
             ValueTitle = yTitle,
             Count = count,
             Names = names,
@@ -320,16 +322,16 @@ internal sealed class ChartModel
             Total = total,
             ReferenceTexts = referenceTexts,
             ReferenceLabels = referenceLabels,
-            Summary = Describe(data, names, values, positions, format, total, strings),
+            Summary = Describe(data, names, values, positions, format, total, strings, locale),
         };
     }
 
     private static string Describe(ChartData data, string[] names, double[][] values, string[] positions, Func<double, string> format,
-        double total, ChartStrings strings)
+        double total, ChartStrings strings, UiLocale locale)
     {
         string list = string.Join(strings.ListSeparator, names);
         if (data.Kind == ChartXKind.Parts)
-            return strings.FormatPartsSummary(names.Length, list, format(total));
+            return strings.FormatPartsSummary(names.Length, list, format(total), locale);
 
         double low = double.PositiveInfinity, high = double.NegativeInfinity;
         foreach (double[] row in values)
@@ -343,11 +345,11 @@ internal sealed class ChartModel
             }
         }
 
-        string summary = strings.FormatSummary(names.Length, list);
+        string summary = strings.FormatSummary(names.Length, list, locale);
         if (positions.Length > 1)
-            summary += " " + strings.FormatRange(positions[0], positions[^1]);
+            summary = ChartStrings.Sentences(summary, strings.FormatRange(positions[0], positions[^1]));
         if (low <= high)
-            summary += " " + strings.FormatValueRange(format(low), format(high));
+            summary = ChartStrings.Sentences(summary, strings.FormatValueRange(format(low), format(high)));
         return summary;
     }
 }

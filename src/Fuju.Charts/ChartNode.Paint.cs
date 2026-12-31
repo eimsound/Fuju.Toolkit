@@ -150,11 +150,10 @@ public sealed partial class ChartNode
 
     private void EnsureTicks(int valueIntervals, int xIntervals)
     {
-        ChartStrings strings = ChartStrings.Current;
         if (_ticksDirty || valueIntervals != _valueIntervals)
         {
             TargetExtent(out double low, out double high);
-            _valueTicks = ChartScale.Linear(low, high, valueIntervals, strings);
+            _valueTicks = ChartScale.Linear(low, high, valueIntervals, _strings, _locale);
             _valueIntervals = valueIntervals;
         }
 
@@ -163,14 +162,14 @@ public sealed partial class ChartNode
             XExtent(out double low, out double high);
             if (_model.XKind == ChartXKind.Time)
             {
-                _xTicks = ChartScale.Time(low, high, xIntervals);
+                _xTicks = ChartScale.Time(low, high, xIntervals, _locale);
                 _xMin = low;
                 _xMax = high > low ? high : low + 1;
             }
             else if (_model.XKind == ChartXKind.Numeric)
             {
                 // A line over numbers runs from its first x to its last; the ticks fall at round values inside.
-                AxisTicks nice = ChartScale.Linear(low, high, xIntervals, strings);
+                AxisTicks nice = ChartScale.Linear(low, high, xIntervals, _strings, _locale);
                 List<double> inside = [];
                 List<string> labels = [];
                 for (int t = 0; t < nice.Count; t++)
@@ -188,7 +187,7 @@ public sealed partial class ChartNode
             }
             else
             {
-                _xTicks = ChartScale.Linear(low, high, xIntervals, strings);
+                _xTicks = ChartScale.Linear(low, high, xIntervals, _strings, _locale);
                 _xMin = _xTicks.Min;
                 _xMax = _xTicks.Max;
             }
@@ -215,7 +214,7 @@ public sealed partial class ChartNode
                     total += v;
             }
 
-            texts[i] = _format(total);
+            texts[i] = FormatValue(total);
         }
 
         return texts;

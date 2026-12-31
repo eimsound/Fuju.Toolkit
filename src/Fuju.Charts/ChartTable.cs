@@ -7,14 +7,14 @@ namespace Fuju.Charts;
 /// </summary>
 internal static class ChartTable
 {
-    /// <summary>The table, rebuilt when the data changes.</summary>
+    /// <summary>The table, rebuilt when the data or the language changes.</summary>
     public static Node Build(Func<ChartData?> data, Func<TableOptions> options) =>
-        UI.Dynamic(() => data() is { } d ? Table(d, options()) : null);
+        UI.Dynamic(() => data() is { } d ? Table(d, options(), ChartStrings.Current, UiLocale.Current) : null);
 
     /// <summary>How the table writes its values and names its columns.</summary>
-    internal readonly struct TableOptions(Func<double, string> format, IReadOnlyList<ChartReferenceLine> references, string? xTitle, string? yTitle)
+    internal readonly struct TableOptions(Func<double, UiLocale, string> format, IReadOnlyList<ChartReferenceLine> references, string? xTitle, string? yTitle)
     {
-        public Func<double, string> Format { get; } = format;
+        public Func<double, UiLocale, string> Format { get; } = format;
 
         public IReadOnlyList<ChartReferenceLine> References { get; } = references;
 
@@ -23,10 +23,9 @@ internal static class ChartTable
         public string? YTitle { get; } = yTitle;
     }
 
-    private static Node Table(ChartData data, TableOptions options)
+    private static Node Table(ChartData data, TableOptions options, ChartStrings strings, UiLocale locale)
     {
-        ChartStrings strings = ChartStrings.Current;
-        Func<double, string> format = options.Format;
+        Func<double, string> format = value => options.Format(value, locale);
         List<TableViewColumn<int>> columns = [];
         int rows;
         switch (data.Kind)
@@ -63,7 +62,7 @@ internal static class ChartTable
                     double v = data.Series[r].Values[0];
                     names[r] = data.Series[r].Name;
                     amounts[r] = format(v);
-                    shares[r] = ChartScale.Share(total > 0 ? v / total : 0);
+                    shares[r] = ChartScale.Share(total > 0 ? v / total : 0, strings, locale);
                 }
 
                 columns.Add(Column(options.XTitle ?? strings.CategoryHeader, names, numeric: false));
@@ -81,7 +80,7 @@ internal static class ChartTable
                     positions[r] = data.Kind switch
                     {
                         ChartXKind.Category => data.CategoryNames[r],
-                        ChartXKind.Time => ChartScale.TimeLabel(data.X[r]),
+                        ChartXKind.Time => ChartScale.TimeLabel(data.X[r], locale),
                         _ => format(data.X[r]),
                     };
                 }

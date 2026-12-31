@@ -1,0 +1,35 @@
+{
+  "LineChart": "Лінійний графік",
+  "ColumnChart": "Стовпчаста діаграма",
+  "BarChart": "Лінійчата діаграма",
+  "ScatterChart": "Точкова діаграма",
+  "SegmentedBar": "Сегментована смуга",
+  "Sparkline": "Спарклайн",
+  "Summary": {
+    "one": "{number} ряд: {names}.",
+    "few": "{number} ряди: {names}.",
+    "other": "{number} рядів: {names}."
+  },
+  "PartsSummary": {
+    "one": "{number} частина: {names}. Усього {total}.",
+    "few": "{number} частини: {names}. Усього {total}.",
+    "other": "{number} частин: {names}. Усього {total}."
+  },
+  "Range": "Від {first} до {last}.",
+  "ValueRange": "Значення від {least} до {greatest}.",
+  "Missing": "Немає значення",
+  "Table": "Таблиця",
+  "CategoryHeader": "Категорія",
+  "AmountHeader": "Кількість",
+  "ShareHeader": "Частка",
+  "SeriesHeader": "Ряд",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number}%",
+  "CompactUnits": "3: тис.|6: млн|9: млрд|12: трлн"
+}

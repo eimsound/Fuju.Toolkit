@@ -591,4 +591,32 @@ public sealed class ChartTests
         Assert.IsNull(Chart(ui).ActiveText, "The pointer is over what scrolled under it now.");
         Assert.AreEqual(0, ui.Window.Popups.Count);
     }
+
+    [TestMethod]
+    public void TheChartAndItsTableFollowTheLanguageAndTheRegion()
+    {
+        var locale = new Signal<UiLocale>(new UiLocale("en-US"));
+        using UITest ui = UITest.Mount(() => Column(
+            ColumnChart(ChartData.Categories(["A", "B"], new ChartSeries("x", [1.5, 2500]), new ChartSeries("y", [2, 3])))
+                .AccessibleName("Chart").TestId("chart"),
+            Sparkline([1.5, 2.5]).AccessibleName("Trend"),
+            SegmentedBar(ChartData.Parts(["P", "Q"], [1, 3])).Format((v, l) => v.ToString("N1", l.Numbers)).TestId("parts"))
+            .Provide(UiLocale.Key, locale), new Size(520, 700));
+        Assert.AreEqual("2 series: x, y. From A to B. Values from 1.5 to 2,500.", Element(ui).Description);
+
+        locale.Value = new UiLocale("de", "de-DE");
+        ui.RunUntilIdle();
+        Assert.AreEqual("Säulendiagramm", Element(ui).RoleDescription);
+        Assert.AreEqual("2 Datenreihen: x, y. Von A bis B. Werte von 1,5 bis 2.500.", Element(ui).Description);
+        Assert.AreEqual("Von 1,5 bis 2,5. Werte von 1,5 bis 2,5.", ui.FindAccessible(SemanticRole.Image, "Trend").Description);
+        Assert.AreEqual("P: 1,0 (25\u00a0%)", ui.FindByTestId<ChartNode>("parts").Model.PointTexts[0][0]);
+
+        ui.Click(ui.Within(Chart(ui)).FindByText("Tabelle"));
+        ui.FindByText("Kategorie");
+        ui.FindByText("2.500");
+        locale.Value = new UiLocale("zh-Hans", "zh-CN");
+        ui.RunUntilIdle();
+        ui.FindByText("类别");
+        ui.FindByText("2,500");
+    }
 }

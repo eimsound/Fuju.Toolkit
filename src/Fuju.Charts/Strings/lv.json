@@ -1,0 +1,35 @@
+{
+  "LineChart": "Līniju diagramma",
+  "ColumnChart": "Stabiņu diagramma",
+  "BarChart": "Joslu diagramma",
+  "ScatterChart": "Izkliedes diagramma",
+  "SegmentedBar": "Segmentēta josla",
+  "Sparkline": "Sīkdiagramma",
+  "Summary": {
+    "zero": "{number} sēriju: {names}.",
+    "one": "{number} sērija: {names}.",
+    "other": "{number} sērijas: {names}."
+  },
+  "PartsSummary": {
+    "zero": "{number} daļu: {names}. Kopā {total}.",
+    "one": "{number} daļa: {names}. Kopā {total}.",
+    "other": "{number} daļas: {names}. Kopā {total}."
+  },
+  "Range": "No {first} līdz {last}.",
+  "ValueRange": "Vērtības no {least} līdz {greatest}.",
+  "Missing": "Nav vērtības",
+  "Table": "Tabula",
+  "CategoryHeader": "Kategorija",
+  "AmountHeader": "Daudzums",
+  "ShareHeader": "Īpatsvars",
+  "SeriesHeader": "Sērija",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number}%",
+  "CompactUnits": "3: tūkst.|6: milj.|9: mljrd.|12: trilj."
+}

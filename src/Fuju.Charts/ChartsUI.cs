@@ -94,12 +94,12 @@ public static class ChartsUI
     /// whose toggle is off.
     /// </summary>
     /// <param name="data">Reads the data; tracked.</param>
-    /// <param name="format">Writes a value; <c>1,284.5</c> by default.</param>
+    /// <param name="format">Writes a value; <c>1,284.5</c> as the region writes it by default.</param>
     /// <param name="references">Reference lines to add as columns.</param>
     public static Node DataTable(Func<ChartData> data, Func<double, string>? format = null, params ChartReferenceLine[] references)
     {
         ArgumentNullException.ThrowIfNull(data);
-        ChartTable.TableOptions options = new(format ?? ChartScale.Full, references, null, null);
+        ChartTable.TableOptions options = new(format is null ? ChartScale.Full : (value, _) => format(value), references, null, null);
         return ChartTable.Build(data, () => options);
     }
 
@@ -172,6 +172,18 @@ public static class ChartsUI
     {
         ArgumentNullException.ThrowIfNull(chart);
         chart.ValueFormat = format;
+        return chart;
+    }
+
+    /// <summary>
+    /// Writes values with a format of the application's that follows the chart's language and region:
+    /// <c>.Format((v, locale) =&gt; v.ToString("N0", locale.Numbers) + " km")</c>.
+    /// </summary>
+    public static ChartNode Format(this ChartNode chart, Func<double, UiLocale, string> format)
+    {
+        ArgumentNullException.ThrowIfNull(chart);
+        ArgumentNullException.ThrowIfNull(format);
+        chart.FormatValues(format);
         return chart;
     }
 

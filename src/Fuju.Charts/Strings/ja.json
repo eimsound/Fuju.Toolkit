@@ -1,0 +1,31 @@
+{
+  "LineChart": "折れ線グラフ",
+  "ColumnChart": "縦棒グラフ",
+  "BarChart": "横棒グラフ",
+  "ScatterChart": "散布図",
+  "SegmentedBar": "セグメント バー",
+  "Sparkline": "スパークライン",
+  "Summary": {
+    "other": "{number} 個の系列: {names}。"
+  },
+  "PartsSummary": {
+    "other": "{number} 個の要素: {names}。合計 {total}。"
+  },
+  "Range": "{first} から {last} まで。",
+  "ValueRange": "値は {least} から {greatest} まで。",
+  "Missing": "値なし",
+  "Table": "表",
+  "CategoryHeader": "項目",
+  "AmountHeader": "量",
+  "ShareHeader": "割合",
+  "SeriesHeader": "系列",
+  "Point": "{series}、{position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": "、",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number}%",
+  "CompactUnits": "4:万|8:億|12:兆"
+}

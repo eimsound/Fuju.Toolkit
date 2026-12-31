@@ -1,0 +1,35 @@
+{
+  "LineChart": "Diagramă linie",
+  "ColumnChart": "Diagramă coloană",
+  "BarChart": "Diagramă bară",
+  "ScatterChart": "Diagramă prin puncte",
+  "SegmentedBar": "Bară segmentată",
+  "Sparkline": "Diagramă sparkline",
+  "Summary": {
+    "one": "{number} serie: {names}.",
+    "few": "{number} serii: {names}.",
+    "other": "{number} de serii: {names}."
+  },
+  "PartsSummary": {
+    "one": "{number} parte: {names}. Total {total}.",
+    "few": "{number} părți: {names}. Total {total}.",
+    "other": "{number} de părți: {names}. Total {total}."
+  },
+  "Range": "De la {first} la {last}.",
+  "ValueRange": "Valori de la {least} la {greatest}.",
+  "Missing": "Nicio valoare",
+  "Table": "Tabel",
+  "CategoryHeader": "Categorie",
+  "AmountHeader": "Cantitate",
+  "ShareHeader": "Pondere",
+  "SeriesHeader": "Serie",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number} %",
+  "CompactUnits": "3: K|6: mil.|9: mld.|12: tril."
+}

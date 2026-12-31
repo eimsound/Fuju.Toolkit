@@ -1,0 +1,33 @@
+{
+  "LineChart": "Liniendiagramm",
+  "ColumnChart": "Säulendiagramm",
+  "BarChart": "Balkendiagramm",
+  "ScatterChart": "Punktdiagramm",
+  "SegmentedBar": "Segmentierter Balken",
+  "Sparkline": "Sparkline",
+  "Summary": {
+    "one": "{number} Datenreihe: {names}.",
+    "other": "{number} Datenreihen: {names}."
+  },
+  "PartsSummary": {
+    "one": "{number} Teil: {names}. Gesamt {total}.",
+    "other": "{number} Teile: {names}. Gesamt {total}."
+  },
+  "Range": "Von {first} bis {last}.",
+  "ValueRange": "Werte von {least} bis {greatest}.",
+  "Missing": "Kein Wert",
+  "Table": "Tabelle",
+  "CategoryHeader": "Kategorie",
+  "AmountHeader": "Betrag",
+  "ShareHeader": "Anteil",
+  "SeriesHeader": "Datenreihe",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number} %",
+  "CompactUnits": "6: Mio.|9: Mrd.|12: Bio."
+}

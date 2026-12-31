@@ -1,0 +1,31 @@
+{
+  "LineChart": "Bagan garis",
+  "ColumnChart": "Bagan kolom",
+  "BarChart": "Bagan batang",
+  "ScatterChart": "Bagan sebar",
+  "SegmentedBar": "Batang tersegmentasi",
+  "Sparkline": "Grafik mini",
+  "Summary": {
+    "other": "{number} seri: {names}."
+  },
+  "PartsSummary": {
+    "other": "{number} bagian: {names}. Total {total}."
+  },
+  "Range": "Dari {first} hingga {last}.",
+  "ValueRange": "Nilai dari {least} hingga {greatest}.",
+  "Missing": "Tidak ada nilai",
+  "Table": "Tabel",
+  "CategoryHeader": "Kategori",
+  "AmountHeader": "Jumlah",
+  "ShareHeader": "Porsi",
+  "SeriesHeader": "Seri",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number}%",
+  "CompactUnits": "3: rb|6: jt|9: M|12: T"
+}

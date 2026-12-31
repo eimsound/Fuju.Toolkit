@@ -1,0 +1,33 @@
+{
+  "LineChart": "Gràfic de línies",
+  "ColumnChart": "Gràfic de columnes",
+  "BarChart": "Gràfic de barres",
+  "ScatterChart": "Gràfic de dispersió",
+  "SegmentedBar": "Barra segmentada",
+  "Sparkline": "Minigràfic",
+  "Summary": {
+    "one": "{number} sèrie: {names}.",
+    "other": "{number} sèries: {names}."
+  },
+  "PartsSummary": {
+    "one": "{number} part: {names}. Total {total}.",
+    "other": "{number} parts: {names}. Total {total}."
+  },
+  "Range": "De {first} a {last}.",
+  "ValueRange": "Valors de {least} a {greatest}.",
+  "Missing": "Sense valor",
+  "Table": "Taula",
+  "CategoryHeader": "Categoria",
+  "AmountHeader": "Quantitat",
+  "ShareHeader": "Proporció",
+  "SeriesHeader": "Sèrie",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number} %",
+  "CompactUnits": "3: k|6: M|10/9: kM|12: B"
+}

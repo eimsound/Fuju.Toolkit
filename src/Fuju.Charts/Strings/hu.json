@@ -1,0 +1,31 @@
+{
+  "LineChart": "Vonaldiagram",
+  "ColumnChart": "Oszlopdiagram",
+  "BarChart": "Sávdiagram",
+  "ScatterChart": "Pontdiagram",
+  "SegmentedBar": "Tagolt sáv",
+  "Sparkline": "Értékgörbe",
+  "Summary": {
+    "other": "{number} adatsor: {names}."
+  },
+  "PartsSummary": {
+    "other": "{number} rész: {names}. Összesen {total}."
+  },
+  "Range": "Tartomány: {first} – {last}.",
+  "ValueRange": "Értékek: {least} – {greatest}.",
+  "Missing": "Nincs érték",
+  "Table": "Táblázat",
+  "CategoryHeader": "Kategória",
+  "AmountHeader": "Mennyiség",
+  "ShareHeader": "Arány",
+  "SeriesHeader": "Adatsor",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number}%",
+  "CompactUnits": "3: E|6: M|9: Mrd|12: B"
+}

@@ -1,0 +1,35 @@
+{
+  "LineChart": "Linijski grafikon",
+  "ColumnChart": "Stupčasti grafikon",
+  "BarChart": "Trakasti grafikon",
+  "ScatterChart": "Raspršeni grafikon",
+  "SegmentedBar": "Segmentirana traka",
+  "Sparkline": "Minigrafikon",
+  "Summary": {
+    "one": "{number} niz: {names}.",
+    "few": "{number} niza: {names}.",
+    "other": "{number} nizova: {names}."
+  },
+  "PartsSummary": {
+    "one": "{number} dio: {names}. Ukupno {total}.",
+    "few": "{number} dijela: {names}. Ukupno {total}.",
+    "other": "{number} dijelova: {names}. Ukupno {total}."
+  },
+  "Range": "Od {first} do {last}.",
+  "ValueRange": "Vrijednosti od {least} do {greatest}.",
+  "Missing": "Nema vrijednosti",
+  "Table": "Tablica",
+  "CategoryHeader": "Kategorija",
+  "AmountHeader": "Količina",
+  "ShareHeader": "Udio",
+  "SeriesHeader": "Niz",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number} %",
+  "CompactUnits": "3: tis.|6: mil.|9: mlr.|12: bil."
+}

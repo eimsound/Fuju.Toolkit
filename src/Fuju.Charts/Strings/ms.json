@@ -1,0 +1,31 @@
+{
+  "LineChart": "Carta garis",
+  "ColumnChart": "Carta lajur",
+  "BarChart": "Carta bar",
+  "ScatterChart": "Carta serakan",
+  "SegmentedBar": "Bar bersegmen",
+  "Sparkline": "Graf mini",
+  "Summary": {
+    "other": "{number} siri: {names}."
+  },
+  "PartsSummary": {
+    "other": "{number} bahagian: {names}. Jumlah {total}."
+  },
+  "Range": "Dari {first} hingga {last}.",
+  "ValueRange": "Nilai dari {least} hingga {greatest}.",
+  "Missing": "Tiada nilai",
+  "Table": "Jadual",
+  "CategoryHeader": "Kategori",
+  "AmountHeader": "Amaun",
+  "ShareHeader": "Bahagian",
+  "SeriesHeader": "Siri",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number}%",
+  "CompactUnits": "3:K|6:J|9:B|12:T"
+}

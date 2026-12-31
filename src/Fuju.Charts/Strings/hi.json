@@ -1,0 +1,31 @@
+{
+  "LineChart": "रेखा चार्ट",
+  "ColumnChart": "स्तंभ चार्ट",
+  "BarChart": "बार चार्ट",
+  "ScatterChart": "स्कैटर चार्ट",
+  "SegmentedBar": "खंडित बार",
+  "Sparkline": "स्पार्कलाइन",
+  "Summary": {
+    "other": "{number} श्रृंखला: {names}।"
+  },
+  "PartsSummary": {
+    "other": "{number} भाग: {names}। कुल {total}।"
+  },
+  "Range": "{first} से {last} तक।",
+  "ValueRange": "{least} से {greatest} तक के मान।",
+  "Missing": "कोई मान नहीं",
+  "Table": "तालिका",
+  "CategoryHeader": "श्रेणी",
+  "AmountHeader": "मात्रा",
+  "ShareHeader": "हिस्सा",
+  "SeriesHeader": "श्रृंखला",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number}%",
+  "CompactUnits": "3: हज़ार|5: लाख|7: क॰|9: अ॰|11: ख॰|13: नील"
+}

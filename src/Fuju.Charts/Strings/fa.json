@@ -1,0 +1,31 @@
+{
+  "LineChart": "نمودار خطی",
+  "ColumnChart": "نمودار ستونی",
+  "BarChart": "نمودار میله‌ای",
+  "ScatterChart": "نمودار پراکندگی",
+  "SegmentedBar": "نوار بخش‌بندی‌شده",
+  "Sparkline": "نمودار کوچک",
+  "Summary": {
+    "other": "{number} سری: {names}."
+  },
+  "PartsSummary": {
+    "other": "{number} بخش: {names}. مجموع {total}."
+  },
+  "Range": "از {first} تا {last}.",
+  "ValueRange": "مقادیر از {least} تا {greatest}.",
+  "Missing": "بدون مقدار",
+  "Table": "جدول",
+  "CategoryHeader": "دسته",
+  "AmountHeader": "مقدار",
+  "ShareHeader": "سهم",
+  "SeriesHeader": "سری",
+  "Point": "{series}، {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": "، ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number}%",
+  "CompactUnits": "3: هزار|6: میلیون|9: میلیارد|12: تریلیون"
+}

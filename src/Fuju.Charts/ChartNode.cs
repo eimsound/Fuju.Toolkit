@@ -53,7 +53,9 @@ public sealed partial class ChartNode : Layout
 
     private ChartData? _data;
     private ChartModel _model = ChartModel.Empty;
-    private Func<double, string> _format = ChartScale.Full;
+    private Func<double, UiLocale, string> _format = ChartScale.Full;
+    private ChartStrings _strings = null!; // Both set by the binding the constructor starts.
+    private UiLocale _locale = null!;
     private bool _stacked;
     private bool _area;
     private bool _markers;
@@ -99,7 +101,7 @@ public sealed partial class ChartNode : Layout
         _legend = UI.Wrap(UI.For(() => _legendNames.Value, static name => name, BuildLegendEntry)).Gap(4);
         _tableHost = UI.Show(() => _showsTable.Value, () => ChartTable.Build(() => _shownData.Value, () => new ChartTable.TableOptions(_format, _references, _xTitle, _yTitle)));
         // The toggle shows and hides the table, so it controls it, as a disclosure button controls its region.
-        _tableToggle = FluentUI.ToggleButton(ChartStrings.Current.Table, () => _showsTable.Value, ShowTable).Controls(_tableHost);
+        _tableToggle = FluentUI.ToggleButton((Func<string>)(static () => ChartStrings.Current.Table), () => _showsTable.Value, ShowTable).Controls(_tableHost);
         _header = UI.Row(_legend.Grow(), _tableToggle).Gap(8).AlignItems(Align.Start);
 
         AddChild(_header);
@@ -133,6 +135,12 @@ public sealed partial class ChartNode : Layout
         AttachFragment(probe);
         probe.InteractionStateFrom(this);
 
+        Binding<Wording<ChartStrings>>.Start(this, static () => new(ChartStrings.Current, UiLocale.Current), static (node, words) =>
+        {
+            var chart = (ChartNode)node;
+            (chart._strings, chart._locale) = (words.Strings, words.Locale);
+            chart.Rebuild(animate: false);
+        });
         Binding<ChartData>.Start(this, data, static (node, d) => ((ChartNode)node).SetData(d));
     }
 
@@ -228,17 +236,24 @@ public sealed partial class ChartNode : Layout
         set => Change(ref _tall, value, retarget: false, layout: true);
     }
 
-    /// <summary>How values are written in the tooltip, the table, value labels and the description; <c>1,284.5</c> by default.</summary>
+    /// <summary>How values are written in the tooltip, the table, value labels and the description; <c>1,284.5</c> as the region writes it by default.</summary>
     public Func<double, string> ValueFormat
     {
-        get => _format;
+        get => FormatValue;
         set
         {
             ArgumentNullException.ThrowIfNull(value);
-            _format = value;
-            Rebuild(animate: false);
+            FormatValues((number, _) => value(number));
         }
     }
+
+    internal void FormatValues(Func<double, UiLocale, string> format)
+    {
+        _format = format;
+        Rebuild(animate: false);
+    }
+
+    private string FormatValue(double value) => _format(value, _locale);
 
     /// <summary>The title of the horizontal axis, shown at its end and before x values in a scatter chart's readout.</summary>
     public string? XAxisTitle
@@ -332,7 +347,7 @@ public sealed partial class ChartNode : Layout
         if (_data is null)
             return;
         ChartModel previous = _model;
-        _model = ChartModel.Build(_kind, _data, _slotMemory, _format, _references, _xTitle, _yTitle);
+        _model = ChartModel.Build(_kind, _data, _slotMemory, FormatValue, _references, _xTitle, _yTitle, _strings, _locale);
         if (_activeSeries >= 0)
         {
             // Keep the point under the keyboard where it is, if it still exists.

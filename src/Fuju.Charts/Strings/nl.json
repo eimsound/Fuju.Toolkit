@@ -1,0 +1,33 @@
+{
+  "LineChart": "Lijndiagram",
+  "ColumnChart": "Kolomdiagram",
+  "BarChart": "Staafdiagram",
+  "ScatterChart": "Spreidingsdiagram",
+  "SegmentedBar": "Gesegmenteerde balk",
+  "Sparkline": "Sparkline",
+  "Summary": {
+    "one": "{number} reeks: {names}.",
+    "other": "{number} reeksen: {names}."
+  },
+  "PartsSummary": {
+    "one": "{number} deel: {names}. Totaal {total}.",
+    "other": "{number} delen: {names}. Totaal {total}."
+  },
+  "Range": "Van {first} tot {last}.",
+  "ValueRange": "Waarden van {least} tot {greatest}.",
+  "Missing": "Geen waarde",
+  "Table": "Tabel",
+  "CategoryHeader": "Categorie",
+  "AmountHeader": "Hoeveelheid",
+  "ShareHeader": "Aandeel",
+  "SeriesHeader": "Reeks",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number}%",
+  "CompactUnits": "3:K|6: mln.|9: mld.|12: bln."
+}

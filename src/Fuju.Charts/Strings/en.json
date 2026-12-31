@@ -1,0 +1,87 @@
+{
+  "LineChart": "Line chart",
+  "ColumnChart": "Column chart",
+  "BarChart": "Bar chart",
+  "ScatterChart": "Scatter chart",
+  "SegmentedBar": "Segmented bar",
+  "Sparkline": "Sparkline",
+  "Summary": {
+    "plural": "count",
+    "parameters": {
+      "count": "int",
+      "number": "string",
+      "names": "string"
+    },
+    "other": "{number} series: {names}."
+  },
+  "PartsSummary": {
+    "plural": "count",
+    "parameters": {
+      "count": "int",
+      "number": "string",
+      "names": "string",
+      "total": "string"
+    },
+    "one": "{number} part: {names}. Total {total}.",
+    "other": "{number} parts: {names}. Total {total}."
+  },
+  "Range": {
+    "text": "From {first} to {last}.",
+    "parameters": {
+      "first": "string",
+      "last": "string"
+    }
+  },
+  "ValueRange": {
+    "text": "Values from {least} to {greatest}.",
+    "parameters": {
+      "least": "string",
+      "greatest": "string"
+    }
+  },
+  "Missing": "No value",
+  "Table": "Table",
+  "CategoryHeader": "Category",
+  "AmountHeader": "Amount",
+  "ShareHeader": "Share",
+  "SeriesHeader": "Series",
+  "Point": {
+    "text": "{series}, {position}: {value}",
+    "parameters": {
+      "series": "string",
+      "position": "string",
+      "value": "string"
+    }
+  },
+  "Part": {
+    "text": "{name}: {amount}",
+    "parameters": {
+      "name": "string",
+      "amount": "string"
+    }
+  },
+  "AmountAndShare": {
+    "text": "{amount} ({share})",
+    "parameters": {
+      "amount": "string",
+      "share": "string"
+    }
+  },
+  "TitledValue": {
+    "text": "{title} {value}",
+    "parameters": {
+      "title": "string",
+      "value": "string"
+    }
+  },
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": {
+    "text": "{number}%",
+    "parameters": {
+      "number": "string"
+    }
+  },
+  "CompactUnits": "3:K|6:M|9:B|12:T"
+}

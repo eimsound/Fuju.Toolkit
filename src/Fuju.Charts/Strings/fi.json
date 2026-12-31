@@ -1,0 +1,33 @@
+{
+  "LineChart": "Viivakaavio",
+  "ColumnChart": "Pylväskaavio",
+  "BarChart": "Palkkikaavio",
+  "ScatterChart": "Pistekaavio",
+  "SegmentedBar": "Osioitu palkki",
+  "Sparkline": "Sparkline-kaavio",
+  "Summary": {
+    "one": "{number} sarja: {names}.",
+    "other": "{number} sarjaa: {names}."
+  },
+  "PartsSummary": {
+    "one": "{number} osa: {names}. Yhteensä {total}.",
+    "other": "{number} osaa: {names}. Yhteensä {total}."
+  },
+  "Range": "Väli: {first} – {last}.",
+  "ValueRange": "Arvot: {least} – {greatest}.",
+  "Missing": "Ei arvoa",
+  "Table": "Taulukko",
+  "CategoryHeader": "Luokka",
+  "AmountHeader": "Määrä",
+  "ShareHeader": "Osuus",
+  "SeriesHeader": "Sarja",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number} %",
+  "CompactUnits": "3: t.|6: milj.|9: mrd.|12: bilj."
+}

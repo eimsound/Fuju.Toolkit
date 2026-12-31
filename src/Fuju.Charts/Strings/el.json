@@ -1,0 +1,33 @@
+{
+  "LineChart": "Γράφημα γραμμών",
+  "ColumnChart": "Γράφημα στηλών",
+  "BarChart": "Γράφημα ράβδων",
+  "ScatterChart": "Γράφημα διασποράς",
+  "SegmentedBar": "Τμηματική ράβδος",
+  "Sparkline": "Μικρογράφημα",
+  "Summary": {
+    "one": "{number} σειρά: {names}.",
+    "other": "{number} σειρές: {names}."
+  },
+  "PartsSummary": {
+    "one": "{number} τμήμα: {names}. Σύνολο {total}.",
+    "other": "{number} τμήματα: {names}. Σύνολο {total}."
+  },
+  "Range": "Από {first} έως {last}.",
+  "ValueRange": "Τιμές από {least} έως {greatest}.",
+  "Missing": "Καμία τιμή",
+  "Table": "Πίνακας",
+  "CategoryHeader": "Κατηγορία",
+  "AmountHeader": "Ποσότητα",
+  "ShareHeader": "Μερίδιο",
+  "SeriesHeader": "Σειρά",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number}%",
+  "CompactUnits": "3: χιλ.|6: εκ.|9: δισ.|12: τρισ."
+}

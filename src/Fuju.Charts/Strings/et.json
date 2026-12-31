@@ -1,0 +1,33 @@
+{
+  "LineChart": "Joondiagramm",
+  "ColumnChart": "Tulpdiagramm",
+  "BarChart": "Lintdiagramm",
+  "ScatterChart": "Punktdiagramm",
+  "SegmentedBar": "Segmenditud riba",
+  "Sparkline": "Minidiagramm",
+  "Summary": {
+    "one": "{number} sari: {names}.",
+    "other": "{number} sarja: {names}."
+  },
+  "PartsSummary": {
+    "one": "{number} osa: {names}. Kokku {total}.",
+    "other": "{number} osa: {names}. Kokku {total}."
+  },
+  "Range": "Vahemik: {first} – {last}.",
+  "ValueRange": "Väärtused: {least} – {greatest}.",
+  "Missing": "Väärtus puudub",
+  "Table": "Tabel",
+  "CategoryHeader": "Kategooria",
+  "AmountHeader": "Kogus",
+  "ShareHeader": "Osakaal",
+  "SeriesHeader": "Sari",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number}%",
+  "CompactUnits": "3: tuh|6: mln|9: mld|12: trln"
+}

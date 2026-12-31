@@ -1,0 +1,35 @@
+{
+  "LineChart": "Čiarový graf",
+  "ColumnChart": "Stĺpcový graf",
+  "BarChart": "Pruhový graf",
+  "ScatterChart": "Bodový graf",
+  "SegmentedBar": "Segmentovaný pruh",
+  "Sparkline": "Krivka",
+  "Summary": {
+    "one": "{number} rad: {names}.",
+    "few": "{number} rady: {names}.",
+    "other": "{number} radov: {names}."
+  },
+  "PartsSummary": {
+    "one": "{number} časť: {names}. Spolu {total}.",
+    "few": "{number} časti: {names}. Spolu {total}.",
+    "other": "{number} častí: {names}. Spolu {total}."
+  },
+  "Range": "Od {first} do {last}.",
+  "ValueRange": "Hodnoty od {least} do {greatest}.",
+  "Missing": "Žiadna hodnota",
+  "Table": "Tabuľka",
+  "CategoryHeader": "Kategória",
+  "AmountHeader": "Množstvo",
+  "ShareHeader": "Podiel",
+  "SeriesHeader": "Rad",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number} %",
+  "CompactUnits": "3: tis.|6: mil.|9: mld.|12: bil."
+}

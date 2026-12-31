@@ -1,0 +1,35 @@
+{
+  "LineChart": "График",
+  "ColumnChart": "Гистограмма",
+  "BarChart": "Линейчатая диаграмма",
+  "ScatterChart": "Точечная диаграмма",
+  "SegmentedBar": "Сегментированная полоса",
+  "Sparkline": "Спарклайн",
+  "Summary": {
+    "one": "{number} ряд: {names}.",
+    "few": "{number} ряда: {names}.",
+    "other": "{number} рядов: {names}."
+  },
+  "PartsSummary": {
+    "one": "{number} часть: {names}. Всего {total}.",
+    "few": "{number} части: {names}. Всего {total}.",
+    "other": "{number} частей: {names}. Всего {total}."
+  },
+  "Range": "От {first} до {last}.",
+  "ValueRange": "Значения от {least} до {greatest}.",
+  "Missing": "Нет значения",
+  "Table": "Таблица",
+  "CategoryHeader": "Категория",
+  "AmountHeader": "Количество",
+  "ShareHeader": "Доля",
+  "SeriesHeader": "Ряд",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number} %",
+  "CompactUnits": "3: тыс.|6: млн|9: млрд|12: трлн"
+}

@@ -1,0 +1,31 @@
+{
+  "LineChart": "折线图",
+  "ColumnChart": "柱形图",
+  "BarChart": "条形图",
+  "ScatterChart": "散点图",
+  "SegmentedBar": "分段条",
+  "Sparkline": "迷你图",
+  "Summary": {
+    "other": "{number} 个系列：{names}。"
+  },
+  "PartsSummary": {
+    "other": "{number} 个部分：{names}。总计 {total}。"
+  },
+  "Range": "从 {first} 到 {last}。",
+  "ValueRange": "值从 {least} 到 {greatest}。",
+  "Missing": "无值",
+  "Table": "表格",
+  "CategoryHeader": "类别",
+  "AmountHeader": "数量",
+  "ShareHeader": "占比",
+  "SeriesHeader": "系列",
+  "Point": "{series}，{position}：{value}",
+  "Part": "{name}：{amount}",
+  "AmountAndShare": "{amount}（{share}）",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": "、",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number}%",
+  "CompactUnits": "4:万|8:亿|12:万亿"
+}

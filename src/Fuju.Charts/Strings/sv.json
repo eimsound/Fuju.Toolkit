@@ -1,0 +1,33 @@
+{
+  "LineChart": "Linjediagram",
+  "ColumnChart": "Stapeldiagram",
+  "BarChart": "Liggande stapeldiagram",
+  "ScatterChart": "Punktdiagram",
+  "SegmentedBar": "Segmenterad stapel",
+  "Sparkline": "Miniatyrdiagram",
+  "Summary": {
+    "one": "{number} serie: {names}.",
+    "other": "{number} serier: {names}."
+  },
+  "PartsSummary": {
+    "one": "{number} del: {names}. Totalt {total}.",
+    "other": "{number} delar: {names}. Totalt {total}."
+  },
+  "Range": "Från {first} till {last}.",
+  "ValueRange": "Värden från {least} till {greatest}.",
+  "Missing": "Inget värde",
+  "Table": "Tabell",
+  "CategoryHeader": "Kategori",
+  "AmountHeader": "Mängd",
+  "ShareHeader": "Andel",
+  "SeriesHeader": "Serie",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number} %",
+  "CompactUnits": "3: tn|6: mn|9: md|12: bn"
+}

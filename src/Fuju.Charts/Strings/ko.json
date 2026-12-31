@@ -1,0 +1,31 @@
+{
+  "LineChart": "꺾은선형 차트",
+  "ColumnChart": "세로 막대형 차트",
+  "BarChart": "가로 막대형 차트",
+  "ScatterChart": "분산형 차트",
+  "SegmentedBar": "분할 막대",
+  "Sparkline": "스파크라인",
+  "Summary": {
+    "other": "계열 {number}개: {names}."
+  },
+  "PartsSummary": {
+    "other": "부분 {number}개: {names}. 합계 {total}."
+  },
+  "Range": "{first}부터 {last}까지.",
+  "ValueRange": "값 범위: {least}~{greatest}.",
+  "Missing": "값 없음",
+  "Table": "표",
+  "CategoryHeader": "항목",
+  "AmountHeader": "양",
+  "ShareHeader": "비율",
+  "SeriesHeader": "계열",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number}%",
+  "CompactUnits": "3:천|4:만|8:억|12:조"
+}

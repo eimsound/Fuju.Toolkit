@@ -1,0 +1,33 @@
+{
+  "LineChart": "Linjediagram",
+  "ColumnChart": "Stolpediagram",
+  "BarChart": "Liggende stolpediagram",
+  "ScatterChart": "Punktdiagram",
+  "SegmentedBar": "Segmentert stolpe",
+  "Sparkline": "Sparkline-grafikk",
+  "Summary": {
+    "one": "{number} serie: {names}.",
+    "other": "{number} serier: {names}."
+  },
+  "PartsSummary": {
+    "one": "{number} del: {names}. Totalt {total}.",
+    "other": "{number} deler: {names}. Totalt {total}."
+  },
+  "Range": "Fra {first} til {last}.",
+  "ValueRange": "Verdier fra {least} til {greatest}.",
+  "Missing": "Ingen verdi",
+  "Table": "Tabell",
+  "CategoryHeader": "Kategori",
+  "AmountHeader": "Mengde",
+  "ShareHeader": "Andel",
+  "SeriesHeader": "Serie",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number} %",
+  "CompactUnits": "3:k|6: mill.|9: mrd.|12: bill."
+}

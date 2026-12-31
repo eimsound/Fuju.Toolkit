@@ -1,0 +1,33 @@
+{
+  "LineChart": "Kurvediagram",
+  "ColumnChart": "Søjlediagram",
+  "BarChart": "Liggende søjlediagram",
+  "ScatterChart": "Punktdiagram",
+  "SegmentedBar": "Segmenteret søjle",
+  "Sparkline": "Minidiagram",
+  "Summary": {
+    "one": "{number} serie: {names}.",
+    "other": "{number} serier: {names}."
+  },
+  "PartsSummary": {
+    "one": "{number} del: {names}. I alt {total}.",
+    "other": "{number} dele: {names}. I alt {total}."
+  },
+  "Range": "Fra {first} til {last}.",
+  "ValueRange": "Værdier fra {least} til {greatest}.",
+  "Missing": "Ingen værdi",
+  "Table": "Tabel",
+  "CategoryHeader": "Kategori",
+  "AmountHeader": "Antal",
+  "ShareHeader": "Andel",
+  "SeriesHeader": "Serie",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number} %",
+  "CompactUnits": "3: t|6: mio.|9: mia.|12: bio."
+}

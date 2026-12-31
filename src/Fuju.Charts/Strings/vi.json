@@ -1,0 +1,31 @@
+{
+  "LineChart": "Biểu đồ đường",
+  "ColumnChart": "Biểu đồ cột",
+  "BarChart": "Biểu đồ thanh",
+  "ScatterChart": "Biểu đồ phân tán",
+  "SegmentedBar": "Thanh phân đoạn",
+  "Sparkline": "Biểu đồ thu nhỏ",
+  "Summary": {
+    "other": "{number} chuỗi: {names}."
+  },
+  "PartsSummary": {
+    "other": "{number} phần: {names}. Tổng {total}."
+  },
+  "Range": "Từ {first} đến {last}.",
+  "ValueRange": "Giá trị từ {least} đến {greatest}.",
+  "Missing": "Không có giá trị",
+  "Table": "Bảng",
+  "CategoryHeader": "Thể loại",
+  "AmountHeader": "Số lượng",
+  "ShareHeader": "Tỷ trọng",
+  "SeriesHeader": "Chuỗi",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number}%",
+  "CompactUnits": "3: N|6: Tr|9: T|12: NT"
+}

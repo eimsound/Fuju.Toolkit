@@ -1,0 +1,31 @@
+{
+  "LineChart": "แผนภูมิเส้น",
+  "ColumnChart": "แผนภูมิคอลัมน์",
+  "BarChart": "แผนภูมิแท่ง",
+  "ScatterChart": "แผนภูมิกระจาย",
+  "SegmentedBar": "แท่งแบบแบ่งส่วน",
+  "Sparkline": "เส้นแบบประกายไฟ",
+  "Summary": {
+    "other": "{number} ชุดข้อมูล: {names}"
+  },
+  "PartsSummary": {
+    "other": "{number} ส่วน: {names} รวม {total}"
+  },
+  "Range": "ตั้งแต่ {first} ถึง {last}",
+  "ValueRange": "ค่าตั้งแต่ {least} ถึง {greatest}",
+  "Missing": "ไม่มีค่า",
+  "Table": "ตาราง",
+  "CategoryHeader": "ประเภท",
+  "AmountHeader": "จำนวน",
+  "ShareHeader": "สัดส่วน",
+  "SeriesHeader": "ชุดข้อมูล",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number}%",
+  "CompactUnits": "3:K|6:M|9:B|12:T"
+}

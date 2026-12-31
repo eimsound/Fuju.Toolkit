@@ -1,0 +1,31 @@
+{
+  "LineChart": "Çizgi grafik",
+  "ColumnChart": "Sütun grafik",
+  "BarChart": "Çubuk grafik",
+  "ScatterChart": "Dağılım grafiği",
+  "SegmentedBar": "Bölümlü çubuk",
+  "Sparkline": "Mini grafik",
+  "Summary": {
+    "other": "{number} seri: {names}."
+  },
+  "PartsSummary": {
+    "other": "{number} parça: {names}. Toplam {total}."
+  },
+  "Range": "Aralık: {first} – {last}.",
+  "ValueRange": "Değerler: {least} – {greatest}.",
+  "Missing": "Değer yok",
+  "Table": "Tablo",
+  "CategoryHeader": "Kategori",
+  "AmountHeader": "Miktar",
+  "ShareHeader": "Pay",
+  "SeriesHeader": "Seri",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "%{number}",
+  "CompactUnits": "3: B|6: Mn|9: Mr|12: Tn"
+}

@@ -1,0 +1,33 @@
+{
+  "LineChart": "Линейна диаграма",
+  "ColumnChart": "Колонна диаграма",
+  "BarChart": "Лентова диаграма",
+  "ScatterChart": "Точкова диаграма",
+  "SegmentedBar": "Сегментирана лента",
+  "Sparkline": "Блещукаща линия",
+  "Summary": {
+    "one": "{number} серия: {names}.",
+    "other": "{number} серии: {names}."
+  },
+  "PartsSummary": {
+    "one": "{number} част: {names}. Общо {total}.",
+    "other": "{number} части: {names}. Общо {total}."
+  },
+  "Range": "От {first} до {last}.",
+  "ValueRange": "Стойности от {least} до {greatest}.",
+  "Missing": "Няма стойност",
+  "Table": "Таблица",
+  "CategoryHeader": "Категория",
+  "AmountHeader": "Количество",
+  "ShareHeader": "Дял",
+  "SeriesHeader": "Серия",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number}%",
+  "CompactUnits": "3: хил.|6: млн.|9: млрд.|12: трлн."
+}

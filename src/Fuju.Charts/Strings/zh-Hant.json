@@ -1,0 +1,31 @@
+{
+  "LineChart": "折線圖",
+  "ColumnChart": "直條圖",
+  "BarChart": "橫條圖",
+  "ScatterChart": "散佈圖",
+  "SegmentedBar": "分段橫條",
+  "Sparkline": "走勢圖",
+  "Summary": {
+    "other": "{number} 個數列：{names}。"
+  },
+  "PartsSummary": {
+    "other": "{number} 個部分：{names}。總計 {total}。"
+  },
+  "Range": "從 {first} 到 {last}。",
+  "ValueRange": "值從 {least} 到 {greatest}。",
+  "Missing": "沒有值",
+  "Table": "表格",
+  "CategoryHeader": "類別",
+  "AmountHeader": "數量",
+  "ShareHeader": "占比",
+  "SeriesHeader": "數列",
+  "Point": "{series}，{position}：{value}",
+  "Part": "{name}：{amount}",
+  "AmountAndShare": "{amount}（{share}）",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": "、",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number}%",
+  "CompactUnits": "4:萬|8:億|12:兆"
+}

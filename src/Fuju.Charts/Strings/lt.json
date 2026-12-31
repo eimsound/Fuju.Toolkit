@@ -1,0 +1,35 @@
+{
+  "LineChart": "Linijinė diagrama",
+  "ColumnChart": "Stulpelinė diagrama",
+  "BarChart": "Juostinė diagrama",
+  "ScatterChart": "Sklaidos diagrama",
+  "SegmentedBar": "Segmentuota juosta",
+  "Sparkline": "Mini diagrama",
+  "Summary": {
+    "one": "{number} seka: {names}.",
+    "few": "{number} sekos: {names}.",
+    "other": "{number} sekų: {names}."
+  },
+  "PartsSummary": {
+    "one": "{number} dalis: {names}. Iš viso {total}.",
+    "few": "{number} dalys: {names}. Iš viso {total}.",
+    "other": "{number} dalių: {names}. Iš viso {total}."
+  },
+  "Range": "Nuo {first} iki {last}.",
+  "ValueRange": "Reikšmės nuo {least} iki {greatest}.",
+  "Missing": "Nėra reikšmės",
+  "Table": "Lentelė",
+  "CategoryHeader": "Kategorija",
+  "AmountHeader": "Kiekis",
+  "ShareHeader": "Dalis",
+  "SeriesHeader": "Seka",
+  "Point": "{series}, {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": ", ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number} %",
+  "CompactUnits": "3: tūkst.|6: mln.|9: mlrd.|12: trln."
+}

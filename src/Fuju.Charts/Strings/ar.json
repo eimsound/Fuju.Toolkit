@@ -1,0 +1,31 @@
+{
+  "LineChart": "مخطط خطي",
+  "ColumnChart": "مخطط عمودي",
+  "BarChart": "مخطط شريطي",
+  "ScatterChart": "مخطط مبعثر",
+  "SegmentedBar": "شريط مجزأ",
+  "Sparkline": "خط مؤشر",
+  "Summary": {
+    "other": "عدد السلاسل {number}: {names}."
+  },
+  "PartsSummary": {
+    "other": "عدد الأجزاء {number}: {names}. الإجمالي {total}."
+  },
+  "Range": "من {first} إلى {last}.",
+  "ValueRange": "القيم من {least} إلى {greatest}.",
+  "Missing": "لا توجد قيمة",
+  "Table": "جدول",
+  "CategoryHeader": "الفئة",
+  "AmountHeader": "المقدار",
+  "ShareHeader": "الحصة",
+  "SeriesHeader": "السلسلة",
+  "Point": "{series}، {position}: {value}",
+  "Part": "{name}: {amount}",
+  "AmountAndShare": "{amount} ({share})",
+  "TitledValue": "{title} {value}",
+  "ListSeparator": "، ",
+  "XHeader": "X",
+  "YHeader": "Y",
+  "Percent": "{number}‎%‎",
+  "CompactUnits": "3: ألف|3few: آلاف|6: مليون|9: مليار|12: ترليون"
+}
