@@ -45,6 +45,10 @@ public sealed partial class Scratch : Component
   `.yaml` and `.yml` files. YAML highlighting follows document boundaries, multiline scalars and the indentation of
   literal and folded blocks, and recognises comments, anchors, aliases and tags. Another language is a
   `SyntaxLanguage` with a `SyntaxGrammar` of its own.
+- **Code in Markdown**: `SyntaxHighlighter.Default` colours the code blocks of
+  [Fuju.Markdown](https://www.nuget.org/packages/Fuju.Markdown)'s view in the same languages and colours, by the name
+  after the fence (`cs`, `json`, `ts`, `yml`...): `Markdown(text).HighlightCode(SyntaxHighlighter.Default)`. Give
+  `new SyntaxHighlighter(name => ...)` a function for languages of your own.
 - **Editing**: brackets and quotes typed in pairs (and typed over, and deleted together), the indentation kept on
   `Enter` and opened after a bracket, `Tab` and `Shift+Tab` to indent and outdent, `Ctrl+/` (`Cmd+/`) to toggle
   comments, `Alt+Up` and `Alt+Down` to move lines, `Shift+Alt+Up` and `Down` to copy them, the matching bracket

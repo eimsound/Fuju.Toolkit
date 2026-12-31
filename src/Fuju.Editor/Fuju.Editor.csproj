@@ -11,6 +11,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../Fuju.Markdown/Fuju.Markdown.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Fuju.Graphics" />
     <Using Include="Fuju.Styling" />
     <Using Include="Fuju.Theming" />

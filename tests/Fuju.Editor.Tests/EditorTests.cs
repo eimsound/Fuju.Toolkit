@@ -38,6 +38,35 @@ public sealed class EditorTests
     }
 
     [TestMethod]
+    public void AMarkdownViewsCodeTakesTheEditorsColoursAndFollowsTheTheme()
+    {
+        TestApp.Run(() => Fuju.Markdown.MarkdownUI.Markdown("```cs\nclass A; // b\n```\n\n```unknown\nclass\n```").HighlightCode(SyntaxHighlighter.Default), ui =>
+        {
+            foreach (ThemeMode mode in new[] { ThemeMode.Light, ThemeMode.Dark })
+            {
+                ui.SetThemeMode(mode);
+                ui.RunAnimations();
+                TextNode code = ui.FindByText("class A; // b");
+                Color keyword = code.EffectiveTheme.Get(EditorTokens.Token(TokenKind.Keyword)), comment = code.EffectiveTheme.Get(EditorTokens.Token(TokenKind.Comment));
+                Assert.AreEqual(5, Glyphs(keyword), $"{mode}: the word class, in the block that names its language");
+                Assert.AreEqual(3, Glyphs(comment), $"{mode}: the comment, whose spaces show nothing");
+            }
+
+            int Glyphs(Color color)
+            {
+                int count = 0;
+                foreach (MonoSprite sprite in ui.Scene.MonoSprites)
+                    count += sprite.Color == color ? 1 : 0;
+                return count;
+            }
+        });
+        Assert.AreSame(SyntaxLanguage.CSharp, SyntaxLanguage.FromName("CSharp"));
+        Assert.AreSame(SyntaxLanguage.Markdown, SyntaxLanguage.FromName("md"));
+        Assert.IsNull(SyntaxHighlighter.Default.ForLanguage("unknown"));
+        Assert.IsNotNull(new SyntaxHighlighter(name => name == "unknown" ? SyntaxLanguage.Css : null).ForLanguage("unknown"));
+    }
+
+    [TestMethod]
     public void LigaturesAreOffUnlessAskedForAndOtherFeaturesReachTheText()
     {
         var system = new TestTextSystem { Runs = [] };

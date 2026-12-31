@@ -219,6 +219,115 @@ public sealed class MarkdownViewTests
     }
 
     [TestMethod]
+    public void CodeStreamedInIsColouredFromItsLastLineOnAndKeepsItsSpans()
+    {
+        var highlighter = new Highlighter();
+        var text = new Signal<string>("```demo\none /* two\nin");
+        using var ui = UITest.Mount(() => MarkdownUI.Markdown(() => text.Value, () => true).HighlightCode(highlighter));
+        TextNode code = ui.FindByText("one /* two\nin");
+        Assert.AreEqual("one |/* two\n|in", Colours(code));
+        TextSpan first = code.Spans[0], comment = code.Spans[1], last = code.Spans[2];
+
+        highlighter.Lines.Clear();
+        Stream(ui, text, "side */ ou");
+        Assert.AreEqual("one |/* two\n|inside */| ou", Colours(code), "the comment goes on over the line break");
+        Assert.AreSame(last, code.Spans[2], "a word that grows keeps its span");
+        Stream(ui, text, "t\nend");
+        Assert.AreEqual("one |/* two\n|inside */| out\n|end", Colours(code));
+        Assert.AreSame(first, code.Spans[0]);
+        Assert.AreSame(comment, code.Spans[1]);
+        Assert.DoesNotContain("one /* two", highlighter.Lines, "the lines before are not read again");
+        Assert.AreSame(code, ui.FindByText("one /* two\ninside */ out\nend"));
+
+        text.Value = text.Value.Replace("/* two", "two", StringComparison.Ordinal);
+        ui.RunUntilIdle();
+        Assert.AreEqual("one two\n|inside */ out\n|end", Colours(code), "a change in the middle recolours what follows");
+    }
+
+    [TestMethod]
+    public void CodeIsInOneColourWithoutAHighlighterOrInALanguageItDoesNotKnow()
+    {
+        const string Text = "```other\na /* b */\nc\n```";
+        using (var ui = UITest.Mount(() => MarkdownUI.Markdown(Text)))
+            Assert.AreEqual("a /* b */\nc", Colours(ui.FindByText("a /* b */\nc")));
+        using (var ui = UITest.Mount(() => MarkdownUI.Markdown(Text).HighlightCode(new Highlighter())))
+            Assert.AreEqual("a /* b */\nc", Colours(ui.FindByText("a /* b */\nc")));
+    }
+
+    [TestMethod]
+    public void CodeEditedAtRandomShowsAsItWouldHaveWhole()
+    {
+        var random = new Random(7);
+        var code = new System.Text.StringBuilder("a /* b\nc */ d\n\ne");
+        var text = new Signal<string>("");
+        var shown = new List<(string Text, string Colours)>();
+        using (var ui = UITest.Mount(() => MarkdownUI.Markdown(() => text.Value).HighlightCode(new Highlighter())))
+        {
+            for (int step = 0; step < 100; step++)
+            {
+                int at = random.Next(code.Length + 1);
+                code.Remove(at, Math.Min(random.Next(4), code.Length - at));
+                code.Insert(at, random.Next(6) switch { 0 => "/*", 1 => "*/", 2 => "\n", 3 => "x\ny", 4 => "", _ => "zz" });
+                text.Value = "~~~demo\n" + code + "\n.\n~~~";
+                ui.RunUntilIdle();
+                shown.Add((text.Value, Colours(ui.FindAll(n => n is TextNode { Spans.Length: > 0 }).Cast<TextNode>().Single())));
+            }
+        }
+
+        MarkdownView[] views = [.. shown.Select(s => MarkdownUI.Markdown(s.Text).HighlightCode(new Highlighter()))];
+        using var whole = UITest.Mount(() => Column(views));
+        TextNode[] codes = [.. whole.FindAll(n => n is TextNode { Spans.Length: > 0 }).Cast<TextNode>()];
+        Assert.HasCount(shown.Count, codes);
+        for (int step = 0; step < codes.Length; step++)
+            Assert.AreEqual(Colours(codes[step]), shown[step].Colours, $"step {step}");
+    }
+
+    /// <summary>The spans of a text, apart: one for each stretch of a colour on a line.</summary>
+    private static string Colours(TextNode node)
+    {
+        var spans = new List<string>();
+        foreach (TextSpan span in node.Spans)
+            spans.Add(span.Text);
+        return string.Join("|", spans);
+    }
+
+    /// <summary>Colours the comments of a language called demo, which may go over lines.</summary>
+    private sealed class Highlighter : ICodeHighlighter, ICodeLineHighlighter
+    {
+        public List<string> Lines { get; } = [];
+
+        public int InitialState => 0;
+
+        public ICodeLineHighlighter? ForLanguage(string language) => language == "demo" ? this : null;
+
+        public int HighlightLine(ReadOnlySpan<char> line, int state, List<CodeToken> tokens)
+        {
+            Lines.Add(line.ToString());
+            int at = 0;
+            while (at < line.Length)
+            {
+                if (state == 0)
+                {
+                    int open = line[at..].IndexOf("/*");
+                    if (open < 0)
+                        return 0;
+                    at += open;
+                    state = 1;
+                }
+
+                int close = line[at..].IndexOf("*/");
+                int end = close < 0 ? line.Length : at + close + 2;
+                tokens.Add(new CodeToken(at, end - at, Fluent.FluentColors.TextFillColorSecondary));
+                at = end;
+                if (close >= 0)
+                    state = 0;
+            }
+
+            return state;
+        }
+    }
+
+    [TestMethod]
     public void ACodeBlocksButtonCopiesItsCode()
     {
         using var ui = UITest.Mount(() => MarkdownUI.Markdown("Before\n\n```\nfirst\nsecond\n```"));

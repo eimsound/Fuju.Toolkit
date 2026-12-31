@@ -78,7 +78,8 @@ Each method returns the view, and is called before the view is shown:
 | `OnLinkClick(Action<string>)` | Called with a link's destination when the user clicks it or presses `Enter` on it, in place of opening it. Without it, a link opens in the system's program for its address (`UriLauncher.Open`: http, https and mailto only). |
 | `OnTaskToggle(Action<ListItem, bool>)` | Lets the user check and uncheck task list items (`- [ ]`). It is called with the item and its new state; the view does not change the text, so change it yourself. `ListItem.TaskMarkerStart` is the index of the item's `[` in the text. Without it, the check boxes are shown but cannot be changed. |
 | `Images(Func<string, string, Node?>)` | Makes the node for an image, given its address and description, for example `Image(ImageSource.FromUri(new Uri(url))).Width(320)`. Returning `null` shows the description. Without it, every image is shown as its description. |
-| `Render<TBlock>(Func<TBlock, Node?>)` | Shows blocks of one kind (`CodeBlock`, `Table`, `Paragraph`...) with a node of your own, such as a code block with syntax highlighting; returning `null` shows the block as the view would. |
+| `Render<TBlock>(Func<TBlock, Node?>)` | Shows blocks of one kind (`CodeBlock`, `Table`, `Paragraph`...) with a node of your own, such as a chart for a code block that describes one; returning `null` shows the block as the view would. |
+| `HighlightCode(ICodeHighlighter)` | Colours the code in code blocks. See [Highlighting code](#highlighting-code). |
 | `CopyLabel(string)` | The label of a code block's copy button; "Copy" by default. |
 | `Reveal(TextEffect)`, `Pacing(MarkdownPacing)` | See [Streaming an answer](#streaming-an-answer). |
 
@@ -90,6 +91,41 @@ Markdown(() => Source).OnTaskToggle((item, isChecked) =>
     int at = item.TaskMarkerStart + 1;
     Source = string.Concat(Source.AsSpan(0, at), isChecked ? "x" : " ", Source.AsSpan(at + 1));
 });
+```
+
+## Highlighting code
+
+Code blocks are shown in one colour until the view is given a highlighter. The package has none of its own, so that a
+view of plain documents carries no grammars; [Fuju.Editor](https://www.nuget.org/packages/Fuju.Editor) brings one, with
+the code editor's languages (C#, JSON, JavaScript, TypeScript, XML, HTML, CSS, YAML and Markdown) and colours:
+
+```csharp
+using Fuju.Editor;
+
+Markdown(() => Answer, () => Answering).HighlightCode(SyntaxHighlighter.Default)
+```
+
+The language is the first word after the fence. A block without one, or in a language the highlighter does not know,
+keeps the one colour. Code streamed in is coloured as it arrives, from the line the new text reaches, and the colours
+follow the theme.
+
+Another tokenizer takes part by implementing two small interfaces: `ICodeHighlighter` gives what colours a language,
+and `ICodeLineHighlighter` colours one line, given the state the line before ended in:
+
+```csharp
+sealed class IniHighlighter : ICodeHighlighter, ICodeLineHighlighter
+{
+    public ICodeLineHighlighter? ForLanguage(string language) => language == "ini" ? this : null;
+
+    public int InitialState => 0;
+
+    public int HighlightLine(ReadOnlySpan<char> line, int state, List<CodeToken> tokens)
+    {
+        if (line.StartsWith(";"))
+            tokens.Add(new CodeToken(0, line.Length, FluentColors.TextFillColorSecondary));
+        return state;
+    }
+}
 ```
 
 ## Selecting and copying
@@ -110,6 +146,5 @@ the view shows, for a program that reads a document instead of showing it, such 
 - **Math**: LaTeX (`$...$`, `$$...$$`) is shown as written.
 - **Raw HTML**: HTML blocks and inline HTML are shown as text, as written; only `<br>` breaks a line.
 - **Images** load only through `Images(...)`; the view makes no network or file access of its own.
-- **Syntax highlighting**: code blocks are shown in one colour; use `Render<CodeBlock>(...)` for your own.
 
 Licensed under the [Apache License 2.0](https://github.com/eimsound/Fuju.Toolkit/blob/main/LICENSE).

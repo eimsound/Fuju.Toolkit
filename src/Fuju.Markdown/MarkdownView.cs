@@ -37,6 +37,8 @@ public sealed class MarkdownView : Component
 
     internal Action<ListItem, bool>? TaskToggled { get; private set; }
 
+    internal ICodeHighlighter? CodeHighlighter { get; private set; }
+
     internal string CopyText { get; private set; } = "Copy";
 
     /// <summary>
@@ -96,6 +98,18 @@ public sealed class MarkdownView : Component
     {
         ArgumentNullException.ThrowIfNull(onToggle);
         TaskToggled = onToggle;
+        return this;
+    }
+
+    /// <summary>
+    /// Colours the code in code blocks by their language, in colours that follow the theme; code streamed in is coloured
+    /// as it arrives. Without it, and for a language the highlighter does not know, code is shown in one colour.
+    /// </summary>
+    /// <param name="highlighter">The highlighter: <c>Fuju.Editor</c>'s <c>SyntaxHighlighter.Default</c>, or one of the application's own.</param>
+    public MarkdownView HighlightCode(ICodeHighlighter highlighter)
+    {
+        ArgumentNullException.ThrowIfNull(highlighter);
+        CodeHighlighter = highlighter;
         return this;
     }
 

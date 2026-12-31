@@ -1,5 +1,6 @@
 using Fuju;
 using Fuju.Animation;
+using Fuju.Editor;
 using Fuju.Fluent;
 using Fuju.Markdown;
 using static Fuju.Markdown.MarkdownUI;
@@ -130,6 +131,7 @@ public static partial class MarkdownPage
                     2 => MarkdownPacing.Smooth(200),
                     _ => MarkdownPacing.Immediate,
                 })
+                .HighlightCode(SyntaxHighlighter.Default)
                 .OnTaskToggle(ToggleTask);
 
             TextEffectUnit unit = UnitChoice == 1 ? TextEffectUnit.Word : TextEffectUnit.Cluster;

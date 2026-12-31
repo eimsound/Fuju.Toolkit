@@ -36,16 +36,17 @@ internal sealed class TextBlockView(RenderContext context, MarkdownBlock block, 
 internal sealed class CodeBlockView(RenderContext context, MarkdownBlock block, Scope? parent) : BlockView(context, block, parent)
 {
     private TextNode? _code;
-    private TextSpan? _span;
+    private CodeText? _text;
     private TextNode? _language;
-    private string _shown = "";
+    private string? _named;
+    private ICodeLineHighlighter? _highlighter;
 
     protected override bool RevealsText => true;
 
     protected override Node Build()
     {
-        _span = Span("");
-        _code = Text(_span).Font(MarkdownStyles.Mono).TextSpacingTrim(Typography.TextSpacingTrim.SpaceAll); // Code keeps its columns.
+        _code = Text(Array.Empty<TextSpan>()).Font(MarkdownStyles.Mono).TextSpacingTrim(Typography.TextSpacingTrim.SpaceAll); // Code keeps its columns.
+        _text = new CodeText(_code);
         _language = Text("").TextStyle(FluentTextStyles.Caption).Foreground(MarkdownStyles.SecondaryText);
         Node header = Row(_language, Spacer(), SubtleButton(Context.View.CopyText, CopyCode))
             .AlignItems(Align.Center)
@@ -60,17 +61,15 @@ internal sealed class CodeBlockView(RenderContext context, MarkdownBlock block, 
     protected override void Update()
     {
         var block = (CodeBlock)Block;
-        _language!.Content = block.Language;
-        string code = block.Code.EndsWith('\n') ? block.Code[..^1] : block.Code;
-        if (code == _shown)
-            return;
+        if (_named != block.Language)
+        {
+            _named = block.Language;
+            _language!.Content = _named;
+            _highlighter = Context.View.CodeHighlighter?.ForLanguage(_named);
+        }
 
-        int common = _shown.AsSpan().CommonPrefixLength(code);
-        if (common == _shown.Length)
-            _span!.Append(code.AsSpan(common));
-        else
-            _span!.Text = code;
-        _shown = code;
+        string code = block.Code.EndsWith('\n') ? block.Code[..^1] : block.Code;
+        int common = _text!.Update(code, _highlighter);
         if (Context.Reveal is { } effect && code.Length > common)
             _code!.Reveal(common, code.Length, effect, TimeSpan.Zero);
     }
@@ -78,7 +77,7 @@ internal sealed class CodeBlockView(RenderContext context, MarkdownBlock block, 
     private void CopyCode()
     {
         if (Node.WindowHost?.Clipboard is { } clipboard)
-            _ = clipboard.SetTextAsync(_shown).AsTask();
+            _ = clipboard.SetTextAsync(_text!.Text).AsTask();
     }
 }
 

@@ -19,7 +19,7 @@ components it uses. The components are:
   liquid-merging containers built on Fuju's layer effect shaders (`WGSL`, `MSL`, `HLSL`).
 - **`Fuju.Markdown`**: renders GitHub Flavored Markdown (tables, task lists, strikethrough, autolinks, fenced code) in
   Fluent's style, parsed incrementally so that text streamed in (an AI's answer) is shown as it arrives, with a reveal
-  effect and pacing of the application's choosing; its text is selectable across the whole document and copied as
+  effect and pacing of the application's choosing; its code blocks take `Fuju.Editor`'s highlighting or another; its text is selectable across the whole document and copied as
   text, HTML and Markdown.
 - **`Fuju.Rating`**: a row of stars to read or set a rating, as WinUI's `RatingControl`: set with the pointer or the
   keyboard, cleared by choosing the rating again, with a placeholder (such as others' average) while none is set, a
