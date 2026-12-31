@@ -57,6 +57,17 @@
     <PackageReference Include="Fuju" Version="$(FujuVersion)" />
   </ItemGroup>
 
+  <!--
+    A component with words of its own keeps them in Strings/<language>.json, en.json being the base. They are compiled
+    into its internal ComponentText, which its public <X>Strings reads. An application overrides one as
+    "Fuju.<X>.<Key>" in its own table and trims languages with FujuControlLanguages: the languages are those of Fuju's
+    controls, which Fuju's package already lists for that.
+  -->
+  <ItemGroup Condition="Exists('$(MSBuildProjectDirectory)/Strings/en.json')">
+    <FujuStrings Include="Strings/*.json" ClassName="$(MSBuildProjectName).ComponentText" Component="$(MSBuildProjectName)" DefaultLanguage="en" />
+    <Compile Include="$(MSBuildThisFileDirectory)Shared/ComponentStrings.cs" Link="ComponentStrings.cs" />
+  </ItemGroup>
+
   <!-- In the package: the repository's licence and NOTICE, and the component's own README.md, at the root. -->
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)../LICENSE;$(MSBuildThisFileDirectory)../NOTICE" Pack="true" PackagePath="" Visible="false" />
