@@ -47,7 +47,7 @@ internal sealed partial class MapsDemo : Component
                 .Wrap()
                 .TextStyle(FluentTextStyles.Body),
             map,
-            Text(() => string.Create(CultureInfo.InvariantCulture, $"Centre {Camera.Center.Latitude:0.###}, {Camera.Center.Longitude:0.###}; zoom {Camera.Zoom:0.##}; bearing {Camera.Bearing:0}")),
+            Text(() => string.Create(UiLocale.Current.Numbers, $"Centre {Camera.Center.Latitude:0.###}; {Camera.Center.Longitude:0.###}; zoom {Camera.Zoom:0.##}; bearing {Camera.Bearing:0}")),
             Text(() => Picked).Wrap(),
             Row(
                 Button("Zoom in", () => Camera = new MapCamera(Camera.Center, Camera.Zoom + 1, Camera.Bearing)),

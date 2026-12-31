@@ -39,6 +39,21 @@ public sealed class PageTests
         });
     }
 
+    // The language and the region chosen above the list are the page's: its component changes its words while it is open.
+    [TestMethod]
+    public void TheLanguageChosenIsThePagesLanguage()
+    {
+        UITest.Run(new GalleryApp(), ui =>
+        {
+            ui.Click(ui.FindByText("Fuju.Rating"));
+            ui.Find<Shell>().Region = "de-DE";
+            ui.Find<Shell>().Language = "fr";
+            ui.RunUntilIdle();
+            Assert.IsTrue(ui.FindAllAccessible(Fuju.Accessibility.SemanticRole.Slider)
+                .Any(slider => slider.Value is { } value && value.EndsWith("3,5 sur 5", StringComparison.Ordinal)));
+        });
+    }
+
     // The pull direction rebuilds the list: while a refresh runs the choice is disabled, so the Refresh button cannot be
     // left disabled by a refresh that belonged to the list the choice replaced.
     [TestMethod]
