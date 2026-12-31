@@ -36,11 +36,14 @@ public sealed partial class Inbox : Component
 }
 ```
 
-- **The pull**: a finger or a pen's tip, or two fingers on a trackpad (where the system reports the gesture's start and end: macOS and
-  Wayland), pull the list past its start, and an arrow comes in with it, turning as the pull nears the threshold (80 of
-  the indicator's 100 pixels). Past it the arrow pulses, and letting go refreshes: the list stays 80 pixels in while
-  the arrow spins, until the refresh completes. Letting go short of it, or pulling with a gesture that began away from
-  the list's start, refreshes nothing. The mouse and the wheel do not pull, as in WinUI.
+- **The pull**: a finger or a pen's tip, or two fingers on a trackpad, pull the list past its start, and an arrow comes
+  in with it, turning as the pull nears the threshold (80 of the indicator's 100 pixels). Past it the arrow pulses, and
+  letting go refreshes: the list stays 80 pixels in while the arrow spins, until the refresh completes. Letting go
+  short of it, or pulling with a gesture that began away from the list's start, refreshes nothing. The mouse and the
+  wheel do not pull, as in WinUI.
+- **The trackpad** pulls where the system reports the gesture's start and end: on macOS and iOS, on Windows with a
+  precision touchpad, and on Linux under Wayland and X11. On Android and the web, and with a Windows touchpad that is
+  not a precision one, its scrolling arrives as a wheel's, which does not pull.
 - **The refresh**: the handler runs; it ends when the handler returns, or when the deferrals it took
   (`e.GetDeferral()`) are completed. `RequestRefresh()` refreshes from code; F5 and `Ctrl`+`R` (`Command`+`R` on macOS)
   refresh while focus is inside. A list keeps the item in view where it is when items arrive before it, so to show
