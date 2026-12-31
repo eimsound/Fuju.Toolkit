@@ -134,12 +134,13 @@ internal sealed class CameraRegistry : Observable
         });
     }
 
-    /// <summary>Reads the list again; on the UI thread.</summary>
+    /// <summary>Reads the list and the permission again; on the UI thread.</summary>
     private void Refresh()
     {
         if (_backend is null)
             return;
         CameraDevice[] devices = _backend.ListDevices();
+        Cameras.Permission.Refresh(); // After the list: Video4Linux learns whether it may open the cameras by listing them.
         if (!SameDevices(devices, _devices))
             Set(ref _devices, devices);
         Set(ref _changes, _changes + 1);

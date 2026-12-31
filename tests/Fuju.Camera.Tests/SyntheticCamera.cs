@@ -40,7 +40,15 @@ internal sealed class SyntheticCamera : ICameraBackend
         _changed?.Invoke();
     }
 
-    PermissionSource? ICameraBackend.PermissionSource => null; // The test platform answers by name.
+    /// <summary>
+    /// The camera system's own code for the permission. The test platform answers by name before it is reached, unless
+    /// <see cref="TestOptions.AnswersPermissionsByName"/> is off.
+    /// </summary>
+    public PermissionSource? PermissionSource { get; init; }
+
+    /// <summary>The camera system reports, as a real one does from a thread of its own, that something changed.</summary>
+    public void Report() => _changed?.Invoke();
+
 
     void ICameraBackend.Watch(Action changed) => _changed = changed;
 
@@ -60,6 +68,35 @@ internal sealed class SyntheticCamera : ICameraBackend
         Streams.Add(stream);
         return stream;
     }
+}
+
+/// <summary>A camera system's own permission, as the backends of macOS, Linux and the web have it, which the test answers.</summary>
+internal sealed class SyntheticPermission : ICameraPermission
+{
+    private TaskCompletionSource<PermissionStatus>? _question;
+
+    public PermissionStatus Status { get; set; }
+
+    /// <summary>How often the user was asked.</summary>
+    public int Questions { get; private set; }
+
+    public PermissionStatus Query() => Status;
+
+    public Task<PermissionStatus> RequestAsync()
+    {
+        Questions++;
+        _question = new TaskCompletionSource<PermissionStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+        return _question.Task;
+    }
+
+    public void Answer(PermissionStatus status)
+    {
+        Status = status;
+        _question!.SetResult(status);
+    }
+
+    /// <summary>The system's question ends without an answer, by an error.</summary>
+    public void Fail() => _question!.SetException(new InvalidOperationException("The question could not be shown."));
 }
 
 /// <summary>A synthetic camera's open stream: its frames are pushed by the test.</summary>

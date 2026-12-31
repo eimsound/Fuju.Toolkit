@@ -67,8 +67,8 @@ internal static class CameraBackends
     private static ICameraBackend? s_override;
     private static bool s_overridden;
 
-    /// <summary>The permission source of the system's own backend (not an override): it asks the system, so tests never reach it.</summary>
-    internal static PermissionSource? SystemPermissionSource => System?.PermissionSource;
+    /// <summary>The permission source of the backend in use, else (for an override that has none) of the system's own, which asks the system.</summary>
+    internal static PermissionSource? SystemPermissionSource => s_override?.PermissionSource ?? System?.PermissionSource;
 
     /// <summary>The backend in use, or <see langword="null"/> where the system has none this package can use.</summary>
     public static ICameraBackend? Current => s_overridden ? s_override : System;
