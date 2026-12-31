@@ -1,5 +1,5 @@
 // Browser side of Fuju.Camera: an Emscripten JavaScript library linked into dotnet.native.js via --js-library
-// (build/Fuju.Camera.targets). getUserMedia opens a camera into a hidden <video> element, which is registered with the
+// (FujuWebScriptLibrary in Fuju.Camera.csproj). getUserMedia opens a camera into a hidden <video> element, which is registered with the
 // web host's external image table; each new video frame is reported to C#, which draws the element as an external
 // texture. Calls from C# and the callbacks into C# all run on the page's main thread.
 

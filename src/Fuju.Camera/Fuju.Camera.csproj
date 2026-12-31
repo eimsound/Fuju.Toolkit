@@ -26,11 +26,6 @@
     <Compile Include="Android/AndroidNative.cs" />
   </ItemGroup>
 
-  <!-- The libraries bound directly, which FUJU0202 checks the native imports against. -->
-  <ItemGroup>
-    <AdditionalFiles Include="build/*.targets" />
-  </ItemGroup>
-
   <ItemGroup>
     <Using Include="Fuju.Graphics" />
     <Using Include="Fuju.Platform" />
@@ -38,10 +33,11 @@
     <InternalsVisibleTo Include="Fuju.Camera.Tests" />
   </ItemGroup>
 
-  <!-- In the package: build/ as buildTransitive/, imported by every executable that references it; js/ for the web. -->
+  <!-- The web: implements the native imports of Browser/BrowserCameraBackend.cs; Fuju's build links it into the application. -->
   <ItemGroup>
-    <None Include="build/**/*" Pack="true" PackagePath="buildTransitive/%(RecursiveDir)" Visible="false" />
-    <None Include="js/**/*" Pack="true" PackagePath="js/%(RecursiveDir)" Visible="false" />
+    <FujuWebScriptLibrary Include="js/fuju_camera.lib.js" />
+    <!-- Fuju's build packs the item in a project of one target framework only; the build that packs this one has none. -->
+    <None Include="js/fuju_camera.lib.js" Pack="true" PackagePath="fuju/web" Visible="false" Condition="'$(TargetFramework)' == ''" />
   </ItemGroup>
 
 </Project>

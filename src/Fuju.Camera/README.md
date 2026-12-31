@@ -101,7 +101,6 @@ when it asks:
 - **Android**: the `CAMERA` permission and an optional `android.hardware.camera.any` feature are merged into the
   manifest; the core asks for the permission through the activity in front.
 - **The web**: browsers give cameras only to secure pages (HTTPS or `localhost`), and ask when the page first uses
-  the camera. The package's build step (an empty archive naming its JavaScript library) is in its
-  `buildTransitive` file.
+  the camera. Fuju's build links the package's JavaScript library into the application.
 
 Licensed under the [Apache License 2.0](https://github.com/eimsound/Fuju.Toolkit/blob/main/LICENSE).

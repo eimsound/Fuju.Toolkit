@@ -3,8 +3,8 @@ using System.Runtime.InteropServices;
 namespace Fuju.Camera.Browser;
 
 /// <summary>
-/// The imports <c>js/fuju_camera.lib.js</c> implements, linked through <c>fuju_camera.a</c> as
-/// <c>build/Fuju.Camera.targets</c> sets up.
+/// The imports <c>js/fuju_camera.lib.js</c> implements, which Fuju's build links into the application (the project's
+/// <c>FujuWebScriptLibrary</c> item).
 /// </summary>
 internal static unsafe class BrowserCamera
 {
@@ -21,6 +21,8 @@ internal static unsafe class BrowserCamera
         public const int Count = 5;
     }
 
+    // Bound directly: Fuju's build lists the module of a FujuWebScriptLibrary, which the check does not read.
+#pragma warning disable FUJU0202
     [DllImport(Library)]
     public static extern void fuju_camera_init(void** callbacks, int count, char* scratch, int scratchChars);
 
@@ -44,6 +46,7 @@ internal static unsafe class BrowserCamera
 
     [DllImport(Library)]
     public static extern int fuju_camera_read(int id, byte* pixels, int width, int height);
+#pragma warning restore FUJU0202
 }
 
 /// <summary>

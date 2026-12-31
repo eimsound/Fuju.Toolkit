@@ -28,9 +28,6 @@
     <ProjectReference Include="../../src/Fuju.Swipe/Fuju.Swipe.csproj" />
   </ItemGroup>
 
-  <!-- Mirror the package's buildTransitive import for the project reference. The targets link Camera's JavaScript only on the web. -->
-  <Import Project="../../src/Fuju.Camera/build/Fuju.Camera.targets" />
-
   <!--
     The text macOS shows when the Camera page asks for the camera. Fuju.Camera declares the key; only the application
     writes the sentence. A packaged Gallery (dotnet publish -c Release -p:FujuPackage=true, then the .app) can ask; one
